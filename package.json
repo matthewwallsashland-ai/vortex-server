@@ -1,0 +1,14 @@
+{
+  "name": "vortex-server",
+  "version": "1.0.0",
+  "description": "Online relay server for MMO RPG Vortex",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-client.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
