@@ -31,6 +31,20 @@
 // - "ov": the phone's hero look (weapon, shield, swing, buffs) and
 //   its short-lived visuals (shots in flight, trails, the hook...),
 //   up to 10 a second while they change - everyone else draws them.
+//
+// v8.00 online lobby (an additive extension; PROTOCOL stays 4):
+// - A phone that sends {t:"lobby", name, cls, lv} is in the global lobby,
+//   whether or not it has joined a game room, and stays in it while in a
+//   room. The server answers with {t:"lobby", id, online, history[], players[], rooms[]}.
+// - {t:"lchat", text}: lobby chat, sent to everyone in the lobby ({t:"lchat", id, name, text, ts, rm}).
+//   The last 50 lines are kept in memory and sent on join. Rate limited, 120 chars,
+//   trimmed and sanitised, with a small word filter.
+// - {t:"lstate", online, players[], rooms[]}: the online players (with the room each
+//   is in, if any) and the active rooms with player counts, pushed to the lobby
+//   at most every 2 s, and only when something changed.
+// - {t:"leave"}: leave the game room but stay connected (answered with {t:"rleft"}).
+// - {t:"ping"} is answered with {t:"pong"} even outside a room.
+// Old phones never send these, so they never receive them; they work as before.
 // The server never runs game logic; it only routes messages.
 
 const http = require("http");
@@ -47,24 +61,38 @@ const CHAT_REFILL_MS = 2000;   // ...then 1 more every 2 seconds
 const IDLE_DROP_MS = 15000;    // drop a player silent for 15 s
 const MAX_MESSAGE_BYTES = 16384;
 // Messages per second, per player, per type. Extra ones are ignored.
-const RATE = { st: 30, ms: 20, hurt: 100, hit: 40, fx: 20, sync: 2, cast: 10, sw: 10, ob: 12, oh: 40, ov: 12, vx: 12, info: 5, ping: 5, all: 200 };
+const LOBBY_HISTORY = 50;      // lobby chat lines kept (in memory only) and sent to a newcomer
+const LOBBY_MAX_LIST = 100;    // players listed
+const LOBBY_MAX_ROOMS = 30;    // rooms listed
+const LOBBY_PUSH_MS = 2000;    // lobby list refresh, at most this often, only if something changed
+const LOBBY_DUP_MS = 10000;    // the same line twice within this is dropped
+const RATE = { lobby: 4, lchat: 6, leave: 4, st: 30, ms: 20, hurt: 100, hit: 40, fx: 20, sync: 2, cast: 10, sw: 10, ob: 12, oh: 40, ov: 12, vx: 12, info: 5, ping: 5, all: 200 };
 
 // rooms: code -> { players: Map(id -> player), host: id | null }
 const rooms = new Map();
 let nextId = 1;
+const lobbyHistory = [];       // v8.00: the last LOBBY_HISTORY chat lines
+let lobbyDirty = false;        // something changed in the player / room lists
 
 const server = http.createServer((req, res) => {
   // Health check: Render (and you) can open the URL in a browser.
   let players = 0;
   for (const r of rooms.values()) players += r.players.size;
   res.writeHead(200, { "Content-Type": "text/plain" });
-  res.end(`Vortex server OK - ${rooms.size} room(s), ${players} player(s)\n`);
+  res.end("Vortex server OK - " + rooms.size + " room(s), " + players + " player(s), " + lobbyCount() + " in the lobby\n");
 });
 
 const wss = new WebSocketServer({ server, maxPayload: MAX_MESSAGE_BYTES });
 
 function clean(s, max) {
-  return String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+  // control characters and invisible direction marks are dropped (v8.00: also the zero-width / bidi ones)
+  return String(s ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").trim().slice(0, max);
+}
+// v8.00 lobby text: cleaned, whitespace collapsed, a few words masked.
+const BAD_WORDS = /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|nigg\w*|faggot\w*|whore\w*|slut\w*|asshole\w*|dickhead\w*|pussy)\b/gi;
+function cleanText(s, max) {
+  const t = clean(String(s ?? "").replace(/\s+/g, " "), 2000).replace(BAD_WORDS, (w) => "*".repeat(w.length));
+  return t.slice(0, max).trim();
 }
 function num(v, def = 0) {
   const n = Number(v);
@@ -96,6 +124,46 @@ function allow(p, type) {
   }
   return true;
 }
+// ---- v8.00 lobby ----
+function lobbyOpen(p) { return p.lobby && p.ws.readyState === p.ws.OPEN; }
+function lobbyCount() {
+  let n = 0;
+  for (const ws of wss.clients) if (ws.player && lobbyOpen(ws.player)) n++;
+  return n;
+}
+function lobbyPlayer(p) { return { id: p.id, name: p.name, cls: p.cls, lv: p.lv, room: p.room || "" }; }
+// Everyone who has a name on the server: said hello to the lobby, or is in a room (old phones too).
+function lobbyPlayers() {
+  const out = [];
+  for (const ws of wss.clients) {
+    const p = ws.player;
+    if (p && ws.readyState === ws.OPEN && (p.lobby || p.room)) out.push(lobbyPlayer(p));
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+function lobbyRooms() {
+  const out = [];
+  for (const [code, room] of rooms) {
+    const host = room.players.get(room.host);
+    out.push({ code, n: room.players.size, max: MAX_ROOM_PLAYERS, host: host ? host.name : "" });
+  }
+  out.sort((a, b) => b.n - a.n || (a.code < b.code ? -1 : 1));
+  return out.slice(0, LOBBY_MAX_ROOMS);
+}
+function lobbyState() {
+  const all = lobbyPlayers();
+  return { t: "lstate", online: all.length, players: all.slice(0, LOBBY_MAX_LIST), rooms: lobbyRooms() };
+}
+function lobbyFull(p) {
+  const s = lobbyState();
+  return { t: "lobby", v: PROTOCOL, lobby: 1, id: p.id, online: s.online, history: lobbyHistory, players: s.players, rooms: s.rooms };
+}
+function lobbyBroadcast(msg) {
+  const text = JSON.stringify(msg);
+  for (const ws of wss.clients) if (ws.player && lobbyOpen(ws.player)) ws.send(text);
+}
+
 // A new host: someone in the arena if possible, else whoever is first.
 function pickHost(room) {
   let first = null;
@@ -111,6 +179,7 @@ function leave(p, reason) {
   const code = p.room;
   const room = rooms.get(code);
   p.room = null;
+  lobbyDirty = true;
   if (!room || !room.players.delete(p.id)) return;
   broadcast(room, { t: "left", id: p.id, name: p.name, why: reason });
   if (room.players.size === 0) {
@@ -128,6 +197,7 @@ wss.on("connection", (ws) => {
     id: "p" + nextId++, ws, room: null, name: "Hero", cls: "APPRENTICE",
     lv: 1, main: 0, trim: 0, x: 0, y: 0, f: 0, a: "", dd: 0, hp: 100,
     lastSeen: Date.now(), chatTokens: CHAT_BURST, chatT: Date.now(), rates: {},
+    lobby: false, lchatTokens: CHAT_BURST, lchatT: Date.now(), lastLine: "", lastLineT: 0,
   };
 
   ws.on("message", (data) => {
@@ -150,6 +220,7 @@ wss.on("connection", (ws) => {
       p.trim = Math.floor(num(m.trim)) | 0;
       p.x = num(m.x); p.y = num(m.y); p.f = num(m.f); p.a = clean(m.a, 24);
       p.room = code;
+      lobbyDirty = true;
       rooms.set(code, room);
       if (!room.host) room.host = p.id;
       // Tell the newcomer who is already here, then tell the room.
@@ -159,6 +230,49 @@ wss.on("connection", (ws) => {
       broadcast(room, { t: "joined", p: info(p) }, p.id);
       console.log(`+ ${p.name} (${p.cls} Lv${p.lv}) joined room ${code} [${room.players.size}]` +
                   (room.host === p.id ? " as host" : ""));
+      return;
+    }
+
+    // ---- v8.00 lobby: works in or out of a room ----
+    if (m.t === "lobby") {
+      if (!allow(p, "lobby")) return;
+      if (!p.room) {                // inside a room the room's name stays
+        p.name = clean(m.name, MAX_NAME) || p.name;
+        p.cls = clean(m.cls, 16) || p.cls;
+        p.lv = Math.max(1, Math.floor(num(m.lv, p.lv)));
+      }
+      p.lobby = true;
+      lobbyDirty = true;
+      send(ws, lobbyFull(p));
+      console.log("~ " + p.name + " is in the lobby [" + lobbyCount() + "]");
+      return;
+    }
+    if (m.t === "lchat") {
+      if (!p.lobby || !allow(p, "lchat")) return;
+      const text = cleanText(m.text, MAX_CHAT);
+      if (!text) return;
+      const now = Date.now();
+      p.lchatTokens = Math.min(CHAT_BURST, p.lchatTokens + (now - p.lchatT) / CHAT_REFILL_MS);
+      p.lchatT = now;
+      if (p.lchatTokens < 1) return send(ws, { t: "lsys", text: "Slow down - chat is rate limited" });
+      if (text === p.lastLine && now - p.lastLineT < LOBBY_DUP_MS) return send(ws, { t: "lsys", text: "You just said that" });
+      p.lchatTokens -= 1;
+      p.lastLine = text; p.lastLineT = now;
+      const line = { t: "lchat", id: p.id, name: p.name, text, ts: now, rm: p.room || "" };
+      lobbyHistory.push(line);
+      while (lobbyHistory.length > LOBBY_HISTORY) lobbyHistory.shift();
+      lobbyBroadcast(line);
+      return;
+    }
+    if (m.t === "leave") {
+      if (!allow(p, "leave")) return;
+      if (p.room) leave(p, "quit");
+      send(ws, { t: "rleft" });
+      if (p.lobby) send(ws, lobbyState());
+      return;
+    }
+    if (m.t === "ping" && !p.room) {
+      if (allow(p, "ping")) send(ws, { t: "pong" });
       return;
     }
 
@@ -183,6 +297,7 @@ wss.on("connection", (ws) => {
         if (m.lv !== undefined) p.lv = Math.max(1, Math.floor(num(m.lv, p.lv)));
         if (m.main !== undefined) p.main = Math.floor(num(m.main)) | 0;
         if (m.trim !== undefined) p.trim = Math.floor(num(m.trim)) | 0;
+        lobbyDirty = true;
         broadcast(room, { t: "info", p: info(p) }, p.id);
         break;
       }
@@ -236,7 +351,7 @@ wss.on("connection", (ws) => {
     }
   });
 
-  ws.on("close", () => leave(p, "quit"));
+  ws.on("close", () => { leave(p, "quit"); lobbyDirty = true; });
   ws.on("error", () => {});
   ws.player = p;
 });
@@ -254,5 +369,12 @@ setInterval(() => {
     }
   }
 }, 5000);
+
+// v8.00: push the lobby lists, only when something changed, at most every LOBBY_PUSH_MS.
+setInterval(() => {
+  if (!lobbyDirty) return;
+  lobbyDirty = false;
+  lobbyBroadcast(lobbyState());
+}, LOBBY_PUSH_MS);
 
 server.listen(PORT, () => console.log(`Vortex server listening on port ${PORT}`));

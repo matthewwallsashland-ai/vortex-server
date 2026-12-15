@@ -80,3 +80,23 @@ chat 5 lines in a burst then 1 every 2 s; per player per second:
 10 `sw`, 12 `ob`, 40 `oh`, 12 `ov`, 12 `vx`, 200 messages in all; 16 players per room; a player silent
 for 15 s is dropped (a host too - the next player takes over);
 messages over 16 KB are refused.
+
+## v8.00 - online lobby (protocol still 4)
+
+Every phone that sends a lobby hello is in one global lobby, in or out of a game room. Everything is in memory (no database), and all of it is additive: an older phone never sends these messages, so it never gets one and works exactly as before.
+
+**Updating to v8.00:** replace `server.js` in your GitHub repo and commit to `main`; Render redeploys by itself (about a minute). Old and new phones both keep working. A new phone talking to an older server shows "Lobby unavailable - update the server" and falls back to the room-code screen.
+
+| Type | Fields | From | To |
+|---|---|---|---|
+| `lobby` | `name`, `cls`, `lv` (hello: join the lobby) | phone | answered with the full lobby below |
+| `lobby` | `v` 4, `lobby` 1, `id`, `online`, `history` (last 50 chat lines), `players`, `rooms` | server | that phone |
+| `lchat` | `text` | lobby member | everyone in the lobby: `{id,name,text,ts,rm}` (`rm` = the sender's room code or empty) |
+| `lstate` | `online`, `players` `[{id,name,cls,lv,room}]` (up to 100), `rooms` `[{code,n,max,host}]` (up to 30) | server | the lobby, at most every 2 s and only if something changed |
+| `lsys` | `text` ("Slow down", "You just said that") | server | that phone |
+| `leave` | | phone | leaves the game room, stays in the lobby; answered with `rleft` and a fresh `lstate` |
+| `ping` | | phone | `pong`, now also outside a room |
+
+Lobby chat is cleaned (control and invisible characters removed, whitespace collapsed, trimmed), cut to 120 characters, a small word list is masked, the same line twice within 10 s is refused, and a phone gets a burst of 5 lines then 1 every 2 s. Players who joined a room with an older phone are listed too (with their room), but cannot read or write lobby chat.
+
+Test: `node test-lobby.js` starts its own server and checks all of this.
