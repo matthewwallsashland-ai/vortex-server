@@ -52,7 +52,7 @@ const { WebSocketServer } = require("ws");
 
 const PORT = process.env.PORT || 8080;
 const PROTOCOL = 4;
-const MAX_ROOM_PLAYERS = 16;
+const MAX_ROOM_PLAYERS = 12;
 const MAX_NAME = 12;
 const MAX_ROOM_CODE = 16;
 const MAX_CHAT = 120;
