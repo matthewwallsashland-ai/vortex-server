@@ -36493,9 +36493,10 @@ class GameView(context: Context) : View(context) {
         sound.play("heal")
     }
 
-    // v8.71: every ground drop is shared with the whole room. Each player
-    // gets their own copy at the same spot to see and pick up.
+    // v8.71/v8.73: every ground drop is shared with the whole room — everyone
+    // sees it, but only ONE player can pick it up; then it disappears for all.
     private val lootSeen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
+    private val lootIds = java.util.IdentityHashMap<Any, String>()
     private var lootSeq = 0
     private var lootShareT = 0f
 
@@ -36504,15 +36505,26 @@ class GameView(context: Context) : View(context) {
         lootShareT -= dt
         if (lootShareT > 0f) return
         lootShareT = 0.4f
-        fun send(kind: String, x: Float, y: Float, data: String) {
+        fun send(item: Any, kind: String, x: Float, y: Float, data: String) {
+            val lid = online.myId + ":" + (++lootSeq)
+            lootIds[item] = lid
             online.sendGame(JSONObject().put("t", "cast").put("ab", "LOOT").put("sp", 1)
-                .put("lid", online.myId + ":" + (++lootSeq)).put("lk", kind)
+                .put("lid", lid).put("lk", kind)
                 .put("lx", x.roundToInt()).put("ly", y.roundToInt()).put("ld", data))
         }
-        for (p in coinPiles) if (lootSeen.add(p)) send("coin", p.x, p.y, p.amount.toString())
-        for (g in groundRunes) if (lootSeen.add(g)) send("rune", g.x, g.y, g.rune.serialize())
-        for (g in groundScrolls) if (lootSeen.add(g)) send("scroll", g.x, g.y, g.ench)
-        for (g in groundGear) if (lootSeen.add(g)) send("gear", g.x, g.y,
+        // v8.73: a shared item that left our ground (picked up or expired)
+        // disappears for everyone else too.
+        val gone = lootIds.entries.filter { (item, _) ->
+            item !in coinPiles && item !in groundRunes && item !in groundScrolls && item !in groundGear
+        }
+        for ((item, lid) in gone) {
+            lootIds.remove(item)
+            online.sendGame(JSONObject().put("t", "cast").put("ab", "LOOT_TAKE").put("sp", 1).put("lid", lid))
+        }
+        for (p in coinPiles) if (lootSeen.add(p)) send(p, "coin", p.x, p.y, p.amount.toString())
+        for (g in groundRunes) if (lootSeen.add(g)) send(g, "rune", g.x, g.y, g.rune.serialize())
+        for (g in groundScrolls) if (lootSeen.add(g)) send(g, "scroll", g.x, g.y, g.ench)
+        for (g in groundGear) if (lootSeen.add(g)) send(g, "gear", g.x, g.y,
             (g.weapon?.name ?: "") + "|" + (g.armor?.name ?: "") + "|" + g.lv + "|" + g.rarity + "|" +
                 g.affixes.joinToString(",") { it.first.toString() + "." + it.second } + "|" + g.setId)
     }
@@ -36521,10 +36533,11 @@ class GameView(context: Context) : View(context) {
     private fun lootReceive(o: JSONObject) {
         if (state != GameState.ARENA) return
         val x = o.optInt("lx").toFloat(); val y = o.optInt("ly").toFloat(); val d = o.optString("ld")
+        val lid = o.optString("lid")
         when (o.optString("lk")) {
-            "coin" -> CoinPile(x, y, d.toIntOrNull()?.coerceIn(1, 999999) ?: return).also { coinPiles.add(it); lootSeen.add(it) }
-            "rune" -> Rune.parse(d)?.let { r -> GroundRune(x, y, RuneRules.GROUND_LIFE, r, Random.nextFloat() * 6.28f).also { groundRunes.add(it); lootSeen.add(it) } }
-            "scroll" -> if (d.isNotEmpty()) GroundScroll(x, y, EnchantRules.GROUND_LIFE, d, Random.nextFloat() * 6.28f).also { groundScrolls.add(it); lootSeen.add(it) }
+            "coin" -> CoinPile(x, y, d.toIntOrNull()?.coerceIn(1, 999999) ?: return).also { coinPiles.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
+            "rune" -> Rune.parse(d)?.let { r -> GroundRune(x, y, RuneRules.GROUND_LIFE, r, Random.nextFloat() * 6.28f).also { groundRunes.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid } }
+            "scroll" -> if (d.isNotEmpty()) GroundScroll(x, y, EnchantRules.GROUND_LIFE, d, Random.nextFloat() * 6.28f).also { groundScrolls.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
             "gear" -> {
                 val f = d.split("|")
                 if (f.size < 6) return
@@ -36535,7 +36548,7 @@ class GameView(context: Context) : View(context) {
                     val kv = it.split("."); if (kv.size == 2) (kv[0].toIntOrNull() ?: return@mapNotNull null) to (kv[1].toIntOrNull() ?: return@mapNotNull null) else null
                 }
                 GroundGear(x, y, GearRules.GROUND_LIFE, w, a, f[2].toIntOrNull() ?: 0, Random.nextFloat() * 6.28f,
-                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it) }
+                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
             }
         }
     }
@@ -36579,6 +36592,15 @@ class GameView(context: Context) : View(context) {
     private fun netShowCast(o: JSONObject) {
         // v8.66: a Mend Ally aimed at us heals us here, on our own phone.
         if (o.optString("ab") == "LOOT") { lootReceive(o); return }   // v8.71 shared drops
+        if (o.optString("ab") == "LOOT_TAKE") {   // v8.73: someone picked it up — gone for us too
+            val lid = o.optString("lid")
+            val item = lootIds.entries.firstOrNull { it.value == lid }?.key
+            if (item != null) {
+                lootIds.remove(item)
+                coinPiles.remove(item); groundRunes.remove(item); groundScrolls.remove(item); groundGear.remove(item)
+            }
+            return
+        }
         if (o.optString("ab") == "MEND_ALLY" && o.optString("to") == online.myId) {
             if (state == GameState.ARENA && !dead) {
                 val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB))

@@ -1136,3 +1136,6 @@ Ground drops are no longer host-only: whenever coins, a rune, an enchant scroll 
 
 ## v8.72 — In-game patcher
 Updating no longer sends you to the browser: when a new version is out, the update dialog's UPDATE button downloads the APK inside the game (with a progress %) and hands it to Android's installer — just tap Install when Android asks. (Android always asks once; no app can install silently.) If the download fails, it falls back to opening the release page.
+
+## v8.73 — One pickup per drop
+Shared drops are now single items: everyone in the room sees the same coins/rune/scroll/gear, the first player to walk over it picks it up, and it disappears for everyone else.
