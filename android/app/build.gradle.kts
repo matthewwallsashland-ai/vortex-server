@@ -20,9 +20,9 @@ android {
     // ships base64-encoded (vortex-signing.p12.b64) and is decoded here.
     signingConfigs {
         create("vortex") {
-            val b64 = rootProject.file("vortex-signing.p12.b64")
+            val b64 = project.rootProject.file("vortex-signing.p12.b64")
             if (b64.exists()) {
-                val ks = layout.buildDirectory.file("vortex-signing.p12").get().asFile
+                val ks = project.layout.buildDirectory.file("vortex-signing.p12").get().asFile
                 ks.parentFile.mkdirs()
                 ks.writeBytes(java.util.Base64.getDecoder().decode(b64.readText().trim()))
                 storeFile = ks
