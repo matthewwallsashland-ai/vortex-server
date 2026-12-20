@@ -3,7 +3,7 @@ package com.vortex.mmorpg
 /** v8.02 poison damage type tuning. */
 object PoisonRules {
     // Which class owns each new poison ability (by enum name).
-    fun spellFor(n: String, k: String): Boolean = when (n) { "VENOM_BOLT" -> k == "ROGUE" || k == "RANGER"; "NOXIOUS_CLOUD" -> k == "NECROMANCER" || k == "DRUID"; else -> false }
+    fun spellFor(n: String, k: String): Boolean = when (n) { "VENOM_BOLT" -> k == "ROGUE" || k == "RANGER"; "NOXIOUS_CLOUD" -> k == "NECROMANCER" || k == "DRUID"; "MEND_ALLY" -> k == "PALADIN" || k == "DRUID"; else -> false }
     fun skillFor(n: String, k: String): Boolean = when (n) { "VENOM_STRIKE" -> k == "ROGUE" || k == "RANGER"; "TOXIC_BLADES" -> k == "NECROMANCER" || k == "DRUID"; else -> false }
     // Druid and Ranger get the poison abilities too (added in HeroClass via extra sets below).
     val DRUID_SPELL = "NOXIOUS_CLOUD"
