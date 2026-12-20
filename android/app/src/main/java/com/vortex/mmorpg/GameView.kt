@@ -26808,6 +26808,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         if (gameMode == GameMode.INVASION) updateInvasion(dt)
+        lootShareTick(dt)   // v8.71: share new ground drops with the room
         // Replacements wander in, in packs (the host's job online).
         if (!netMirror() && gameMode == GameMode.PVM && normalMonsterCount() < targetMonsterCount()) {   // v8.13
             spawnTimer -= dt
@@ -36492,6 +36493,53 @@ class GameView(context: Context) : View(context) {
         sound.play("heal")
     }
 
+    // v8.71: every ground drop is shared with the whole room. Each player
+    // gets their own copy at the same spot to see and pick up.
+    private val lootSeen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
+    private var lootSeq = 0
+    private var lootShareT = 0f
+
+    private fun lootShareTick(dt: Float) {
+        if (!netOnline() || remotes.isEmpty() || state != GameState.ARENA) return
+        lootShareT -= dt
+        if (lootShareT > 0f) return
+        lootShareT = 0.4f
+        fun send(kind: String, x: Float, y: Float, data: String) {
+            online.sendGame(JSONObject().put("t", "cast").put("ab", "LOOT").put("sp", 1)
+                .put("lid", online.myId + ":" + (++lootSeq)).put("lk", kind)
+                .put("lx", x.roundToInt()).put("ly", y.roundToInt()).put("ld", data))
+        }
+        for (p in coinPiles) if (lootSeen.add(p)) send("coin", p.x, p.y, p.amount.toString())
+        for (g in groundRunes) if (lootSeen.add(g)) send("rune", g.x, g.y, g.rune.serialize())
+        for (g in groundScrolls) if (lootSeen.add(g)) send("scroll", g.x, g.y, g.ench)
+        for (g in groundGear) if (lootSeen.add(g)) send("gear", g.x, g.y,
+            (g.weapon?.name ?: "") + "|" + (g.armor?.name ?: "") + "|" + g.lv + "|" + g.rarity + "|" +
+                g.affixes.joinToString(",") { it.first.toString() + "." + it.second } + "|" + g.setId)
+    }
+
+    /** v8.71: another player's drop appears for us too, as our own copy. */
+    private fun lootReceive(o: JSONObject) {
+        if (state != GameState.ARENA) return
+        val x = o.optInt("lx").toFloat(); val y = o.optInt("ly").toFloat(); val d = o.optString("ld")
+        when (o.optString("lk")) {
+            "coin" -> CoinPile(x, y, d.toIntOrNull()?.coerceIn(1, 999999) ?: return).also { coinPiles.add(it); lootSeen.add(it) }
+            "rune" -> Rune.parse(d)?.let { r -> GroundRune(x, y, RuneRules.GROUND_LIFE, r, Random.nextFloat() * 6.28f).also { groundRunes.add(it); lootSeen.add(it) } }
+            "scroll" -> if (d.isNotEmpty()) GroundScroll(x, y, EnchantRules.GROUND_LIFE, d, Random.nextFloat() * 6.28f).also { groundScrolls.add(it); lootSeen.add(it) }
+            "gear" -> {
+                val f = d.split("|")
+                if (f.size < 6) return
+                val w = runCatching { Weapon.valueOf(f[0]) }.getOrNull()
+                val a = runCatching { Armor.valueOf(f[1]) }.getOrNull()
+                if (w == null && a == null) return
+                val aff = if (f[4].isEmpty()) emptyList() else f[4].split(",").mapNotNull {
+                    val kv = it.split("."); if (kv.size == 2) (kv[0].toIntOrNull() ?: return@mapNotNull null) to (kv[1].toIntOrNull() ?: return@mapNotNull null) else null
+                }
+                GroundGear(x, y, GearRules.GROUND_LIFE, w, a, f[2].toIntOrNull() ?: 0, Random.nextFloat() * 6.28f,
+                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it) }
+            }
+        }
+    }
+
     private fun netCast(spell: Boolean, name: String, lv: Int) {
         // v7.52: the real animation is shared now ("vx"/"ov"); the stand-in flash is not sent.
         if (!NET_SEND_STANDINS) return
@@ -36530,6 +36578,7 @@ class GameView(context: Context) : View(context) {
     /** Another player's spell or skill: its look, no damage. */
     private fun netShowCast(o: JSONObject) {
         // v8.66: a Mend Ally aimed at us heals us here, on our own phone.
+        if (o.optString("ab") == "LOOT") { lootReceive(o); return }   // v8.71 shared drops
         if (o.optString("ab") == "MEND_ALLY" && o.optString("to") == online.myId) {
             if (state == GameState.ARENA && !dead) {
                 val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB))

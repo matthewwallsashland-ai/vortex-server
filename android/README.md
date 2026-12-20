@@ -1130,3 +1130,6 @@ Invasion monsters now start at the **median level of all players** in the room a
 
 ## v8.70 — Super rare 4-slot and mega rare 5-slot runes
 Dropped runes can now roll **4 slots** (super rare, about 1 in 200 runes) and **5 slots** (mega rare, about 1 in 1,000). The usual rolls are unchanged: about 70% 1 slot, 25% 2 slots, 5% 3 slots.
+
+## v8.71 — Shared loot for every player
+Ground drops are no longer host-only: whenever coins, a rune, an enchant scroll or a piece of gear drops for anyone in the room, every other player gets their own copy at the same spot to see and pick up. Picking yours up doesn't take anyone else's.
