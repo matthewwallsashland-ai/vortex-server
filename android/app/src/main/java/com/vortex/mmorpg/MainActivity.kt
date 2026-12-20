@@ -124,7 +124,7 @@ class MainActivity : Activity(), GameView.NameInputHost, GameView.OnlineHost {
         val d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(UpdateRules.promptText(rel, installed))
             .setMessage(if (notes.isEmpty()) "Tap UPDATE to download the new version, then open it to install." else notes)
-            .setPositiveButton("UPDATE") { _, _ -> openUpdateUrl(rel.openUrl) }
+            .setPositiveButton("UPDATE") { _, _ -> if (rel.apkUrl != null) downloadAndInstall(rel) else openUpdateUrl(rel.openUrl) }
             .setNegativeButton("LATER", null)
             .setNeutralButton("SKIP THIS VERSION") { _, _ ->
                 try { getSharedPreferences("vortex_save", Context.MODE_PRIVATE).edit().putString(UpdateRules.PREF_SKIPPED, rel.tag).apply() } catch (e: Exception) { }
@@ -133,6 +133,82 @@ class MainActivity : Activity(), GameView.NameInputHost, GameView.OnlineHost {
         d.setOnDismissListener { hideSystemUi() }
         updateDialog = d
         d.show()
+    }
+
+    // ---- v8.72: in-game patcher — download the APK here, then install it ----
+    private var installReceiver: android.content.BroadcastReceiver? = null
+
+    private fun downloadAndInstall(rel: UpdateRules.Release) {
+        val url = rel.apkUrl ?: return
+        val msg = android.widget.TextView(this).apply { text = "Downloading " + UpdateRules.display(rel.tag) + "… 0%"; textSize = 18f; setPadding(48, 32, 48, 32) }
+        val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Patching Vortex").setView(msg).setCancelable(false).create()
+        dlg.show()
+        Thread {
+            try {
+                val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection)
+                c.connectTimeout = 15000; c.readTimeout = 30000
+                c.setRequestProperty("User-Agent", UpdateRules.USER_AGENT)
+                val total = c.contentLength.toLong()
+                val bytes = java.io.ByteArrayOutputStream()
+                c.inputStream.use { input ->
+                    val buf = ByteArray(65536); var done = 0L
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break
+                        bytes.write(buf, 0, n); done += n
+                        if (total > 0) { val pct = (done * 100 / total).toInt()
+                            runOnUiThread { msg.text = "Downloading " + UpdateRules.display(rel.tag) + "… " + pct + "%" } }
+                    }
+                }
+                c.disconnect()
+                val apk = bytes.toByteArray()
+                runOnUiThread { msg.text = "Installing… tap Install when Android asks." }
+                installApk(apk)
+                runOnUiThread { dlg.dismiss() }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    dlg.dismiss()
+                    android.widget.Toast.makeText(this, "Patch download failed — opening the release page instead.", android.widget.Toast.LENGTH_LONG).show()
+                    openUpdateUrl(rel.openUrl)
+                }
+            }
+        }.apply { isDaemon = true; name = "vortex-patcher" }.start()
+    }
+
+    private fun installApk(apk: ByteArray) {
+        val installer = packageManager.packageInstaller
+        val params = android.content.pm.PackageInstaller.SessionParams(
+            android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            session.openWrite("vortex-update.apk", 0, apk.size.toLong()).use { out ->
+                out.write(apk); session.fsync(out)
+            }
+            val action = packageName + ".INSTALL_DONE"
+            if (installReceiver == null) {
+                installReceiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context, intent: android.content.Intent) {
+                        when (intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -1)) {
+                            android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                                val confirm = intent.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)
+                                if (confirm != null) try { startActivity(confirm.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { }
+                            }
+                            android.content.pm.PackageInstaller.STATUS_SUCCESS ->
+                                android.widget.Toast.makeText(ctx, "Vortex updated!", android.widget.Toast.LENGTH_LONG).show()
+                            else ->
+                                android.widget.Toast.makeText(ctx, "Install didn't finish — you can update from the release page.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                val filter = android.content.IntentFilter(action)
+                if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(installReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                else registerReceiver(installReceiver, filter)
+            }
+            val pending = android.app.PendingIntent.getBroadcast(
+                this, sessionId, android.content.Intent(action).setPackage(packageName),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+            session.commit(pending.intentSender)
+        }
     }
 
     private fun openUpdateUrl(url: String) {

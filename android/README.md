@@ -1133,3 +1133,6 @@ Dropped runes can now roll **4 slots** (super rare, about 1 in 200 runes) and **
 
 ## v8.71 — Shared loot for every player
 Ground drops are no longer host-only: whenever coins, a rune, an enchant scroll or a piece of gear drops for anyone in the room, every other player gets their own copy at the same spot to see and pick up. Picking yours up doesn't take anyone else's.
+
+## v8.72 — In-game patcher
+Updating no longer sends you to the browser: when a new version is out, the update dialog's UPDATE button downloads the APK inside the game (with a progress %) and hands it to Android's installer — just tap Install when Android asks. (Android always asks once; no app can install silently.) If the download fails, it falls back to opening the release page.
