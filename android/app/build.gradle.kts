@@ -28,7 +28,7 @@ android {
     // install over the old version instead of conflicting. The keystore
     // ships base64-encoded (vortex-signing.p12.b64) and is decoded here.
     signingConfigs {
-        create("vortex") {
+        getByName("debug") {
             storeFile = vortexKsFile
             storePassword = "vortex123"
             keyAlias = "vortex"
@@ -38,12 +38,9 @@ android {
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("vortex")
-        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("vortex")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
