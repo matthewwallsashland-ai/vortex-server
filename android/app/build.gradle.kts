@@ -11,13 +11,36 @@ android {
         applicationId = "com.vortex.mmorpg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 235
-        versionName = "8.64"
+        versionCode = 236
+        versionName = "8.65"
+    }
+
+    // v8.65: one stable signing key for every GitHub build, so updates
+    // install over the old version instead of conflicting. The keystore
+    // ships base64-encoded (vortex-signing.p12.b64) and is decoded here.
+    signingConfigs {
+        create("vortex") {
+            val b64 = rootProject.file("vortex-signing.p12.b64")
+            if (b64.exists()) {
+                val ks = layout.buildDirectory.file("vortex-signing.p12").get().asFile
+                ks.parentFile.mkdirs()
+                ks.writeBytes(java.util.Base64.getDecoder().decode(b64.readText().trim()))
+                storeFile = ks
+                storePassword = "vortex123"
+                keyAlias = "vortex"
+                keyPassword = "vortex123"
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("vortex")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("vortex")
         }
     }
 

@@ -1111,3 +1111,7 @@ Request: "Those buttons could be wrapped around the attack button better and mak
 - Gear step renamed CREATE YOUR HERO, with live guidance (tap a weapon and BUY, it equips automatically) and an equipped weapon/armor summary once chosen.
 - Weapon and armor rows get the dark-fantasy card treatment: glowing kind/slot medallions, BUY price pills (crimson when unaffordable), EQUIPPED ribbon, lock reasons in red.
 - ENTER THE ARENA pulses gold once a weapon is equipped.
+
+## v8.65 — stable signing key
+- Every GitHub build now signs with the same key (vortex-signing.p12.b64, decoded at build time), so new versions install as updates over the old one instead of "conflicts with an existing package".
+- One-time: uninstall the old CodeAssist-signed copy first (different key), then install v8.65. After that, updates just work. Note: uninstalling clears the local character save.
