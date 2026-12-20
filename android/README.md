@@ -1104,3 +1104,10 @@ Request: "Those buttons could be wrapped around the attack button better and mak
 - Buying your first weapon in the creation shop now equips it automatically, so ENTER THE ARENA unlocks (before, the bought copy went to the bag unequipped and creation was stuck on PICK A WEAPON).
 - Buying armor for an empty slot wears it right away.
 - Weapon/armor detail cards gain an EQUIP button when you own the item but aren't wearing it (equips your best copy).
+
+## v8.64 — character creation overhaul
+- Step banner across creation: 1 NAME, 2 CLASS, 3 OUTFIT, 4 GEAR, with completed steps checked off.
+- Class picker: the picked class gets a pulsing gold ring and a SELECTED marker.
+- Gear step renamed CREATE YOUR HERO, with live guidance (tap a weapon and BUY, it equips automatically) and an equipped weapon/armor summary once chosen.
+- Weapon and armor rows get the dark-fantasy card treatment: glowing kind/slot medallions, BUY price pills (crimson when unaffordable), EQUIPPED ribbon, lock reasons in red.
+- ENTER THE ARENA pulses gold once a weapon is equipped.

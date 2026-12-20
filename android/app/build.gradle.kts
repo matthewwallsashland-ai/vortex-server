@@ -11,8 +11,8 @@ android {
         applicationId = "com.vortex.mmorpg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 234
-        versionName = "8.63"
+        versionCode = 235
+        versionName = "8.64"
     }
 
     buildTypes {

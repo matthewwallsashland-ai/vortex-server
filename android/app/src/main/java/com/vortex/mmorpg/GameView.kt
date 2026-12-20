@@ -28916,6 +28916,45 @@ class GameView(context: Context) : View(context) {
         }
     }
 
+
+    // ---- v8.64 character creation overhaul ----
+    private fun createSteps864(canvas: Canvas, step: Int) {
+        val w = width.toFloat()
+        val labels = arrayOf("1 NAME", "2 CLASS", "3 OUTFIT", "4 GEAR")
+        val totalW = min(w * 0.56f, 720f)
+        val pw = totalW / 4f
+        val x0 = w / 2f - totalW / 2f
+        for (i in 0..3) {
+            val r = RectF(x0 + i * pw + 4f, 12f, x0 + (i + 1) * pw - 4f, 46f)
+            val cur = i == step; val done = i < step
+            MenuUiArt.drawButton(canvas, r, 17f,
+                if (cur) MenuUiArt.GOLD_BRIGHT else MenuUiArt.BG_PANEL_MID,
+                if (cur || done) MenuUiArt.GOLD_RIM else MenuUiArt.SLATE_RIM,
+                enabled = true, primary = cur)
+            hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 19f
+            hintPaint.color = if (cur) Color.rgb(0x1A,0x1A,0x1A) else if (done) MenuUiArt.GOLD_BRIGHT else Color.argb(150,255,255,255)
+            canvas.drawText(if (done) "\u2713 " + labels[i].substring(2) else labels[i], r.centerX(), r.centerY() + 7f, hintPaint)
+        }
+        hintPaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawCreateRow864(canvas: Canvas, r: RectF, name: String, desc: String, stat: String,
+                                 pill: String, locked: Boolean, afford: Boolean, equipped: Boolean,
+                                 glyph: String, color: Int) {
+        MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = if (equipped) MenuUiArt.GOLD_BRIGHT else color, highlighted = equipped)
+        enchMedallion855(canvas, r.left + 58f, r.centerY(), color, glyph, dim = locked)
+        val tx = r.left + 122f
+        val pillW = 190f
+        shopNamePaint.color = if (locked) Color.argb(150,255,255,255) else Color.WHITE
+        canvas.drawText(ellipsize(shopNamePaint, name, r.width() - 122f - pillW), tx, r.top + 44f, shopNamePaint)
+        shopDescPaint.color = if (locked) MenuUiArt.CRIMSON else Color.argb(200,255,255,255)
+        canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 122f - pillW), tx, r.top + 80f, shopDescPaint)
+        shopStatPaint.color = MenuUiArt.GOLD_BRIGHT
+        canvas.drawText(stat, r.right - pillW - 18f, r.top + 44f, shopStatPaint)
+        enchPill855(canvas, r, pill, afford || equipped, violet = equipped)
+        if (equipped) enchRibbon855(canvas, r, "EQUIPPED")
+    }
+
     private fun drawMenu(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -29002,6 +29041,7 @@ class GameView(context: Context) : View(context) {
     private fun drawClassPicker(canvas: Canvas) {
         val w = width.toFloat()
         MenuUiArt.drawBackdrop(canvas, w, height.toFloat(), time, withVortex = true)
+        createSteps864(canvas, 1)
         canvas.drawText("CHOOSE YOUR CLASS", w / 2f, 72f, nameTitlePaint)
         MenuUiArt.drawHeaderDivider(canvas, w * 0.5f - min(320f, w * 0.35f), w * 0.5f + min(320f, w * 0.35f), 88f, MenuUiArt.GOLD_RIM)
         val sub = if (classAfter == GameState.ARENA)
@@ -29015,6 +29055,15 @@ class GameView(context: Context) : View(context) {
             val r = classRowRect(i)
             val picked = c == classPick
             MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = c.color, highlighted = picked)
+            if (picked) {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
+                paint.color = Color.argb((170 + 70 * sin(time * 4f)).toInt(), 0xF2, 0xCC, 0x33)
+                canvas.drawRoundRect(RectF(r.left + 3f, r.top + 3f, r.right - 3f, r.bottom - 3f), 16f, 16f, paint)
+                paint.style = Paint.Style.FILL
+                hintPaint.textAlign = Paint.Align.RIGHT; hintPaint.textSize = 19f; hintPaint.color = MenuUiArt.GOLD_BRIGHT
+                canvas.drawText("\u2713 SELECTED", r.right - 20f, r.top + 28f, hintPaint)
+                hintPaint.textAlign = Paint.Align.LEFT
+            }
             paint.style = Paint.Style.FILL
             val mid = r.top + r.height() / 2f
             // v7.48: a small live preview of the class look.
@@ -29108,6 +29157,7 @@ class GameView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         MenuUiArt.drawBackdrop(canvas, w, h, time, withVortex = true)
+        createSteps864(canvas, 0)
         val boxW = min(760f, w - 80f)
         val box = RectF(w * 0.5f - boxW * 0.5f, h * 0.11f, w * 0.5f + boxW * 0.5f, h * 0.39f)
         MenuUiArt.drawPanel(canvas, box, 26f, borderColor = MenuUiArt.GOLD_RIM, ornate = true)
@@ -29393,14 +29443,20 @@ class GameView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         MenuUiArt.drawBackdrop(canvas, w, h, time, withVortex = false)
-        canvas.drawText("BUY YOUR GEAR", 48f, 64f, textPaint)
+        createSteps864(canvas, 3)
+        canvas.drawText("CREATE YOUR HERO", 48f, 64f, textPaint)
         heroClass?.let { c ->
             derivedPaint.color = c.color
             canvas.drawText("$playerName · ${c.label}", w / 2f, 60f, derivedPaint)
             derivedPaint.color = Color.rgb(0xF2, 0xCC, 0x33)
         }
         canvas.drawText("$coins coins", w - 48f, 64f, coinsPaint)
-        canvas.drawText(if (shopTab == 1) "Sets: " + setProgressText() else "Your starter gear — weapons and armor from Veyra", 48f, 108f, hintPaint)
+        hintPaint.textSize = 24f
+        canvas.drawText(ellipsize(hintPaint, when {
+            weapon == null && !fistsOnly -> "Tap a weapon, then BUY \u2014 it equips automatically. Armor is optional."
+            shopTab == 1 -> "Sets: " + setProgressText()
+            else -> "Weapon: " + (weapon?.label ?: "bare hands") + " \u00b7 Armor: " + (equippedArmor?.label ?: "none") + " \u2014 ENTER THE ARENA when ready."
+        }, w - 96f), 48f, 108f, hintPaint)
         // Tabs.
         for (tab in 0..1) {
             val r = shopTabRect(tab)
@@ -29420,17 +29476,17 @@ class GameView(context: Context) : View(context) {
                 val owned = isOwnedWeapon(weapon)
                 val equipped = weapon == this.weapon
                 val afford = owned || coins >= weapon.price
-                drawShopRow(
-                    canvas, r, weaponName(weapon), weaponRowDesc(weapon),
+                drawCreateRow864(
+                    canvas, r, weaponName(weapon),
+                    if (locked) weaponLockReason(weapon) else weaponRowDesc(weapon),
                     "DMG ${gearDmg(weapon, weapon.dmg)}",
                     when {
                         equipped -> "EQUIPPED"
                         owned -> "OWNED"
-                        else -> "${weapon.price}c"
+                        else -> "BUY ${weapon.price}c"
                     },
                     locked, afford, equipped,
-                    if (locked) weaponLockReason(weapon) else "",
-                    chev = true, hint = weaponHint(weapon)
+                    weapon.kind.name.take(1), MenuUiArt.GOLD_RIM
                 )
             }
         } else {
@@ -29445,17 +29501,17 @@ class GameView(context: Context) : View(context) {
                 val owned = isOwnedArmor(armor)
                 val equipped = isEquippedArmor(armor)
                 val afford = owned || coins >= armor.price
-                drawShopRow(
-                    canvas, r, armorName(armor), armorRowDesc(armor),
+                drawCreateRow864(
+                    canvas, r, armorName(armor),
+                    if (locked) armorLockReason(armor) else armorRowDesc(armor),
                     armorDisplayAc(armor),
                     when {
                         equipped -> "EQUIPPED"
                         owned -> "OWNED"
-                        else -> "${armor.price}c"
+                        else -> "BUY ${armor.price}c"
                     },
                     locked, afford, equipped,
-                    if (locked) armorLockReason(armor) else "",
-                    chev = true
+                    armor.slot.label.take(1).uppercase(), MenuUiArt.CYAN_ARCANE
                 )
             }
         }
@@ -29487,6 +29543,12 @@ class GameView(context: Context) : View(context) {
         // START button.
         val startRect = shopStartRect()
         val canStart = weapon != null || fistsOnly   // v8.12
+        if (canStart) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
+            paint.color = Color.argb((140 + 90 * sin(time * 4f)).toInt(), 0xF2, 0xCC, 0x33)
+            canvas.drawRoundRect(RectF(startRect.left - 5f, startRect.top - 5f, startRect.right + 5f, startRect.bottom + 5f), 30f, 30f, paint)
+            paint.style = Paint.Style.FILL
+        }
         MenuUiArt.drawButton(canvas, startRect, 28f, MenuUiArt.GOLD_BRIGHT, if (canStart) Color.rgb(0xFF, 0xEE, 0xB4) else MenuUiArt.SLATE_RIM, enabled = canStart, primary = canStart)
         startTextPaint.color = if (canStart) Color.rgb(0x1A, 0x1A, 0x1A) else Color.argb(160, 255, 255, 255)
         canvas.drawText(
@@ -32707,6 +32769,7 @@ class GameView(context: Context) : View(context) {
         val w = width.toFloat(); val h = height.toFloat()
         MenuUiArt.drawBackdrop(canvas, w, h, time, withVortex = true)
         val cls = heroClass ?: HeroClass.APPRENTICE
+        createSteps864(canvas, 2)
         nameTitlePaint.color = Color.WHITE
         canvas.drawText(ellipsize(nameTitlePaint, "${cls.label.uppercase()} COLORS", w - 40f), w / 2f, 68f, nameTitlePaint)
         // Preview on a little plinth, slowly turning.
