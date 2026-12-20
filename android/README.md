@@ -1127,3 +1127,6 @@ Leveling now takes **3 times as much XP**: the cost to reach the next level is l
 
 ## v8.69 — Invasion scaling + waves pile on
 Invasion monsters now start at the **median level of all players** in the room and gain **+1 level every wave** (was: highest player's level, +1 every two waves). The wave failsafe timer (3 min / 5 min boss) no longer clears the current wave — when time runs out, the next wave simply spawns on top of whatever is still alive.
+
+## v8.70 — Super rare 4-slot and mega rare 5-slot runes
+Dropped runes can now roll **4 slots** (super rare, about 1 in 200 runes) and **5 slots** (mega rare, about 1 in 1,000). The usual rolls are unchanged: about 70% 1 slot, 25% 2 slots, 5% 3 slots.

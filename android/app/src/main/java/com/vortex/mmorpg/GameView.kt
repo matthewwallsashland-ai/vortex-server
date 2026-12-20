@@ -510,8 +510,8 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
  *  Combo 20 / Weapon 20 percent (it was a third each
  *  for SPELL, SKILL and COMBO before).
  *
- *  Slots: 1, 2 or 3, rolled with SLOT_WEIGHTS (70 / 25 /
- *  5 — more slots are rarer). A kind can't hold more
+ *  Slots: 1 to 5, rolled with SLOT_WEIGHTS (about 70 / 25 /
+ *  5 / 0.5 / 0.1 percent — 4 slots super rare, 5 mega rare). A kind can't hold more
  *  slots than it has abilities. Since v7.33 the pools
  *  include the passives — 40 spells (v7.34 Force Wall, v7.35 Summon Skeletons, v7.36 Bless and Hex, v7.38 added ten, v7.41 seven, v7.43 ten) and 35 skills (v7.37 and v7.39 added ten each, v7.41 eight, v7.42 two) — so
  *  Skill runes roll 1, 2 or 3 slots too (70 / 25 / 5)
@@ -532,13 +532,14 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
  *  +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56+. */
 object RuneRules {
     const val DROP_CHANCE = 0.0666f  // 6.66% per kill (v7.29; was 100%)
-    val SLOT_WEIGHTS = intArrayOf(70, 25, 5)
+    // v8.70: 4 slots super rare (about 1 in 200), 5 slots mega rare (about 1 in 1,000).
+    val SLOT_WEIGHTS = intArrayOf(7000, 2500, 500, 50, 10)
     /** v7.70: +1..+5 as before (x10), then +6..+10 each about half as rare as the one below (about 4% of slots at Lv56+). */
     val BONUS_WEIGHTS = intArrayOf(500, 250, 130, 80, 40, 22, 12, 6, 3, 1)
     /** v7.40: the kind of a drop, in RuneKind order
      *  (SPELL, SKILL, COMBO, WEAPON), as percentages. */
     val KIND_WEIGHTS = RuneForgeRules.KIND_WEIGHTS   // v7.69: 7 kinds
-    const val MAX_SLOTS = 3
+    const val MAX_SLOTS = 5   // v8.70: was 3
     const val MAX_BONUS = RuneForgeRules.MAX_BONUS   // v7.70: 10 (was 5)
     const val LEVELS_PER_BONUS = 4
     /** Seconds a dropped rune lies on the ground. */
