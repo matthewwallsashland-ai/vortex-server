@@ -21,9 +21,9 @@ android {
     signingConfigs {
         getByName("debug") {
             storeFile = file("src/main/res/raw/vortex_signing.p12")
-            storePassword = "vortex123"
-            keyAlias = "vortex"
-            keyPassword = "vortex123"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
