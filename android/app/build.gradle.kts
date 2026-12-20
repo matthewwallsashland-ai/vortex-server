@@ -3,15 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// v8.65: decode the stable signing keystore before the android block.
-val vortexKsFile = layout.buildDirectory.file("vortex-signing.p12").get().asFile
-rootProject.file("vortex-signing.p12.b64").let { b64 ->
-    if (b64.exists()) {
-        vortexKsFile.parentFile.mkdirs()
-        vortexKsFile.writeBytes(java.util.Base64.getDecoder().decode(b64.readText().trim()))
-    }
-}
-
 android {
     namespace = "com.vortex.mmorpg"
     compileSdk = 36
@@ -29,11 +20,10 @@ android {
     // ships base64-encoded (vortex-signing.p12.b64) and is decoded here.
     signingConfigs {
         getByName("debug") {
-            storeFile = vortexKsFile
+            storeFile = file("src/main/res/raw/vortex_signing.p12")
             storePassword = "vortex123"
             keyAlias = "vortex"
             keyPassword = "vortex123"
-            storeType = "PKCS12"
         }
     }
 
