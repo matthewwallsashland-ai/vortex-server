@@ -1121,3 +1121,6 @@ New Radiant spell **Mend Ally** (Cleric, Paladin and Druid class spell, 4 Magic,
 
 ## v8.67 — Invasion wave failsafe timer
 An Invasion wave can no longer stall forever if monsters fail to spawn or get stuck: a normal wave ends after **3 minutes** and a boss wave after **5 minutes**, clearing any stuck monsters and moving on to the next wave (wave-clear rewards and the intermission still apply).
+
+## v8.68 — Slower leveling (3x)
+Leveling now takes **3 times as much XP**: the cost to reach the next level is level × 3,000 (was level × 1,000). Lv1→2 is 3,000 XP, Lv9→10 is 27,000, Lv19→20 is 57,000. Existing heroes keep their level and banked XP; only the road ahead got longer.

@@ -5,7 +5,7 @@ import kotlin.math.min
 
 /**
  * v7.60 no level cap. The hero levels forever: every level still costs
- * 1,000 x level XP and still rolls max HP and gives 2 stat and 2 ability
+ * 3,000 x level XP and still rolls max HP and gives 2 stat and 2 ability
  * points. Spells and skills still stop at their caps (class 20, off-class 5,
  * Apprentice 10, plus runes) and stats stop at 20, so from Lv21 on every level
  * also gives a small Heroic bonus: +1% damage and, every 10 levels, +1 to hit.
@@ -20,7 +20,7 @@ object HeroLevelRules {
     const val SOFT_CAP = 20
     /** Math safety only (no real hero gets here). */
     const val HARD_MAX = 1_000_000
-    const val XP_PER_LEVEL = 1000L
+    const val XP_PER_LEVEL = 3000L   // v8.68: leveling is 3x slower (was 1000)
     const val HEROIC_DMG_PCT = 1
     const val HEROIC_HIT_EVERY = 10
     /** v7.61: the model hero spends about half its spare points (1 a level past 20) on Mastery (+1% each). */
@@ -28,7 +28,7 @@ object HeroLevelRules {
 
     fun clampLevel(lv: Int) = lv.coerceIn(1, HARD_MAX)
 
-    /** XP to reach the next level: level x 1,000 (Long math, saved as Int). */
+    /** XP to reach the next level: level x 3,000 (Long math, saved as Int). */
     fun xpForNext(lv: Int): Int = (XP_PER_LEVEL * clampLevel(lv)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
     fun pastCap(lv: Int) = max(0, lv - SOFT_CAP)
