@@ -37116,6 +37116,7 @@ class GameView(context: Context) : View(context) {
     private var invBaseFlash = 0f
     private var invSyncT = 0f
     private var invLastRewardWave = 0
+    private var invWaveT = 0f   // v8.67: seconds this wave has run (failsafe timer)
 
     private fun invRemaining(): Int = crawlers.size + invToSpawn + invBossesToSpawn
 
@@ -37131,6 +37132,7 @@ class GameView(context: Context) : View(context) {
         invBaseHp = invBaseMaxHp
         invBaseFlash = 0f
         invLastRewardWave = 0
+        invWaveT = 0f
         clearMonstersForPvp()
         if (!netMirror()) syncInvasionToRoom(0)
     }
@@ -37170,6 +37172,7 @@ class GameView(context: Context) : View(context) {
         invToSpawn = InvasionRules.waveMonsterCount(w, guests)
         invBossesToSpawn = InvasionRules.bossCountForWave(w)
         invSpawnCd = 0.6f
+        invWaveT = 0f
         val bossNote = if (invBossesToSpawn > 0) " (BOSS WAVE!)" else ""
         val col = if (invBossesToSpawn > 0) Color.rgb(0xFF, 0x55, 0x66) else Color.rgb(0x66, 0xEE, 0xFF)
         addChat("⚔ WAVE $w BEGINS!$bossNote — Defend the Bastion!", col)
@@ -37274,6 +37277,7 @@ class GameView(context: Context) : View(context) {
                 // Match ended; Next-Map Vote handles starting the next map & Wave 1
             }
             InvasionRules.PHASE_ACTIVE -> {
+                invWaveT += dt   // v8.67 failsafe: a wave never runs forever
                 // Paced spawning across all 3 East Enemy Siege Gates
                 if (invToSpawn > 0 || invBossesToSpawn > 0) {
                     invSpawnCd -= dt
@@ -37381,6 +37385,14 @@ class GameView(context: Context) : View(context) {
                     if (c.invStillT >= 10f) respawnStuckInvasion(c)
                 }
 
+                // v8.67 failsafe: if monsters never spawn or get stuck, the wave
+                // still ends — 3 minutes, or 5 on a boss wave — and the next begins.
+                val waveLimit = if (InvasionRules.isBossWave(invWave)) 300f else 180f
+                if (invWaveT >= waveLimit) {
+                    addChat("⏱ Wave $invWave time up — moving to the next wave!", Color.rgb(0xFF, 0xDD, 0x55))
+                    invToSpawn = 0; invBossesToSpawn = 0
+                    crawlers.clear()
+                }
                 // Wave clear!
                 if (invToSpawn <= 0 && invBossesToSpawn <= 0 && crawlers.isEmpty()) {
                     val cleared = invWave
