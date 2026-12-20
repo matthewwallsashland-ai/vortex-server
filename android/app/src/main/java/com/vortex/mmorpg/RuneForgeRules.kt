@@ -1,0 +1,361 @@
+package com.vortex.mmorpg
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/**
+ * v7.69 Rune Forge, Runewords, the new rune kinds (ARMOR, ELEMENT, CLASS), the
+ * Mythic tier and the extra rune slots. Everything here is plain numbers so it can be
+ * tested off the phone; GameView turns real runes into [Load]s and applies [Totals].
+ *
+ * Rune kinds by index (RuneKind order, append-only):
+ *   0 SPELL 1 SKILL 2 COMBO 3 WEAPON 4 ARMOR 5 ELEMENT 6 CLASS
+ * Tiers by index (RuneTier order): 0 Common .. 4 Legendary, 5 Mythic.
+ */
+object RuneForgeRules {
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    // ---- slot categories ----
+    const val CAT_SPELL = 0
+    const val CAT_SKILL = 1
+    const val CAT_WEAPON = 2
+    const val CAT_ARMOR = 3
+    const val CAT_ELEMENT = 4
+    const val CAT_CLASS = 5
+
+    const val K_SPELL = 0; const val K_SKILL = 1; const val K_COMBO = 2; const val K_WEAPON = 3
+    const val K_ARMOR = 4; const val K_ELEMENT = 5; const val K_CLASS = 6
+    const val N_KINDS = 7
+
+    /** Drop weights in RuneKind order (percent): the four old kinds keep their shares
+     *  relative to each other (30/30/20/20 became 24/24/16/14); new kinds are rarer. */
+    val KIND_WEIGHTS = intArrayOf(24, 24, 16, 14, 9, 8, 5)
+
+    // ARMOR slots: defense and HP.
+    const val A_GUARD = 0; const val A_VITALITY = 1; const val A_WARDING = 2; const val A_EVASION = 3
+    val ARMOR_STATS = arrayOf("Guard", "Vitality", "Warding", "Evasion")
+    val ARMOR_DESC = arrayOf("+1 AC per 3 points", "+0.6% max HP a point", "-0.4% damage taken a point", "+0.5% dodge a point")
+    // ELEMENT slots: extra damage of that element on weapon hits.
+    const val E_FIRE = 0; const val E_FROST = 1; const val E_POISON = 2; const val E_LIGHTNING = 3; const val E_HOLY = 4; const val E_SHADOW = 5
+    val ELEMENTS = arrayOf("Fire", "Frost", "Poison", "Lightning", "Holy", "Shadow")
+    val ELEMENT_COLORS = intArrayOf(rgb(0xFF, 0x6A, 0x2A), rgb(0x8F, 0xD8, 0xFF), rgb(0x77, 0xEE, 0x33), rgb(0xFF, 0xF0, 0x66), rgb(0xFF, 0xF2, 0xB0), rgb(0x9A, 0x55, 0xDD))
+    /** Weapon damage added per element point, per mille (0.5%). */
+    const val ELEM_PM_PER_PT = 5
+    /** Frost: chance per point to slow the monster for FROST_SLOW_T (per mille). */
+    const val FROST_SLOW_PM_PER_PT = 20
+    const val FROST_SLOW_T = 1.5f
+    /** Holy: its share counts double against the undead. Shadow: heals this share of its damage (per mille). */
+    const val SHADOW_HEAL_PM = 150
+    // CLASS slots: boost your class bonus (v8.07: whatever class the rune names).
+    const val C_MIGHT = 0; const val C_VIGOR = 1; const val C_FOCUS = 2
+    val CLASS_STATS = arrayOf("Might", "Vigor", "Focus")
+    val CLASS_DESC = arrayOf("+0.6% damage a point", "+0.8% max HP a point", "+1 Magic and +2.5% Magic regen a point")
+    val CLASSES = arrayOf("WARRIOR", "ROGUE", "MAGE", "CLERIC", "NECROMANCER", "APPRENTICE", "PALADIN", "DRUID", "RANGER", "MONK", "BARD", "BERSERKER")
+
+    fun poolSize(cat: Int): Int = when (cat) { CAT_ARMOR -> ARMOR_STATS.size; CAT_ELEMENT -> ELEMENTS.size; CAT_CLASS -> CLASS_STATS.size; else -> 0 }
+    fun statName(cat: Int, ord: Int): String = when (cat) {
+        CAT_ARMOR -> ARMOR_STATS.getOrElse(ord) { "?" }
+        CAT_ELEMENT -> ELEMENTS.getOrElse(ord) { "?" }
+        CAT_CLASS -> CLASS_STATS.getOrElse(ord) { "?" }
+        else -> "?"
+    }
+    fun statDesc(cat: Int, ord: Int): String = when (cat) {
+        CAT_ARMOR -> ARMOR_DESC.getOrElse(ord) { "" }
+        CAT_ELEMENT -> "+0.5% weapon damage a point" + when (ord) { E_FROST -> ", may slow"; E_HOLY -> ", x2 vs undead"; E_SHADOW -> ", heals a little"; else -> "" }
+        CAT_CLASS -> CLASS_DESC.getOrElse(ord) { "" }
+        else -> ""
+    }
+
+    // ---- tiers ----
+    const val T_COMMON = 0; const val T_LEGENDARY = 4; const val T_MYTHIC = 5
+    val TIER_MIN = intArrayOf(1, 3, 5, 8, 11)
+    const val MAX_SLOTS = 3
+    /** v7.70: the highest bonus a dropped or fused slot can have (was 5). Mythic slots go 2 higher. */
+    const val MAX_BONUS = 10
+    const val MYTHIC_MAX_BONUS = 12
+    /** v7.70: the forge's "+1" never takes a slot past this, on any rune. Better slots have to be found. */
+    const val FORGE_MAX = 5
+    fun tierOf(total: Int, mythic: Boolean): Int = if (mythic) T_MYTHIC else TIER_MIN.indices.last { total >= TIER_MIN[it] || it == 0 }
+    /** v7.70: +1 per 4 levels up to +5 at Lv16 (as before), then +1 per 8 levels: +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56. */
+    fun baseMaxBonus(level: Int): Int = if (level < 16) (1 + level / 4).coerceAtLeast(1) else min(MAX_BONUS, 5 + (level - 16) / 8)
+    /** The highest bonus a slot can have by rolling (drops, fusion, Mythics): Mythic slots go 2 higher, to +12. */
+    fun maxBonus(level: Int, mythic: Boolean) = if (mythic) min(MYTHIC_MAX_BONUS, baseMaxBonus(level) + 2) else baseMaxBonus(level)
+    /** v7.70: how far the forge's "+1" may raise a slot at this level: never past FORGE_MAX (+5), Mythics included. */
+    fun forgeMax(level: Int, mythic: Boolean) = min(FORGE_MAX, maxBonus(level, mythic))
+    /** Bonus points above +5 on a rune (they raise its sell price and salvage dust). */
+    fun overFive(bonuses: List<Int>) = bonuses.sumOf { max(0, it - FORGE_MAX) }
+    const val SELL_PER_OVER = 40
+    const val SELL_PER_OVER_MYTHIC = 60
+    const val DUST_PER_OVER = 4
+    val SELL_BASE = intArrayOf(10, 25, 60, 150, 400, 1200)
+    fun sellPrice(tier: Int, over: Int) = SELL_BASE[tier.coerceIn(0, T_MYTHIC)] + over * (if (tier >= T_MYTHIC) SELL_PER_OVER_MYTHIC else SELL_PER_OVER)
+    fun salvageDust(tier: Int, over: Int) = salvage(tier) + over * DUST_PER_OVER
+    /** Weapon runes: +hit counts in full, but damage counts in full only to +10 (the old top) and half above (a +20 stack is +15 damage). */
+    const val WEAPON_DMG_FULL = 10
+    fun weaponDmg(b: Int) = if (b <= WEAPON_DMG_FULL) b else WEAPON_DMG_FULL + (b - WEAPON_DMG_FULL) / 2
+
+    // ---- v7.71 rune power: runes give less at high hero levels ----
+    /** 100% up to Lv19; from Lv20 it drops POWER_STEP_PM every POWER_STEP_LEVELS hero levels (Lv20, 22, 24...) to POWER_FLOOR_PM. */
+    const val POWER_FULL = 1000
+    const val POWER_START = 20
+    const val POWER_STEP_LEVELS = 2
+    const val POWER_STEP_PM = 20
+    const val POWER_FLOOR_PM = 600
+    fun powerPmFor(level: Int, start: Int, stepLevels: Int, stepPm: Int, floorPm: Int): Int =
+        if (level < start) POWER_FULL else max(floorPm, POWER_FULL - ((level - start) / stepLevels + 1) * stepPm)
+    /** Rune power in per mille (1000 = 100%) for a hero level. */
+    fun powerPm(level: Int): Int = powerPmFor(level, POWER_START, POWER_STEP_LEVELS, POWER_STEP_PM, POWER_FLOOR_PM)
+    /** A rune value at this power: rounded, and never to zero (a +1 stays +1). Negative values keep their sign. */
+    fun scaled(v: Int, powerPm: Int): Int {
+        if (v == 0 || powerPm >= POWER_FULL) return v
+        val a = max(1, ((kotlin.math.abs(v).toLong() * powerPm + 500L) / 1000L).toInt())
+        return if (v < 0) -a else a
+    }
+
+    // ---- the forge ----
+    /** Rune Dust from salvaging a rune, by tier. */
+    val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200)
+    /** Rerolling one slot's ability, by tier. */
+    val REROLL_COST = intArrayOf(4, 8, 16, 35, 80, 150)
+    /** Raising one slot by 1: 3 x the new bonus x (tier + 1). Always more than salvaging gives back. */
+    fun raiseCost(tier: Int, newBonus: Int) = 3 * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
+    fun salvage(tier: Int) = DUST_SALVAGE[tier.coerceIn(0, T_MYTHIC)]
+    fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_MYTHIC)]
+    const val DUST_MAX = 999_999
+
+    /** Fusing three runes of one tier gives one of the next; three Legendaries give a top Legendary
+     *  (total 13+ when the level allows) and a small chance of a Mythic. Mythics can't be fused. */
+    const val LEGENDARY_FUSE_MYTHIC = 0.05f
+    const val FUSE_COUNT = 3
+    fun canFuseTier(tier: Int) = tier in T_COMMON..T_LEGENDARY
+    fun fuseTarget(tier: Int) = min(tier + 1, T_LEGENDARY)
+    /** Lowest hero level whose bonus limit can reach this tier with 3 slots. */
+    fun fuseLevelNeeded(target: Int): Int {
+        var lv = 1
+        while (lv < 200 && baseMaxBonus(lv) * MAX_SLOTS < TIER_MIN[target.coerceIn(0, T_LEGENDARY)]) lv++
+        return lv
+    }
+    /** Slot bonuses for a fused rune of [target] tier, or null if the level's limit can't reach it. */
+    fun fuseBonuses(target: Int, maxB: Int, rnd: Random = Random, topLegendary: Boolean = false): IntArray? {
+        val t = target.coerceIn(0, T_LEGENDARY)
+        var lo = TIER_MIN[t]
+        val limit = maxB
+        val maxB = min(limit, FORGE_MAX)   // the base roll stays within +5; Legendary fusions may break through below
+        val hiTier = if (t < T_LEGENDARY) TIER_MIN[t + 1] - 1 else MAX_SLOTS * FORGE_MAX
+        if (topLegendary && t == T_LEGENDARY && MAX_SLOTS * maxB >= 13) lo = 13
+        val counts = (1..MAX_SLOTS).filter { n -> n * maxB >= lo && n <= min(hiTier, MAX_SLOTS * FORGE_MAX) }
+        if (counts.isEmpty()) return null
+        val n = counts[rnd.nextInt(counts.size)]
+        val hi = min(hiTier, n * maxB)
+        if (hi < lo || n > hi) return null
+        repeat(400) {
+            val b = IntArray(n) { 1 + rnd.nextInt(maxB) }
+            val s = b.sum()
+            if (s in lo..hi) return breakThrough(b, limit, t, rnd)
+        }
+        // Fallback: fill evenly up to lo.
+        val b = IntArray(n) { 1 }
+        var need = lo - n
+        var i = 0
+        while (need > 0) { if (b[i] < maxB) { b[i]++; need-- }; i = (i + 1) % n }
+        return breakThrough(b, limit, t, rnd)
+    }
+    /** v7.70: a Legendary fusion may push a slot that rolled +5 past it (15% each, one more +1 half the time, up to the level's limit). The tier only holds or rises. */
+    const val BREAK_CHANCE = 0.15
+    fun breakThrough(b: IntArray, limit: Int, target: Int, rnd: Random): IntArray {
+        if (target != T_LEGENDARY || limit <= FORGE_MAX) return b
+        for (i in b.indices) if (b[i] >= FORGE_MAX && rnd.nextDouble() < BREAK_CHANCE) {
+            var v = FORGE_MAX + 1
+            while (v < limit && rnd.nextBoolean()) v++
+            b[i] = v
+        }
+        return b
+    }
+    /** A Mythic's three slots: each near the top of the Mythic limit. */
+    fun mythicBonuses(level: Int, rnd: Random = Random): IntArray {
+        val m = maxBonus(level, true)
+        return IntArray(MAX_SLOTS) { max(1, m - rnd.nextInt(3)) }
+    }
+
+    // ---- Mythic ----
+    /** Boss kills only, once per kill. */
+    const val MYTHIC_BOSS_CHANCE = 0.06f
+    const val MY_LIFESTEAL = 0; const val MY_ECHO = 1; const val MY_THORNS = 2; const val MY_SAVAGE = 3; const val MY_SWIFT = 4; const val MY_AEGIS = 5
+    val MYTHIC_NAMES = arrayOf("Lifesteal", "Echo", "Thorns", "Savage", "Swiftness", "Aegis")
+    val MYTHIC_DESC = arrayOf(
+        "weapon hits heal 1% of their damage",
+        "10% chance a spell is free and ready again (double-cast)",
+        "melee attackers take 25% of the damage they deal",
+        "critical hits deal +50% damage",
+        "+10% attack speed and +4% move speed",
+        "-5% damage taken")
+    val MYTHIC_COLOR = rgb(0xFF, 0x2E, 0x7A)
+    const val MYTHIC_SELL = 1200
+
+    // ---- equip slots ----
+    /** Slots by index: 0..6 one per kind; 7 a second Combo slot (Lv25); 8 a second Spell-or-Skill slot (Lv50). */
+    const val SLOT_COMBO2 = 7
+    const val SLOT_FLEX = 8
+    const val N_SLOTS = 9
+    const val COMBO2_LEVEL = 25
+    const val FLEX_LEVEL = 50
+    fun slotUnlock(slot: Int) = when (slot) { SLOT_COMBO2 -> COMBO2_LEVEL; SLOT_FLEX -> FLEX_LEVEL; else -> 1 }
+    fun slotAccepts(slot: Int, kind: Int) = when (slot) {
+        SLOT_COMBO2 -> kind == K_COMBO
+        SLOT_FLEX -> kind == K_SPELL || kind == K_SKILL
+        in 0 until N_KINDS -> slot == kind
+        else -> false
+    }
+    /** All rune bonuses on one ability (or weapon) add up to at most this: two old slots could give
+     *  +10; a Mythic can push it to +12, and the extra slots never stack past it. */
+    const val ABILITY_CAP = 20
+    const val BAG_MAX = 100   // v8.48 (was 80)
+
+    // ---- totals ----
+    // Extra effect codes beyond the KitRules B_ stats.
+    const val X_HPPM = 100
+    const val X_CRIT = 101
+    const val X_CHAIN = 102
+    const val X_ECHO = 103
+    const val X_REFLECT = 104
+    const val X_ELEM = 105
+    const val CHAIN_CAP = 350
+    const val ECHO_CAP = 150
+    const val CRIT_CAP = 800
+    const val REFLECT_CAP = 400
+    const val HP_CAP = 300
+    const val CHAIN_SHARE = 0.5f
+    const val CHAIN_RANGE = 280f
+
+    class Slot(val cat: Int, val ord: Int, val bonus: Int, val token: String)
+    /** One equipped rune: its kind, slots, Mythic effect (-1 none) and whether a CLASS rune names your class. */
+    class Load(val kind: Int, val slots: List<Slot>, val mythic: Int = -1, val clsOk: Boolean = true)
+
+    class Totals {
+        val stats = IntArray(KitRules.N_B)
+        var hpPm = 0
+        var critPm = 0
+        var chainPm = 0
+        var echoPm = 0
+        var reflectPm = 0
+        val elemPm = IntArray(6)
+        val words = ArrayList<Runeword>()
+        val elemTotalPm get() = elemPm.sum()
+    }
+
+    class Runeword(val id: String, val name: String, val cls: String, val req: List<String>, val hint: String, val effect: String, val fx: List<Pair<Int, Int>>)
+
+    /** Tokens: S:SPELL, K:SKILL, W:WEAPON (enum names), A:/E:/P: stat names upper-case, C:ANY a working class rune. */
+    val WORDS: List<Runeword> = listOf(
+        Runeword("TEMPEST", "Tempest", "Mage", listOf("S:FIREBALL", "S:FROST_NOVA", "S:CHAIN_LIGHTNING"),
+            "Fire, ice and storm, worn together.", "spells have a 25% chance to chain to a second monster for half damage", listOf(X_CHAIN to 250)),
+        Runeword("WARLORD", "Warlord", "Warrior", listOf("K:WHIRLWIND", "K:CLEAVE", "A:GUARD"),
+            "Two great sweeps behind a guarded heart.", "+5% damage, -3% damage taken", listOf(KitRules.B_DMG to 50, KitRules.B_CUT to 30)),
+        Runeword("NIGHTBLADE", "Nightblade", "Rogue", listOf("K:BACKSTAB", "K:SHADOW_STEP", "W:DAGGER"),
+            "Step through shadow, strike the back, with the smallest blade.", "critical hits +40% damage, +3% dodge", listOf(X_CRIT to 400, KitRules.B_DODGE to 30)),
+        Runeword("GRAVECALLER", "Gravecaller", "Necromancer", listOf("S:BONE_SPEAR", "S:DEATH_COIL", "E:SHADOW"),
+            "Bone and coil, steeped in shadow.", "+8% spell damage, weapon hits heal 1.5%", listOf(KitRules.B_SPELL to 80, KitRules.B_LEECH to 15)),
+        Runeword("SANCTUM", "Sanctum", "Cleric", listOf("S:HOLY_SMITE", "S:RENEW", "E:HOLY"),
+            "Smite and renew under holy light.", "+15% healing, +12% damage to undead", listOf(KitRules.B_HEAL to 150, KitRules.B_UNDEAD to 120)),
+        Runeword("CRUSADE", "Crusade", "Paladin", listOf("K:CRUSADER_STRIKE", "K:DIVINE_STORM", "E:HOLY"),
+            "A holy strike and a holy storm, blessed.", "+6% damage, +10% healing", listOf(KitRules.B_DMG to 60, KitRules.B_HEAL to 100)),
+        Runeword("WILDHEART", "Wildheart", "Druid", listOf("K:BEAR_FORM", "K:WOLF_FORM", "S:REJUVENATION"),
+            "Bear, wolf, and the green that mends them.", "+6% max HP, +10% healing", listOf(X_HPPM to 60, KitRules.B_HEAL to 100)),
+        Runeword("HUNTERS_CREED", "Hunter's Creed", "Ranger", listOf("K:AIMED_SHOT", "K:MULTI_SHOT", "K:HUNTERS_MARK"),
+            "Aim one, loose many, mark the prey.", "+12% ranged weapon damage", listOf(KitRules.B_RANGED to 120)),
+        Runeword("IRON_FIST", "Iron Fist", "Monk", listOf("K:JAB", "K:TIGER_PALM", "K:FLYING_KICK"),
+            "Jab, palm and the flying kick.", "+8% attack speed, +3% dodge", listOf(KitRules.B_ATKSPD to 80, KitRules.B_DODGE to 30)),
+        Runeword("GRAND_CHORUS", "Grand Chorus", "Bard", listOf("S:SONG_OF_VALOR", "S:SONG_OF_SWIFTNESS", "S:DISSONANCE"),
+            "Valor, swiftness and a jarring note.", "songs +15% stronger, +6% spell damage", listOf(KitRules.B_SONG to 150, KitRules.B_SPELL to 60)),
+        Runeword("BLOODBATH", "Bloodbath", "Berserker", listOf("K:BLOODTHIRST", "K:RAMPAGE", "E:FIRE"),
+            "Thirst, rampage and fire in the blood.", "+5% damage, weapon hits heal 1%", listOf(KitRules.B_DMG to 50, KitRules.B_LEECH to 10)),
+        Runeword("ELEMENTAL_LORD", "Elemental Lord", "Any", listOf("E:FIRE", "E:FROST", "E:LIGHTNING"),
+            "Three elements on your blade.", "element damage +50%", listOf(X_ELEM to 500)),
+        Runeword("JUGGERNAUT", "Juggernaut", "Any", listOf("A:GUARD", "A:VITALITY", "A:WARDING"),
+            "Guard, vitality and warding as one.", "+3% max HP, -2% damage taken", listOf(X_HPPM to 30, KitRules.B_CUT to 20)),
+        Runeword("ARCANIST", "Arcanist", "Apprentice", listOf("S:MAGIC_MISSILE", "S:ARCANE_FLOW", "C:ANY"),
+            "The first spell, the flow, and a rune of your calling.", "6% chance a spell is free and ready again, +3 Magic", listOf(X_ECHO to 60, KitRules.B_MAGIC to 3))
+    )
+    fun word(id: String) = WORDS.firstOrNull { it.id == id }
+    fun activeWords(tokens: Set<String>): List<Runeword> = WORDS.filter { w -> w.req.all { it in tokens } }
+    fun tokensOf(loads: List<Load>): Set<String> {
+        val t = HashSet<String>()
+        for (l in loads) {
+            for (s in l.slots) t.add(s.token)
+            if (l.kind == K_CLASS && l.clsOk) t.add("C:ANY")
+        }
+        return t
+    }
+    fun armorToken(ord: Int) = "A:" + ARMOR_STATS[ord].uppercase()
+    fun elemToken(ord: Int) = "E:" + ELEMENTS[ord].uppercase()
+    fun classToken(ord: Int) = "P:" + CLASS_STATS[ord].uppercase()
+
+    private fun apply(t: Totals, code: Int, v: Int) {
+        when (code) {
+            X_HPPM -> t.hpPm += v
+            X_CRIT -> t.critPm += v
+            X_CHAIN -> t.chainPm += v
+            X_ECHO -> t.echoPm += v
+            X_REFLECT -> t.reflectPm += v
+            X_ELEM -> {}
+            else -> if (code in 0 until KitRules.N_B) t.stats[code] += v
+        }
+    }
+
+    /** Everything the equipped runes give, except ability caps and weapon +hit/+dmg (GameView adds those, capped at ABILITY_CAP). */
+    fun totals(loads: List<Load>, powerPm: Int = POWER_FULL): Totals {
+        val t = Totals()
+        val armorPts = IntArray(ARMOR_STATS.size)
+        val elemPts = IntArray(ELEMENTS.size)
+        val classPts = IntArray(CLASS_STATS.size)
+        val mythics = HashSet<Int>()
+        for (l in loads) {
+            for (s in l.slots) when (s.cat) {
+                CAT_ARMOR -> if (s.ord in armorPts.indices) armorPts[s.ord] += s.bonus
+                CAT_ELEMENT -> if (s.ord in elemPts.indices) elemPts[s.ord] += s.bonus
+                CAT_CLASS -> if (l.clsOk && s.ord in classPts.indices) classPts[s.ord] += s.bonus
+            }
+            if (l.mythic in MYTHIC_NAMES.indices) mythics.add(l.mythic)   // the same effect twice counts once
+        }
+        t.stats[KitRules.B_AC] += armorPts[A_GUARD] / 3
+        t.hpPm += 6 * armorPts[A_VITALITY]
+        t.stats[KitRules.B_CUT] += 4 * armorPts[A_WARDING]
+        t.stats[KitRules.B_DODGE] += 5 * armorPts[A_EVASION]
+        for (e in elemPts.indices) t.elemPm[e] = ELEM_PM_PER_PT * elemPts[e]
+        t.stats[KitRules.B_DMG] += 6 * classPts[C_MIGHT]
+        t.hpPm += 8 * classPts[C_VIGOR]
+        t.stats[KitRules.B_MAGIC] += classPts[C_FOCUS]
+        t.stats[KitRules.B_MREGEN] += 25 * classPts[C_FOCUS]
+        for (m in mythics) when (m) {
+            MY_LIFESTEAL -> t.stats[KitRules.B_LEECH] += 10
+            MY_ECHO -> t.echoPm += 100
+            MY_THORNS -> t.reflectPm += 250
+            MY_SAVAGE -> t.critPm += 500
+            MY_SWIFT -> { t.stats[KitRules.B_ATKSPD] += 100; t.stats[KitRules.B_SPEED] += 40 }
+            MY_AEGIS -> t.stats[KitRules.B_CUT] += 50
+        }
+        var elemBoost = 0
+        for (w in activeWords(tokensOf(loads))) {
+            t.words.add(w)
+            for ((code, v) in w.fx) { if (code == X_ELEM) elemBoost += v else apply(t, code, v) }
+        }
+        if (elemBoost > 0) for (e in t.elemPm.indices) t.elemPm[e] = t.elemPm[e] * (1000 + elemBoost) / 1000
+        // v7.71: at high hero levels everything the runes give (stats, Mythic effects, runeword effects) is scaled down.
+        if (powerPm < POWER_FULL) {
+            for (i in t.stats.indices) t.stats[i] = scaled(t.stats[i], powerPm)
+            t.hpPm = scaled(t.hpPm, powerPm); t.critPm = scaled(t.critPm, powerPm); t.chainPm = scaled(t.chainPm, powerPm)
+            t.echoPm = scaled(t.echoPm, powerPm); t.reflectPm = scaled(t.reflectPm, powerPm)
+            for (e in t.elemPm.indices) t.elemPm[e] = scaled(t.elemPm[e], powerPm)
+        }
+        t.chainPm = t.chainPm.coerceIn(0, CHAIN_CAP)
+        t.echoPm = t.echoPm.coerceIn(0, ECHO_CAP)
+        t.critPm = t.critPm.coerceIn(0, CRIT_CAP)
+        t.reflectPm = t.reflectPm.coerceIn(0, REFLECT_CAP)
+        t.hpPm = t.hpPm.coerceIn(0, HP_CAP)
+        return t
+    }
+
+    /** Element damage on one weapon hit of [dmg] (never under 1 per 3 points, so it matters at low levels). */
+    fun elemDmg(dmg: Int, elemPm: Int, points: Int): Int = if (elemPm <= 0) 0 else max(max(1, points / 3), dmg * elemPm / 1000)
+}

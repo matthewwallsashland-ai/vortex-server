@@ -1,0 +1,161 @@
+package com.vortex.mmorpg
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlin.random.Random
+
+/**
+ * Monster levels (v7.58; v7.60 no level cap). Every monster gets its own level,
+ * rolled around the level of the hero nearest to where it spawns. Its type's
+ * printed stats (MonsterType) are its stats at the type's own level (1-3).
+ *
+ * v7.60 stat curves: up to Lv10 the same as v7.58 (+15% HP, +8% damage a level).
+ * From Lv10 on they follow the model hero (HeroLevelRules): HP grows like the
+ * hero's hit, so a same-level monster takes the same number of hits; damage grows
+ * like the hero's HP after block, so a hit takes the same share of HP.
+ * Attack and AC: as v7.58 up to Lv20; past 20, AC +1 per 10 levels (the hero's
+ * Heroic +1 to hit per 10 levels matches it) and attack +1 per 2 levels up to +4
+ * (matches the +4 AC from armor past +10), then no more (hero AC stops there too).
+ */
+object MonsterLevelRules {
+    /** v7.60: no cap (math safety only). */
+    const val LEVEL_CAP = HeroLevelRules.HARD_MAX
+    /** The Lich is the highest hero's level + 2. */
+    const val LICH_OVER = 2
+
+    // ---- the roll (percent) ----
+    const val P_NEAR = 60
+    const val P_BELOW = 25
+    const val P_ABOVE = 15
+    const val TIER_SLACK = 1
+    const val MINION_DROP = 1
+    const val LICH_MINION_DROP = 2
+
+    // ---- stats ----
+    const val CURVE_KNEE = 10
+    const val HP_PER_LV = 0.15f
+    const val HP_FLOOR = 0.5f
+    const val DMG_PER_LV = 0.08f
+    const val DMG_FLOOR = 0.6f
+    const val ATK_EVERY = 3
+    const val AC_EVERY = 4
+    const val ATK_MIN = 0
+    const val AC_MIN = 8
+    /** v7.90: every monster's AC is lowered by this, so basic attacks hit more often. */
+    const val AC_EASE = 3   // v7.91: was 2 in v7.90
+    /** Past Lv20. */
+    const val AC_PAST_EVERY = 10
+    const val ATK_PAST_EVERY = 2
+    const val ATK_PAST_MAX = 4
+
+    // ---- XP ----
+    const val XP_GLOBAL = 0.5f
+    const val XP_PER_LV = 0.15f
+    const val XP_FLOOR = 0.5f
+    const val XP_BELOW_STEP = 0.20f
+    const val XP_BELOW_FLOOR = 0.10f
+    const val XP_ABOVE_STEP = 0.10f
+    const val XP_ABOVE_CAP = 1.5f
+
+    // ---- coins (v7.60) ----
+    const val COIN_KNEE = 18
+
+    fun clampLevel(lv: Int, cap: Int = LEVEL_CAP) = lv.coerceIn(1, cap)
+
+    fun rollOffset(r100: Int, pick: Int): Int {
+        val p = Math.floorMod(pick, 6)
+        return when {
+            r100 < P_NEAR -> (p % 3) - 1
+            r100 < P_NEAR + P_BELOW -> -(2 + p % 2)
+            else -> 2 + p % 2
+        }
+    }
+
+    fun tierFloor(lv: Int, typeLv: Int) = clampLevel(max(lv, typeLv - TIER_SLACK))
+
+    fun levelFor(heroLv: Int, typeLv: Int, r100: Int, pick: Int) =
+        tierFloor(clampLevel(heroLv + rollOffset(r100, pick)), typeLv)
+
+    fun rollLevel(heroLv: Int, typeLv: Int, rnd: Random = Random) =
+        levelFor(heroLv, typeLv, rnd.nextInt(100), rnd.nextInt(6))
+
+    fun minionLevel(raiserLv: Int, typeLv: Int, drop: Int = MINION_DROP) = tierFloor(clampLevel(raiserLv - drop), typeLv)
+
+    fun lichLevel(highestHeroLv: Int) = BossTier.level(highestHeroLv)   // v7.66 tiers
+
+    /** HP multiplier from Lv1 (1.0). */
+    fun hpCurve(lv: Int): Double {
+        val l = clampLevel(lv)
+        if (l <= CURVE_KNEE) return 1.0 + HP_PER_LV * (l - 1)
+        return hpCurve(CURVE_KNEE) * HeroLevelRules.modelHit(l) / HeroLevelRules.modelHit(CURVE_KNEE)
+    }
+
+    /** Damage multiplier from Lv1 (1.0). */
+    fun dmgCurve(lv: Int): Double {
+        val l = clampLevel(lv)
+        if (l <= CURVE_KNEE) return 1.0 + DMG_PER_LV * (l - 1)
+        return dmgCurve(CURVE_KNEE) * HeroLevelRules.modelEhp(l) / HeroLevelRules.modelEhp(CURVE_KNEE)
+    }
+
+    private fun toInt(v: Double) = v.roundToLong().coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+
+    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv))
+    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv))
+
+    fun hp(base: Int, typeLv: Int, lv: Int) = toInt(base * hpMult(typeLv, lv))
+
+    fun dmg(base: Int, typeLv: Int, lv: Int): Int = if (base <= 0) base else toInt(base * dmgMult(typeLv, lv))
+
+    /** Up to Lv20 as v7.58 (+1 per 3 levels from the type's level, toward zero below it). */
+    fun atk(base: Int, typeLv: Int, lv: Int): Int {
+        val l = clampLevel(lv)
+        val past = max(0, l - HeroLevelRules.SOFT_CAP)
+        val pastAtk = min(ATK_PAST_MAX, past / ATK_PAST_EVERY)
+        return max(ATK_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / ATK_EVERY + pastAtk)
+    }
+
+    fun ac(base: Int, typeLv: Int, lv: Int): Int {
+        val l = clampLevel(lv)
+        val past = max(0, l - HeroLevelRules.SOFT_CAP)
+        // v7.90: -AC_EASE for every monster, boss and scaled level; never below AC_MIN.
+        return max(AC_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / AC_EVERY + past / AC_PAST_EVERY - AC_EASE)
+    }
+
+    fun baseXp(xp: Int, typeLv: Int, lv: Int) =
+        toInt(xp * max(XP_FLOOR.toDouble(), 1.0 + XP_PER_LV * (clampLevel(lv) - typeLv)))
+
+    fun xpMult(monLv: Int, heroLv: Int): Float {
+        val d = monLv.toLong() - heroLv
+        return when {
+            d < 0 -> max(XP_BELOW_FLOOR, 1f + XP_BELOW_STEP * max(d, -100L))
+            d > 0 -> minOf(XP_ABOVE_CAP, 1f + XP_ABOVE_STEP * min(d, 100L))
+            else -> 1f
+        }
+    }
+
+    fun killXp(xp: Int, typeLv: Int, monLv: Int, heroLv: Int) =
+        toInt(baseXp(xp, typeLv, monLv).toDouble() * xpMult(monLv, heroLv) * XP_GLOBAL)
+
+    fun plainXp(xp: Int) = max(1, (xp * XP_GLOBAL).roundToInt())
+
+    /** v7.60 coins: a monster's coin drop grows from Lv18: x (1 + p/2 + p^2/20), p = lv - 18,
+     *  so the Smith's longer, pricier road past +10 stays within reach. */
+    fun coinMult(lv: Int): Double {
+        val p = max(0, clampLevel(lv) - COIN_KNEE).toDouble()
+        return 1.0 + p / 2.0 + p * p / 20.0
+    }
+    fun coins(drop: Int, lv: Int): Int = if (drop <= 0) drop else toInt(drop * coinMult(lv))
+
+    fun labelTier(monLv: Int, heroLv: Int): Int {
+        val d = monLv.toLong() - heroLv
+        return when {
+            d <= -2 -> 0
+            d <= 0 -> 1
+            d <= 2 -> 2
+            d == 3L -> 3
+            else -> 4
+        }
+    }
+}

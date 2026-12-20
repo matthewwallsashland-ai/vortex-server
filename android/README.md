@@ -1,0 +1,1101 @@
+[... earlier output omitted: 84 lines, 3464 characters dropped from the start ...]
+  for the doorway to the next room on the shortest path
+  to you (breadth-first search on the room graph, redone
+  every frame), instead of beelining into a wall. In your
+  room it fights exactly as before — weave, strafe, flee,
+  sneak, all of it. A hurt Customs Crawler only flees
+  when it can see you.
+- **Spawns** are the centre of a random open tile, so
+  nobody spawns inside a wall. Wandering monsters drift
+  inside their own room.
+- **Knockback, the whip yank and shoves** never push a
+  monster through a wall.
+- **The 8 pillars are gone** — the rooms and passages
+  are the structure now. The hound's Resonant Howl speed
+  surge now applies to hounds too (it was only reaching
+  the crawlers).
+
+## v4.0 — you respawn when you die
+
+No more tapping to try again. Two seconds after you
+fall, you come back on your own at a new random spot,
+at least 400 from every monster, at full HP. The arena
+keeps going — your kills, coins and XP stay, and the
+monsters are still where they were. The "YOU FELL"
+screen now says "Respawning..." while you wait.
+
+## v3.9 — random spawns
+
+You no longer start dead-centre every time. You spawn
+at a random spot in the arena each run — and at a new
+random spot each time you fall and tap to retry — facing
+the middle of the arena. Monsters already spawned at
+random spots; they still do, at least 400 from you so
+nothing spawns on top of you, and now neither you nor
+they can spawn stuck inside a pillar. Every run starts
+different.
+
+## v3.8 — the Shard Hound joins the pack
+
+The Shard Hound is in the arena now, straight from the
+book: level 3, HP 35, AC 14, +5 crystal fangs 1d8+3,
+300 XP, faster than the crawlers (220), and drawn as a
+gold crystal diamond. Spawns are 2-in-4 Customs, 1-in-4
+Shard, 1-in-4 Hound. It brings the pack tactics:
+
+- **Resonant Pack-Scream** (every 6s): every ally within
+  30 ft gains advantage on its next attack — and Shard
+  Crawlers answer with a **Howl-Lit Ambush** dash. That
+  is the move v3.1 left out for want of a hound.
+- **Pack Bleed-Chase**: when a crawler draws your blood,
+  a hound within 60 ft sprints for the wound at double
+  speed.
+- **Shard-Harmonic Howl**: when you hit a Shard Crawler
+  and a hound is near, the crawler dashes.
+- **Pincer Tripwire** already counts hounds as pack
+  allies — a hound and a crawler on you at once can trip
+  you.
+
+Its own moves: **Prism-Snarl Scatter** (hit it in melee
+— CON save DC 13 or blinded 3s; the screen darkens and
+your attacks roll at disadvantage), **Light-Split Feint**
+(next attack against it at disadvantage), **Resonant
+Howl** (once — allies within 60 ft surge), **Shard-Chime
+Dissonance** (once — Arcana DC 13 or stunned 2s),
+**Crystal-Bait Limp** (it plays wounded — come close and
+it springs with advantage), **Prism Break** (once, when
+first bloodied — DEX save DC 13 or 9 damage and blinded;
+its AC drops by 2 after). Hounds drop 4–7 gold like
+Shard Crawlers.
+
+The book gives the hound no ability literally named
+Pack Tactics — its pack play is these moves.
+Leash-Cutting Bite is out (no healing in the arena)
+and its force resistance never comes up.
+
+## v3.7 — monsters drop gold
+
+Every kill now drops gold. The dead crawler leaves a
+glowing coin pile where it fell — a Customs Crawler
+drops 2–4 coins, a Shard Crawler 4–7 — plus any coins
+that one stole from you. Walk over the pile to pick it
+up. That is how you earn coins for the shop now: fight,
+collect, spend.
+
+## v3.6.1 — one-comma fix
+
+v3.6 would not compile: v3.3's movement fields dropped
+the comma after `orbitDir` in the Crawler list. Fixed;
+nothing else changed.
+
+## v3.6 — every weapon attacks differently
+
+Each weapon kind now has its own attack — its own hit
+shape, its own effect, and its own look. Damage stays
+the book's; the difference is how the hit lands:
+
+- **Blades** — the wide arc sweep, 120°.
+- **Daggers** — a quick double-stab: two hits at half
+  damage each, so the total stays the book's. Two
+  attack rolls, so two chances to hit and to crit.
+- **Axes** — a chop in a narrow 60° arc that knocks
+  the target back twice as far.
+- **Blunt weapons** — a smash that shoves 2.5× as far.
+- **Polearms** — a thrust in a straight 25° line.
+- **Whip** — a 20° line that yanks its target toward you.
+- **Shield** — the wide bash, and the block, as before.
+- **Bows** — a single arrow, as before.
+- **Crossbows** — a heavy bolt that pierces one extra
+  target.
+- **Staffs and wands** — a homing orb that steers toward
+  the nearest crawler.
+- **Slings** — a spread of two small stones at slight
+  angles, half damage each.
+- **Blowgun** — a dart half again as fast.
+- **Chakram** — a boomerang: it flies out, then comes
+  back to you, and can hit on the way home too.
+
+The shop shows the style on every weapon row, so you
+can pick by feel, not just damage.
+
+## v3.5 — LOAD CHARACTER button on the start menu
+
+When the game starts, the menu now shows a LOAD
+CHARACTER button under BEGIN whenever a saved character
+exists (a weapon is equipped). Tap it and you jump
+straight into the arena with your saved name, gear,
+coins, level, XP and stats — no name screen, no shop.
+BEGIN still goes through the name and shop, for a fresh
+start or a gear change. The button only appears once you
+have a character saved; on a first install it is just
+BEGIN.
+
+## v3.4 — the character auto-saves
+
+The character saves itself now, so nothing is lost if
+the app closes or the phone dies mid-run:
+
+- Every kill's XP is written at once. Before, XP only
+  saved when you levelled up — kill four crawlers and
+  close the app, and that XP was gone.
+- The whole character (name, gear, coins, level, XP,
+  stats) saves every 5 seconds mid-run.
+- It saves again whenever the app is backgrounded, the
+  phone locks, or the game closes.
+
+The run itself restarts at full HP — the character is
+what persists. Coins already saved on every change, and
+stat points and shop purchases save the moment you
+make them.
+
+## v3.3 — crawlers move different by state
+
+No more straight-line beelines. Each crawler moves its
+own way, and differently depending on what it is doing:
+
+- **Sneaking (invisible):** a spiral stalk — it circles
+  you while closing in for the strike.
+- **Attacking (in bite range):** it strafes around you
+  instead of standing still, flipping direction every
+  second or two. The bite still fires on cooldown.
+- **Running away:** a hurt Customs Crawler (below half
+  HP) turns and runs at 1.3× speed for 2.5 seconds, then
+  comes back. The Shard Crawler stands and fights — it
+  has the Feint instead.
+- **Wandering (far off):** beyond 450 units it drifts
+  toward a random point pulled a third of the way toward
+  you, retargeting every 3 seconds or on arrival.
+- **Closing in:** a beeline with a weave, so no two
+  crawlers take the same line. Every crawler is born
+  with its own random weave phase, orbit direction and
+  strafe direction.
+
+## v3.2 — sneaky crawlers: invisibility + automatic Perception
+
+The crawlers go invisible now. The Shard Crawler's
+Prism-Shadow Vanish is true invisibility for 4 seconds
+(the v3.1 Stealth-check version is gone), and the Customs
+Crawler has a new Slip Away sneak for 2.5 seconds. While
+unseen you cannot target them at all, and their bites roll
+at advantage. The Shed-Shell Feint's hide works the same
+way. Your Perception rolls automatically every second
+while one is invisible — d20 + WIS vs DC 13 for a Shard
+Crawler (the book's Vanish DC) or DC 11 for a Customs
+Crawler (ruling — a clumsy sewer sorter is easier to
+spot). Spot one and it is revealed with a SPOTTED!
+banner. Raising WIS spots them faster — WIS finally has
+a live arena job. When one vanishes, keep moving: you
+outrun it, and it has to close the gap to bite.
+
+## v3.1 — crawler moves: skills, actions, reactions
+
+The crawlers now fight like the book's foes, with their
+own moves, each announced by a banner across the arena:
+
+**Customs Crawler**
+- Sort and Steal (Skill-Check Move, Sleight of Hand DC 12,
+  rolled d20+1 — ruling, the book prints no DEX modifier,
+  only Saves +1): in bite range it lifts 5 of your coins.
+  Success carries them off — kill it to get them back.
+  Failure drops them in a glowing pile at its feet.
+- Read the Refuse (Alternate Move, Perception DC 10):
+  success quickens it (+50% speed 3s, next bite advantage);
+  failure leaves it staring at something shiny for 2s.
+
+**Shard Crawler**
+- Prism-Leg Tripwire (reaction): step within 70 and it
+  trips you — DEX save DC 12 or held 1s (can't move or
+  attack, bites at advantage).
+- Pincer Tripwire (Pack Play): two crawlers on you at once
+  — DEX save DC 12 or held 1s.
+- Lattice Snare (bonus action, recharge 5-6): a violet
+  lattice across your path; first to enter saves DEX DC 12
+  or is restrained 2s.
+- Caltrop Molt (action, once per fight): a razor-crystal
+  patch where it stands; first to enter saves DEX DC 12
+  or speed halved 3s.
+- Ceiling Skitter (reaction): your ranged attacks against
+  it roll at disadvantage.
+- The Ceiling Gives Way (Special, once per fight): it rears
+  up with a 1-second warning ring — get clear, or DEX save
+  DC 13 or take 2d8 (9) damage within 150.
+- Shed-Shell Feint (bonus action, once per fight): at half
+  HP it slips out of its shell, hides 3s, leaves a husk.
+- Prism-Shadow Vanish (Skill-Check Move): your Stealth
+  check DC 13 — melt into cover and its next bite misses,
+  or it gains advantage on it.
+- Prism Decoy (Alternate Move): your Investigation check
+  DC 14 — see through it, or your next attack against it
+  is at disadvantage.
+
+Left out: Ceiling-Drop Ambush needs a ceiling to drop from,
+and Howl-Lit Ambush needs a Shard Hound ally — neither
+exists in the flat arena.
+
+## v3.0 — monsters with stats
+
+The arena crawlers are now the book's two crawlers, with
+their printed stats (Foes and Monsters): Customs Crawler
+(level 2 — HP 21, AC 12, +4 claws for 1d6, 200 XP) and
+Shard Crawler (level 3 — HP 31, AC 15, +5 crystal legs for
+1d8+2, 300 XP). Spawns are two Customs in three, one Shard
+in three. Your attacks now roll d20 + attack stat + Luck
+against the monster's AC (nat 20 always crits, nat 1
+always misses) instead of always hitting, and bites roll
+the crawler's own bonus against your AC. Hurt monsters
+show their name and HP bar. Leveling is faster now —
+200/300 XP a kill instead of 100 — and Shard Crawlers hit
+hard at level 1, so kiting matters.
+
+## v2.9 — class weapons removed
+
+The seven class weapons are gone: Scattergun, Boarding
+pistol, Cutlass, Lance, Cestus, Dueling cane, Thorned club.
+72 book weapons remain, plus the Shield. The Parrying dagger
+stays — it's an off-hand item, not a class weapon. If you'd
+bought one of the removed weapons, its coins come back.
+
+## v2.8 — character creation with a shop: buy starter weapons and armor
+
+You start with 50 coins (the book's starting coins) and buy
+your gear in the shop: WEAPONS tab (all 79 + Shield, book
+prices) and ARMOR tab (all 26: 7 light, 7 medium, 5 heavy, 7
+shields, book prices + AC). Tap to buy and equip; owned gear
+re-equips free; the START button needs a weapon picked. Armor
+now protects you: crawlers roll d20 + 2 against your AC, so
+a higher AC means fewer bites land (leather AC 11 vs plate
+AC 18 is a real difference). The Vortex Shield (weapon) and
+the book's shields (armor) can't be worn together — picking
+one up puts the other down. Your old weapon carries over as
+already owned, and you start with 50 fresh coins to spend on
+armor. Also fixed: half your Luck modifier, rounded up, now
+uses floor division, so a negative Luck mod lowers AC
+properly (v2.6 truncated it to 0).
+
+## v2.7 — all the weapons from Veyra
+
+79 book weapons + the Shield, in one scrolling list (drag
+to scroll, tap to pick). Simple, martial, expanded, shard-
+forged, plus the class-item and off-hand weapons (Parrying
+dagger, Scattergun, Boarding pistol, Cutlass, Lance, Cestus,
+Dueling cane, Thorned club). Damage is the book die's
+average, rounded down (1d4=2, 1d6=3, 1d8=4, 1d10=5, 1d12=6,
+2d6=7; brutal +1). Cooldown grows with the die; reload adds
+0.25s. Heavy weapons need STR 13 (the book's rule) and stay
+locked until then. Finesse uses Grace, Channel uses CHA,
+both together use the higher of the two; the rest use STR.
+The Double sword lands its bonus 1d4 second hit; the
+Parrying dagger gives +1 AC while wielded. Old saves map
+over (Sword→Longsword, Battle-Axe→Battleaxe, 2H Sword→
+Greatsword, Bow→Shortbow, Staff→Focus staff). Left out on
+purpose: shields-as-armor (the Vortex Shield already covers
+the bash), single-use consumables, ammo, schematics,
+enchantments, mounts. Rulings: the hand crossbow has no
+range printed, so it got a short 420; thrown weapons that
+live in the ranged sections throw, melee-section ones swing.
+
+## v2.6 — Veyra's stats, exact rules (verified live from the book)
+
+Every number is the book's now. Modifier: (score − 10) ÷ 2,
+rounded down (10–11 +0, 12–13 +1, 14–15 +2, 16–17 +3,
+18–19 +4, 20 +5). HP: d10 max + full CON score, then roll
+the d10 + CON mod on each level (hero's die is a d10 — no
+class, middle die). XP: next level costs level × 1,000; a
+foe is worth level × 100 (crawler = 100, so level 2 is 20
+kills). Level-up: 2 points, max +1 to any one stat per
+level, no stat above 20. Crit: (21 − Luck mod) or higher;
+dice roll twice, flat mods once. Speed: 30 ft + 5 × Grace
+mod. AC: 8 + DEX mod + CON mod + half Luck mod (rounded
+up). Power (STR+DEX+CON) ÷ 3; Magic (INT+WIS+CHA) ÷ 3.
+Damage: weapon + stat mod — STR by default, CHA for the
+staff (Channel); the bow uses STR too, the book gives bows
+no DEX property. The panel shows score + modifier per stat
+and the Power/Magic/AC line. Scores and max HP carry over
+from v2.5 (no HP lost). Not yet live: no d20 hit rolls in
+real time, so AC, Power and Magic are sheet-only for now;
+Power Strike (spend Power for +damage) is a book ability,
+not wired in yet.
+
+## v2.5 — Veyra's stats
+
+The five invented stats are gone; the panel now shows the
+rulebook's eight, each doing its rulebook job: STR +1 melee
+damage, DEX +1 bow damage and +5% move speed, CON +5 max
+HP, INT +1 staff damage, WIS +1 HP regen per 5 seconds,
+CHA +10% XP, Luck +5% crit chance, Grace attacks 5%
+faster. Scores start at 10, cap 16, every point is a real
+gain. v2.4 points migrate over automatically (Power->STR,
+Health->CON, Speed->DEX, Swiftness->Grace, Luck->Luck).
+
+## v2.4 — XP, levels, stat upgrades
+
+Every crawler is 50 XP. Level 2 at 100, then 200 more,
+300 more, and so on (level cap 20); each level banks 1
+stat point and opens the stats panel. Five stats, 10 max
+each: Power (+1 damage), Health (+5 max HP, heals 5 when
+taken), Speed (+5% move), Swiftness (attack 5% faster),
+Luck (+5% crit chance, crits hit double and knock farther).
+The STATS button at the top opens the panel any time. All
+progress saves — level, XP and stats carry between runs,
+and the menu greets you back by name and level.
+
+## v2.3 — the shield blocks, and crawlers come to test it
+
+The shield is a real guard now: TAP ATTACK to bash, HOLD
+ATTACK to raise it — bites from the front do 1 damage
+instead of 4, but you walk at half speed while it's up.
+Three crawlers hunt you in the arena (6 HP each, bite for
+4, one bite a second); kill one and another wanders in a
+few seconds later. You have 20 HP, shown top-right with
+your kill count; fall and you get a YOU FELL screen, tap
+to run it back. Damage: sword/bow/staff/shield 2, axe 3,
+2H sword 4.
+
+## v2.2 — name, weapon choice, attack button
+
+Flow: menu -> name (type it, DONE) -> weapon (tap one of
+six) -> arena. Weapons: Sword (quick slash), Shield
+(bash), Staff (arcane bolt), Bow (arrow), Battle-Axe (wide
+swing), 2H Sword (huge cut). Each has its own cooldown,
+reach and swing; bow and staff fire a projectile. The gold
+ATTACK button is bottom-right. Name and weapon are saved,
+so next launch the name is already filled in. Nothing to
+fight yet — PvM is the next step.
+
+## v2.1 — the Vortex in the middle is gone
+
+Removed at Matthew's word: no Vortex drawn in the centre,
+no collision around it — the hero walks straight through
+the middle now. Everything else is the v2.0 arena.
+
+## v2.0 — rebuilt in 2D (the 3D build kept crashing)
+
+The libGDX 3D build (v1.0–1.0.3) built clean but crashed on
+launch every time, with nothing in the build log and no error
+screen even after the app was taught to show one. So Vortex
+is rebuilt on plain Android Canvas — zero dependencies, the
+same route Stella and Shard Hunter already prove on this
+phone. Same arena (stone floor, walls, 8 pillars, the Vortex
+at the centre, now a swirling purple disc that breathes),
+same hero (blue armour, sword, gold crest showing the way he
+faces), top-down camera that follows him. Left thumb is the
+joystick to walk. The 3D code is parked, not deleted, at
+`~/workspace/vortex-game-3d/` if 3D ever gets another shot.
+
+## v1.0.3 — edge-to-edge warning fixed, version on screen
+
+The targetSdk 36 edge-to-edge warning is handled the way it
+prescribes: `WindowCompat.setDecorFitsSystemWindows(window,
+false)` in MainActivity (new AndroidX Core dependency), since
+the game draws fullscreen and hides the bars itself. The HUD
+now shows the version (v1.0.3) so it's visible which build is
+actually running. The startup-error screen from v1.0.2 is
+still in here.
+
+## v1.0.2 — the crash shows itself (diagnostic)
+
+v1.0 builds clean but crashes on launch with nothing in the
+build log — CodeAssist's build panel doesn't show runtime
+crashes. So the app now catches a startup failure and puts
+the reason on screen instead of dying silently: if it fails,
+screenshot the error text and send it, and the real cause
+gets fixed next.
+
+## v1.0.1 — deprecation warning cleaned up
+
+The hero was built with libGDX's old `MeshPartBuilder.box()`,
+which 1.14.2 flags as deprecated. He is now one box model per
+part, the same `createBox` call the arena uses — the warning
+is gone and he looks exactly the same.
+
+## v1.0 — first arena, first hero (3D)
+
+One arena (40×40 stone floor, four walls, 8 pillars, the
+glowing Vortex at the centre), one hero (built from boxes —
+blue armour, sword, gold crest so you can see which way he
+faces). Third-person camera behind the hero; the Vortex slowly
+breathes, its glow swelling and fading.
+
+Controls:
+- **Left thumb:** virtual joystick — push to walk.
+- **Right thumb:** drag to look around.
+
+How to build: unzip, open the `vortex-game` folder in
+CodeAssist (Open project, not Clone), build and run. This is
+the first build with libGDX, so it is the test — if CodeAssist
+throws an error, paste it over and it gets fixed.
+
+## What's next
+
+- **v1.1 — PvM:** monsters in the arena to fight.
+- **More maps:** new arenas, one at a time.
+- **PvP:** rooms over Firebase, like Shard Hunter's co-op.
+
+## v7.89 — Weapon choice works again for a new character (versionCode 160)
+
+Bug: "When I start a new character berserker class it won't let me select a weapon and start the game".
+
+Cause: since v7.86 a tap on a weapon or armor row in the shop before the arena opens a detail card, and the card takes every touch. The card was only drawn inside the arena menu, so in the shop before the arena it was invisible: the tap seemed to do nothing, and the hidden card then swallowed the next taps. This affected every class, not only Berserker.
+
+Fix: the shop before the arena now draws the open card on top, like the arena menu does. BUY / EQUIP, CLOSE and tap-outside work as designed. Server protocol still 4, saves unchanged.
+
+## v7.88 — Top-left title removed (versionCode 159)
+
+The "MMO RPG VORTEX  v7.87" text in the top-left corner of the arena HUD is removed, as asked. The other HUD lines (name, gear, hint, level and XP) stay where they were. The centred title on the main menu and the launcher name are unchanged. Server protocol still 4, saves unchanged.
+
+## v7.87 — No more walking off after a respawn (versionCode 158)
+
+Bug: "when the players respawn they automatically move in one direction".
+
+Cause: while you were down, the death screen swallowed every touch, including the lift of the finger that held the joystick. The joystick kept its pointer and its direction, so after the respawn the hero walked off in that direction. A new touch could not take the joystick back, because it only starts when no pointer holds it. The same could happen when the menu opened while the joystick was held.
+
+Fix: the joystick is cleared on death, on respawn, when the menu or another screen takes over and when the app pauses. A finger that was already down before that is ignored until it is lifted, and a lift is no longer lost while you are down or in the menu. Dashes, leaps and pulls were already reset on respawn. Server protocol still 4, saves unchanged.
+
+## v7.86 — Detail cards for weapons, armor, items, shops, spells and skills (versionCode 157)
+
+You said there was no way to see which weapon a class should use or what weapon a skill needs. v7.85 gave runes a compact row plus a tap-to-open detail panel; v7.86 does the same for every other list.
+
+- **Compact rows.** Backpack WEAPONS / ARMOR / ITEMS, the Armory (weapons, armor, enchant, smith), the Magic Shop, the pre-arena Shop, SPELLS, SKILLS and the Mastery rows now show the name, one short line and an arrow (›). Skill rows add a small coloured hint when your weapon is not the best one ("best: ranged weapon" amber, "needs melee weapon" red); weapon rows get a star when your class gets a bonus from them.
+- **Tap a row to open its card** (scrollable, word-wrapped, same panel as the runes). Buttons do what the row used to do (EQUIP, TAKE OFF, USE, BUY, LEARN, UPGRADE, SPEND, APPLY, REMOVE, SELL, DISCARD) plus CLOSE; tapping outside closes. SELL, DISCARD and REMOVE still need a second tap. Spells and skills keep the direct LEARN/UPGRADE zone on the right of the row.
+- **Weapon card:** type, damage, reach/arc, speed, which stat it attacks with, class bonuses, the skills and spells it boosts, and the ones that are weaker with it.
+- **Skill / spell card:** what it does, cost, cooldown, level and cap, and a "Needs: ... You have: ..." line (green = fine, amber = works without the bonus, red = no effect), plus which of your owned weapons satisfy it.
+- **Armor / item / shop cards:** full stats, STR requirement, comparison with what you wear, price.
+- **Class picker** shows one line of weapon advice for the class you tap.
+- Nothing about the rules changed. The game has no hard class or weapon locks; the cards only show the soft rules that already exist. Server protocol still 4, saves unchanged.
+
+## v7.85 — Reading runes: compact rune rows and a rune detail panel
+
+The Backpack RUNES tab used to put a rune's name and its whole description on one line each, cut off with "...", so runes with several bonuses could not be read.
+- **Compact rows:** each rune in the bag shows a small rune disc (kind colour, tier-coloured rim), its name and one short line (tier, kind, number of bonuses, EQUIPPED). SELL and DISCARD stay on the row. Equipped-slot rows show a short line too.
+- **Tap a rune to read it.** Tapping a bag rune, or an equipped rune in its slot, opens a large centred panel: icon, full name (wrapped), rarity, kind, slot, total bonus, sell price and salvage dust, Mythic power, class restriction, and every bonus line with its level cap. If another rune is equipped in the same slot, the panel also lists that rune for comparison.
+- Text is word-wrapped and sized from the screen density. If it is longer than the panel, drag to scroll; a gold scroll bar and "scroll for more" show when there is more.
+- Buttons: EQUIP / UNEQUIP, SELL (tap twice to confirm), DISCARD (tap twice), CLOSE. Tapping outside the panel closes it. Works in portrait and landscape and on small phones (buttons stack on narrow panels).
+- Tapping a rune no longer equips it directly; use EQUIP in the panel. The forge and runeword book are unchanged.
+- Saves and the server protocol (4) are unchanged.
+
+## v7.84 — Five more medium monsters: Crypt Spider, Ghoul Hound, Bog Toad, Rotting Scarecrow, Tomb Beetle
+
+Five new medium monsters (1.5-1.75x a regular monster, 1.2-1.5x the HP of a regular monster of its level, a kit of their own, bigger drops), built on the v7.83 Graveyard Rat plumbing (Med783 specs).
+Each unlocks one hero level below its own level and turns up in rooms that suit it:
+- **Crypt Spider** (Lv4, 54 HP, fast): skull crypt, bell tower, a little in the dragon's tomb. **Web Spit** (a slow shot that slows you 2.5 s) and **Ceiling Drop** (it climbs out of sight, a shadow and its thread show where it will land, then it drops for 7 and a slow).
+- **Ghoul Hound** (Lv6, 62 HP): graveyard, dragon's tomb, vortex gate. Always a pack of 2-3. **Lunge** along a lane, and a **Howl** that gives every hound within 650 px +50% speed for 6 s.
+- **Bog Toad** (Lv7, 80 HP, hops): swamp, witch's garden, soul fountain. **Tongue Lash** (4 damage and it yanks you 230 px toward it) and a **Belly-flop Slam** (it leaps to where you stood: a ring marks the 135 px blast, 10 damage and a slow).
+- **Rotting Scarecrow** (Lv9, 88 HP): witch's garden, village, vortex gate. **Scythe Sweep** (140 px all round) and **Call Crows** (up to 3 at a time, 4 about).
+- **Tomb Beetle** (Lv11, 100 HP, AC 17): dragon's tomb, skull crypt, vortex gate. A **shell**: hits from the front do 40%, from the side or behind full damage (it turns slowly, so circle it). **Roll**: it curls up (a lane shows its line), rolls 730 px at you, then lies **flipped** for 2.6 s (3.4 s after a crash into a wall), taking 150%.
+- **Spawning:** at most max(3, 30% of the target) medium monsters alive at once, so the regular monsters still fill the rooms.
+- **Online:** nothing new on the wire (protocol 4): guests build them from the monster name, see the casts and tells through the usual cast sync, and get the web slow and the tongue pull as hurt/slow and "px/py".
+- Enum is append-only (after GRAVEYARD_RAT); saves and the server are unchanged.
+
+## v7.83 — Bosses that rise at random, a shout-out and a pointer, more monsters, and the Graveyard Rat
+
+**The eight set-piece bosses now spawn at random.** Walking into a room no longer wakes them. The host (or a solo game) runs one timer:
+- the first boss comes after a random **60–150 s**, and never before **90 s** of the run;
+- when the timer runs out, a boss is picked at random among those your highest hero level unlocks (Witch Lv 5, Necromancer 7, Serpent 9, Reaper 11, Lich King 13, Bat Queen 15, Bone Dragon 17, Void Horror 20), never the same boss twice in a row, and never one whose spot is within 360 px of a hero. It appears at its own set piece with a burst and ring;
+- one boss at a time (any boss, including Thornmaw and the kill-roll ones): the timer waits while a boss is alive;
+- after a kill the next timer is a random **90–180 s** (it was a fixed 240 s respawn);
+- a boss nobody fights fades away after **6 minutes**, but only when no hero is within 900 px (it never vanishes mid-fight); no loot, then the next timer starts.
+Scaling (+2 levels above the hero, +50% HP per extra guest), leashes, tells and loot are unchanged. Thornmaw and the four kill-roll bosses still come from kill rolls.
+
+**Shout-out.** A big centred banner for about 4 s in the boss's colour ("THE BAT QUEEN HAS RISEN / AT THE BELL TOWER!"), the same line plus a tip in the chat log, and a howl and thunder. Every phone builds it from the boss showing up in its monster list, so guests get it too with no new online messages (protocol 4 and the server are unchanged). A guest who joins while a boss is up gets the pointer but not a replayed banner.
+
+**Pointer.** An arrow on the screen edge toward every living boss that is off screen, with its name and distance (e.g. "BAT QUEEN 53 m"). It pulses for the first 5 s after the spawn and disappears when the boss is on screen. It sits inside insets that keep it clear of the top bars, the buttons and the chat in every orientation. Guests see it too.
+
+**More normal monsters.** (Set-piece bosses and what bosses summon never count toward the cap.)
+- cap: 5–8 → **9 / 11 / 13 / 14** (about 1.75x), still rising with your level; for the first 90 s of a run the old cap applies, then the full one;
+- guests: +2 each (max +6) → +3 each (max +9), hard maximum 24 monsters;
+- refill: one pack every 4 s → every 3 s, or every 2 s when 4 or more are missing;
+- packs: a pack monster brings 1 or 2 Feral Dogs (was 1); Bone Hounds come 3 or 4 together (was 2 or 3);
+- spawns go to the emptiest room first so they spread over all eight rooms, never within 400 px of you;
+- phone cost: monsters well off screen are no longer drawn, and bosses are always drawn.
+
+**New: medium monsters, starting with the Graveyard Rat.** A hulking mangy giant rat, drawn 1.65x a regular monster: matted grey-brown fur with mange and grave dirt, a scarred bald tail, glowing eyes and yellow gnawing teeth. Lv 3, 40 HP, fast. It scurries in bursts (fast, then a short sniff and pause), bites, has **Plague Bite** (a small poison over time on some bites) and **Tunnel Charge** (it digs under with a trail of dirt mounds, follows you, then commits to a spot shown by a ring and bursts up under it for area damage: step out of the ring). It turns up alone or in pairs in the graveyard and the crypt (rarely the dragon's tomb), from hero Lv 2, counts toward the normal monster population and drops medium loot (extra coins and a better gear chance). `MonsterType.GRAVEYARD_RAT` is appended; online it travels by name like the v7.79 monsters. Medium monsters share `Med783` (Medium783Rules.kt) so more can be added with a small spec each.
+
+Tests: Spawn783Test (random spawns, announcement, pointer, population, rat). Set779Test and Set780Test now test the timer rules instead of room-entry waking.
+
+## v7.82 — The death scream, higher and twice as fast
+
+- The death scream now plays at twice the speed of v7.81: about 0.68 s long
+  and a full octave higher (about 660 Hz rising to about 1370 Hz, then
+  falling to about 600 Hz). The change is baked into res/raw/sfx_scream.ogg
+  (a straight 2x resample of the v7.81 scream), not done with the playback
+  rate. The class and random pitch variation is unchanged and small, so the
+  final rate stays well inside 0.5..2.0. Same triggers as v7.81.
+
+## v7.81 — A scream when a hero dies
+
+- When a hero dies, a 1.35 s scream plays: the local hero's own death, and
+  another online hero's death in the same area within 1300 px (full volume up
+  to 250 px, quieter farther away). Remote deaths are spotted from the "dead"
+  flag the game already shares, so the server is unchanged (protocol 4).
+- The scream is synthesized (voice source with a rising-then-falling pitch and
+  vibrato, vowel formants, breath noise), bundled as res/raw/sfx_scream.ogg.
+  Its pitch shifts a little per class and per play.
+- Monster deaths don't scream. SOUND OFF silences it like every other effect.
+
+## v7.80 — The five remaining set-piece bosses
+
+Every set piece now has its boss, on the v7.79 pattern: a boss wakes when a
+high-enough hero walks into its room (3 s warning, never in the first 90 s of a
+run, never within 360 px of a hero, never while another boss is up, 240 s
+respawn), with a name banner, a boss bar, a tell before every attack, themed
+loot, a tether to its room and v7.79 boss scaling.
+
+- **Grim Reaper** (reaper statue, room 1; hero Lv 11+). The statue cracks and
+  comes alive (the statue is gone while he walks, back when he dies). Scythe
+  sweep (wide arc), Soul Harvest (pulls nearby heroes in, then reaps), a short
+  blink behind you (marked spot, stays in the room), lantern wisps. Runs start
+  (and respawns land) at least 400 px from every set-piece boss spawn.
+- **Lich King** (skull throne, room 2; Lv 13+). A new crowned blue-white boss,
+  apart from the old Lich. Raises 2-3 skeleton guards, ice spike lines,
+  slowing frost nova; at 66% and 33% HP he walks back to his throne for a 4 s
+  ice shield (75% less damage).
+- **Bat Queen** (bell tower, room 4; Lv 15+). Swoops along a marked lane,
+  calls Bell-Tower Bat Swarms, screech cone (slows), and the Bell Toll: the bell
+  swings and a gold ring warns for 2 s, then everyone inside is stunned.
+- **Bone Dragon** (dragon skeleton, room 5; Lv 17+). The skeleton (and its
+  tail) is gone while it is up. Necrotic breath cone, tail sweep, wing gust
+  (knock-back), bone rain on marked circles. The biggest sprite.
+- **Void Horror** (vortex portal, room 8; Lv 20+, the toughest). Anchored in
+  the portal, never moves. Tentacle slams on marked spots, Void Pull toward the
+  portal for 3 s (slower than walking: walk away), void orbs, 2 void spawn.
+  The portal spins faster and glows while it is up.
+
+MonsterType is append-only (GRIM_REAPER, LICH_KING, BAT_QUEEN, BONE_DRAGON,
+VOID_HORROR, VOID_SPAWN after IMP), so saves and the online messages (names)
+still work. Server unchanged, protocol 4. Older phones skip the new types.
+
+## v7.79 — Set-piece monsters and three set-piece bosses
+
+**Gravedigger Ghoul** replaces the old tavern bruiser (same save slot, so old
+saves load): a hunched grey-green undead with a rusty shovel and glowing eyes.
+Shovel Swipe in melee, and Grave Lunge — it crouches, a green lane shows where
+it will leap, then it lunges 180 px. Level 1, 15 HP.
+
+**Four new monsters** in the normal spawn mix, appearing in the rooms that fit
+them:
+- **Cultist** (Lv 2, 16 HP, from hero Lv 2) — hooded caster near the
+  necromancer's circle; keeps its distance and casts purple bolts (a short
+  aim line first).
+- **Gargoyle** (Lv 3, 44 HP, stone skin takes 80% damage, from hero Lv 4) —
+  winged stone brute by the bell tower and the skull throne; Dive-Slam lands
+  on a marked circle.
+- **Will-o'-Wisp** (Lv 1, 8 HP) — fast floating blue flame at the fountain and
+  the reaper's graveyard; blinks aside when hit or when you get close.
+- **Bone Hound** (Lv 2, 15 HP, from hero Lv 3) — fast skeletal dogs in packs of
+  2-3 around the dragon skeleton.
+
+**Three set-piece bosses.** They never come from kill rolls: each stirs (a
+3-second warning) when a hero of high enough level walks into its room, at
+least 90 s into the run, never within 360 px of a hero, and only when no other
+boss is up; 240 s respawn after a kill. Boss tiers set their level (hero
+Lv 5 → boss Lv 7). Each has a name banner, its bar and arrow, its own loot
+(themed scroll, two gear drops, coins) and telegraphs for every move.
+- **The Great Witch** (witch's hut, from hero Lv 5): Poison and Frost Flasks
+  (green pools hurt, blue pools slow), Hex (slow + drains 30% Magic), summons
+  2-3 Imps, Broom Dash down a marked lane. Stays in her yard (340 px leash);
+  her spawn is south-east of the hut, apart from Thornmaw's garden.
+- **The Necromancer** (necromancer's circle, from hero Lv 7): Raise Dead on the
+  circle's edge, purple Bolt Volley, Soul Drain beam (heals him). Inside the
+  circle the runes blaze, he takes half damage and casts/recovers faster
+  ("He draws power from the circle!"). Pull him more than 440 px away and he
+  flees back to the circle to mend 12%.
+- **The Giant Spectral Serpent** (cursed fountain, from hero Lv 9): rises out of
+  the fountain at one of 8 spots around it; Water Jet (a long lane), Coil
+  Sweep (the ring around the fountain), Lunge Bite (marked circle),
+  Submerge-and-Resurface (ripples show where it comes up).
+
+Online: v7.79 hosts send the new monsters, casts (with their aim), witch pools
+("wp") and the hex Magic drain ("mag"); the server is unchanged (protocol 4).
+Older v7.78 phones skip the new monster types and keys.
+
+## v7.78 — Eight room set pieces, small clutter halved
+
+- **Room 1, reaper's graveyard**: the big dead tree is now a towering stone Grim Reaper statue on a mossy plinth (hooded, scythe,
+  a glowing green lantern with a flicker and a soft green glow on the ground). Tombstones, graves and the start spot unchanged.
+- **Room 2, skull throne crypt**: the mausoleum is now the Skull Throne of a fallen king: stacked skulls and ribs, a rusted crown
+  on the seat, six melting candles with flames, a tattered banner, glowing eyes.
+- **Room 3, necromancer's circle**: the moonlit pond is a flat, walkable ritual circle: pulsing purple rune rings, a pentagram, 12
+  glyphs, six black candles, drifting purple sparks and a faint ground glow, with a small stone altar (skull and open tome) on the
+  north edge (blocks 1 tile).
+- **Room 4, haunted bell tower**: the ruined chapel is a tall crumbling stone tower with a broken top, an open belfry with a cracked
+  bronze bell and rope, moss, ivy, fallen stones and bats circling the top (blocks 2x2).
+- **Room 5, dragon skeleton**: the weeping angel is a huge horned dragon skull and an arching ribcage half buried in the ground, with
+  a tail of vertebrae curling away. Only the skull and first ribs block (2x2); the tail is flat and walkable.
+- **Room 6, cursed soul fountain**: the well is a tiered stone fountain with glowing spectral blue water, falling streams, rising and
+  fading wisps and a blue ground glow (blocks 2x2).
+- **Room 7, witch's hut**: the garden is a crooked wooden hut with a pointed patched roof, lit window, chimney smoke, hanging herbs,
+  shelves of glowing potion bottles and a bubbling green cauldron with steam outside. The hut blocks 2x2; Thornmaw still blooms on
+  the first free garden tile.
+- **Room 8, vortex portal**: the iron gate is a ring of six rune-carved standing stones around a swirling purple and blue vortex
+  with glowing runes. Decorative only (no teleport); the centre is walkable and only the two big side stones block.
+- Everything is drawn in the same pseudo-3D style, baked once, with cheap live animation from the frame time, and sorted by depth
+  with the hero and monsters (you can walk behind the tall parts). All old art, solid tiles and the pond/chapel/angel/well/crypt
+  collision are removed. No prop moved: the old features stay reserved while props, graves and walls are placed, so v7.77's layout
+  is reproduced exactly; props that touch a set piece would be dropped (none did). Theme names are renamed (reaper's graveyard,
+  skull throne crypt, necromancer's circle, haunted bell tower, dragon skeleton, cursed soul fountain, witch's hut, vortex portal).
+- **Less clutter**: every other small prop is dropped (grass/bush tufts, thorns, rocks, bones, skulls, rib piles, cracks, scorch marks,
+  wisps), 276 to 140; no prop moved. The per-tile ground detail is halved too: grass tufts 789 to 393, dirt 317 to 150, flowers
+  289 to 138, mushrooms 178 to 86, pebbles 162 to 83, fireflies 422 to 212, bones 108 to 54 (the kept ones are in the same places).
+- Walls, graves, large props, server and protocol 4 are unchanged. Players on v7.77 still have the old solid chapel/pond/etc. tiles, so
+  those players can disagree about walking through those spots.
+
+## v7.77 — Continuous vertical cobblestone walls, corners opened, gateway
+
+- **Vertical walls look like walls**: each cobblestone segment is drawn as one connected piece, using its
+  neighbouring wall tiles. A vertical run is one continuous top surface along its length, with cobbles and moss and no
+  seams between tiles; the darker front face is drawn only on its bottom tile. Shaded east and west side edges make it
+  read as a raised wall, and the top end has a clean cap. Horizontal runs keep their look, with a continuous front face
+  and capped ends. At L-corners the tops join, and a front face appears only where the tile below is open. Crumbled
+  ends and rubble only show at the open ends of a run. Each wall tile is baked into a bitmap once.
+- **Depth**: wall tiles are drawn sorted with the monsters and the hero by the bottom edge of the tile, so someone
+  behind a wall is hidden by it and someone in front of its base is drawn in front.
+- **Top-right corner opened**: the L-shaped segment at (64,15) (64,16) (64,17) (65,17) (66,17) is removed.
+- **Bottom-left opened**: the bottom tile (52,25) of the long vertical segment at x=52 is removed.
+- **Border gap**: segments keep at least 3 open tiles from the border. Segment (4,6) (5,6) (4,7) is removed, and the
+  bottom tiles (22,43) (23,43) and (38,43) (39,43) of two segments near the bottom border are removed.
+- **Gateway**: a ruined cobblestone gateway at row 14, columns 61-66: two wall pieces (61-62 and 65-66) with a
+  walkable 2-tile opening (63-64) under a stone arch with a broken crown and ivy, taller end pillars, a banner on the
+  west pillar and a torch on the east one. Four props that collided with it are dropped: (60,14), (65,14), (63,15) and
+  the boulder at (66,15).
+- Everything else is exactly as in v7.76. Server and protocol 4 unchanged.
+
+## v7.76 — Props spaced out, cobblestone walls, monsters chase straight
+
+- **Props spread out**: scenery is placed on a jittered grid (64 px cells, some cells get a second nearby prop for a
+  natural cluster). Each prop has a footprint taken from its drawn size (tall trees include the canopy), and every
+  pair of footprints keeps at least 10 px between them (6 px gap + 4 px margin). Ground marks (mist, cracks, scorch)
+  keep the same distance too. Props never overlap graves, room features or plot boxes, and now stand on the former
+  wall tiles as well. About 513-548 props, 23 of them blockers. Still zero crystals.
+- **Cobblestone wall segments**: 36 short ruined walls (130 tiles), seeded so every phone gets the same ones. Runs of
+  2-6 tiles, straight or L-shaped, some with crumbled ends, rubble and a little moss, drawn with the same pseudo-3D
+  stone look (light top, darker front). They are placed before the scenery: several in each former room area and some
+  on the old wall lines. They stay off features, graves, passages, doorway roads, the border and spawn points, keep
+  3 tiles from other segments and 2 tiles from other walls, and never seal or enclose anything. Every open tile stays
+  reachable and no tile is squeezed to one exit. They are solid for walking and block line of sight, like the border.
+- **Monsters chase straight**: the old room-by-room doorway pathing is removed. A monster heads straight for its
+  target. If a wall, boulder or cobblestone blocks it, it slides along the wall (x and y tried separately); if it is
+  still blocked it sidesteps to one side; if it has made no progress for about 1 s, a small search (within 20 tiles)
+  finds a route to a nearby tile that can see the target, and it follows that route. No room or doorway graph is used.
+  Aggro, leash, packs and bosses behave as before. The host runs the monsters online; no protocol change (protocol 4).
+
+## v7.75 — No crystals on the map
+
+- Every glowing vortex crystal (all 4 colours) is gone from the scenery in every room and passage. There were 25:
+  17 in the weeping angel room, 3 in the ruined chapel, 2 at the iron gate, and 1 each in the crypt, pond and garden.
+- Their spots are left bare; nothing is put in their place. Every other prop is exactly where v7.74 put it, and the
+  blockers are unchanged. The crystal kind number is kept (append-only) but never placed.
+- Rune stones are a different prop and stay.
+- **Open map**: the interior walls between rooms and passages (600 tiles) are now grass you can walk on. Only the
+  outer border (2 tiles) stays solid, and the room features (crypt, pond, chapel, angel, well, garden, gate,
+  graveyard plot, graves) are unchanged. Graves and scenery are still placed on the old walled map, so they stay
+  where they were, and the opened tiles stay bare.
+- Monsters still steer room by room through the old doorways when you are in another room; that still works, it is
+  just not the shortest way. A monster standing on a former wall tile walks straight at you.
+- Tests: zero crystals anywhere (also with 40 other seeds), determinism, density per room in range (the angel room
+  minimum is lowered to 0.22 because it lost 17 of its 80 props), and every non-crystal prop matches the v7.74 layout.
+
+## v7.74 — Scenery: the map is filled in
+
+The eight rooms used to be wide, empty grass. Now each one has its own themed scenery, drawn in the same dark
+fantasy style as the rest (and tinted by the same moonlight).
+
+- **23 kinds of props**: dead trees (4 shapes, some with a crow perched on them), great hollow dead trees, stumps,
+  fallen logs, dead bushes, thorn brambles, rocks, boulders, bones, skull piles, giant ribcages, gravestones
+  (round, cross, broken, obelisk), broken pillars, ruined walls, glowing vortex crystals (4 colours, soft pulse),
+  rune stones (glowing runes), drifting ground mist, wisps, cracked ground (one with a faint vortex glow), scorch
+  marks with embers, burnt-out campfires, a broken cart and tattered banners that sway.
+- **Each room has its own mix**: graveyard (dead trees, gravestones, bones, ribcages, mist), crypt (pillars, ruins,
+  graves, skulls, a few rune stones), moonlit pond (dead trees, logs, stumps, mist, wisps), ruined chapel (ruins,
+  banners, graves, rune stones), weeping angel (vortex crystals, rune stones, wisps), old well (a ruined camp:
+  cart, campfire, banners, logs), wildflower garden (thorns, dead brush, wisps), iron gate (scorched ground, burnt
+  camps, banners, skulls, ribcages). The passages only get a few flat marks.
+- **Same on every phone**: placement comes from a fixed seed and the fixed map. There is nothing to sync, saves are
+  unchanged, and older and newer versions can play online together (the server and protocol 4 are untouched).
+- **Kept clear**: the crypt, pond, chapel, angel, well, garden, gate and the graveyard plot, every grave and its
+  neighbours, the passages (and one tile around them), and a "road" from each room's centre to each doorway.
+- **Walking**: almost everything is decoration you walk over. Only three kinds block you and monsters: a great dead
+  tree, a boulder and a broken pillar, 3 per room at most 5. They are placed on a tile with a free 5x5 around it, at
+  least 3 tiles apart, away from doors, roads, graves and the hero start, so they can never wall anything in.
+  Monsters and heroes never spawn inside one.
+- **Depth**: tall props are sorted with monsters by their feet, and again with you, so you walk behind a tree and in
+  front of one correctly. Flat marks lie under everything.
+- **Speed**: only props on screen are drawn, static ones are drawn once into a small bitmap and then blitted, and
+  only mist, wisps, crystals, rune stones, scorch, campfires and banners animate.
+- **SCENERY FULL / LITE** button in the menu (left of CLOSE; saved): LITE keeps about half the props (all blockers
+  stay) and drops mist and wisps.
+- Rules and tests: SceneryRules.kt, SceneryArt.kt, Scenery774Test (determinism, protected zones, density,
+  blockers never sealing a spawn or a path, art inside its box).
+
+## v7.73 — Update check on start
+
+- When the game starts it asks GitHub, in the background, for the latest release of
+  matthewwallsashland-ai/vortex-server (https://api.github.com/repos/matthewwallsashland-ai/vortex-server/releases/latest,
+  8 second timeout). If the phone is offline, the request times out, or GitHub rate-limits it, nothing is shown.
+- Versions are compared as numbers ("v" ignored, 7.100 is newer than 7.99). If the latest release is newer
+  than the installed version, a dialog says "Update available: v7.XX (you have v7.YY)" with:
+  - **UPDATE**: opens the release's APK download in the browser (or the release page if it has no APK).
+    If no browser can open it, a message shows the address instead.
+  - **LATER**: closes the dialog; it asks again next start.
+  - **SKIP THIS VERSION**: remembers that release tag, so it isn't offered again. A newer release still is.
+- Rules and tests are in UpdateRules.kt / UpdateRules773Test.
+
+## v7.72 — Built-in online server
+
+- The online server is built in: **wss://vortex-server-wxh2.onrender.com**. Tap ONLINE, pick a
+  room code (and the name others see) and tap CONNECT. No server address to type.
+- On load, a saved server address that is empty, the old placeholder
+  (wss://your-server.onrender.com), or a localhost/LAN address is replaced by the built-in one.
+  Any other address a player typed is kept.
+- "Change server (advanced)" in the online box still lets you use your own server, with a
+  "USE BUILT-IN SERVER" button to go back.
+- The free server may take about a minute to wake up on the first connect. The dialog and the
+  chat say so, the status shows "WAKING SERVER..." for the first 90 seconds, and a connection
+  attempt may wait up to 75 seconds (was 15) before it counts as failed.
+- Server and protocol unchanged (protocol 4).
+
+## v7.71 — Rune power: runes give less at high hero levels
+
+- **Rune power** is 100% up to Lv19. From Lv20 it drops 2% every 2 hero levels (Lv20 98%,
+  Lv22 96%, Lv24 94% ... Lv30 88%, Lv40 78%, Lv50 68%, Lv56 62%) and stops at a 60% floor
+  from Lv58. It is worked out from your level, so nothing is saved and it changes as you level.
+- **Applies to everything runes give:** ability level cap bonuses, weapon +hit and +damage,
+  Armor, Element and Class rune stats, Mythic effects and runeword effects. Values are
+  rounded and never fall to zero (a +1 stays +1; a runeword's numbers shrink but it still
+  wakes). Rune bonuses still add up to +20 first, then the power is applied.
+- **Learned levels are kept:** an ability above its (now lower) cap just works at the cap;
+  the points you spent stay, and it works at the full level again if the cap comes back.
+  Max HP drops with the power; your HP is clamped to it, never above.
+- **Shown** on the rune screen, the forge and the runeword book ("Rune power NN%"), in the
+  Backpack header, and per slot as "+5 [now +3]" with the effective ability cap.
+- Server and online unchanged (protocol 4); older phones are not affected by it.
+
+## v7.70 — Better runes: limit up to +10 (drops and fusion), forge stays at +5
+
+- **Per-slot limit by hero level** (drops, Legendary fusions, Mythics): +1 per 4 levels up to +5
+  at Lv16 as before, then +1 per 8 levels: +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56.
+  Mythic slots stay 2 above: up to +12 at Lv56. The odds for +1..+5 are exactly as before;
+  +6 to +10 are each about half as rare as the one below (about 4% of slots at Lv56+).
+- **Forge rule:** "+1" can never take a slot past +5, on any rune including Mythics
+  ("Max forge level +5 - find a better rune"). Reroll keeps a slot's bonus, even above +5.
+  A Legendary fusion may push a slot that rolled +5 past it (15% each, up to the level's limit).
+- **Stacking cap** on one ability or weapon across equipped runes: +20 (was +12). Spell and
+  skill level caps follow it (class 20 + 20); weapon +hit counts in full, weapon damage counts
+  in full to +10 and half above (a +20 stack is +15 damage).
+- **Tiers** still follow the total (Common 1 to Legendary 11+); Mythic is still a flag.
+  Sell price and salvage dust add per bonus point above +5 (Mythic 60c / others 40c; 4 dust).
+- Old saves and runes load unchanged (their bonuses are all inside the new range). Protocol 4
+  unchanged. Runes above +5 are not understood by v7.69 and older (see the report).
+
+## v7.69 — Rune Forge, Runewords, new rune kinds, Mythic runes, more slots
+
+- **Rune Forge** (Backpack → RUNES → FORGE): SALVAGE a rune for Rune Dust
+  (Common 2, Uncommon 5, Rare 12, Epic 30, Legendary 75, Mythic 200). PICK three runes
+  of one tier and FUSE them into one random rune of the next tier (same kind if all
+  three share it). Fusing Legendaries gives a top Legendary (total 13+) with a 5%
+  chance of a Mythic instead; Mythics can't be fused. Fusion needs a hero level whose
+  bonus limit can reach the next tier. Tap a rune to work on it: REROLL one slot's
+  ability (keeps its bonus; 4/8/16/35/80/150 dust by tier) or raise one slot by +1
+  (3 × new bonus × (tier+1) dust) up to your level's limit (+7 for a Mythic). Dust is
+  saved ("rune_dust").
+- **Runewords** (RUNES → BOOK): 14 hidden set bonuses woken by equipped slots together.
+  Found ones are saved ("runewords_found") and listed with their combo; the others show
+  as ??? with a hint. Tempest, Warlord, Nightblade, Gravecaller, Sanctum, Crusade,
+  Wildheart, Hunter's Creed, Iron Fist, Grand Chorus, Bloodbath, Elemental Lord,
+  Juggernaut, Arcanist (see RuneForgeRules.WORDS).
+- **New rune kinds** (appended after Weapon), each with its own slot: **Armor** (Guard
+  +1 AC per 3 points, Vitality +0.6% max HP, Warding -0.4% damage taken, Evasion +0.5%
+  dodge per point), **Element** (Fire, Frost, Poison, Lightning, Holy, Shadow: +0.5%
+  weapon damage per point; Frost may slow, Holy hits the undead twice, Shadow heals a
+  little) and **Class** (names a class; Might +0.6% damage, Vigor +0.8% max HP, Focus
+  +1 Magic and +2.5% Magic regen per point; does nothing for other classes).
+- **Mythic tier** (appended after Legendary): 6% per boss kill, bonuses up to +7, one
+  effect: Lifesteal (1% of weapon damage), Echo (10% double-cast), Thorns (25% back to
+  melee attackers), Savage (+50% crit damage), Swiftness (+10% attack, +8% move speed)
+  or Aegis (-5% damage taken). The same effect twice counts once. Crimson glow on the
+  ground, on you and (look key 66) on other players' screens. Sells for 1200.
+- **Slots by level:** Combo II at Lv25, a Spell/Skill II slot at Lv50. Locked slots say
+  when they open. Bonuses on one ability or weapon add up but cap at +12. Saved as
+  "equipped_runes_x". Bag size 40 (was 30).
+- Old saves and old rune strings load unchanged; protocol 4 unchanged; older phones
+  ignore key 66.
+
+## v7.68 — Everyone sees the new classes' moves; guest curses count for real
+
+- **Shown on every screen:** the new classes' arrows and bolts (Aimed Shot, Multi-Shot,
+  Piercing Arrow, Wrath, Dissonance, Avenger's Shield...), traps (Frost, Snare,
+  Explosive) and ground zones (Holy Ground, Hurricane, Insect Swarm and the rest).
+  They travel in each player's look snapshot as three short lists
+  ("ks" shots, "kt" traps, "kz" zones). The lists are capped at 16/8/6 entries
+  and every number is clamped when it is read.
+- **Bubbles and auras:** each hero now sends its own Divine Bubble time (look key 64)
+  and the auras and songs it has on (key 65). Paladin auras show as rings and
+  songs as orbiting notes around the hero, on every screen. A bubble on a friend
+  shows from three sources: the friend's own word, the caster's key 63, and the
+  caster's own phone.
+- **Guest curses are real:** Hunter's Mark, Judgment, Savage Roar, Dirge
+  weakening and bleeds/swarms cast by a guest now reach the host's monsters
+  (appended keys in the existing "fx" message). The host shares every mark
+  in its monster state, and monsters show a red sight (vulnerable), a violet
+  chevron (weakened) or drips (bleeding). Stuns, roots, slows and fear from
+  guests already reached the host. Dirge now refreshes in 1-second pulses so it
+  holds on the host's monsters too. Marks are never counted twice: the host skips
+  the vulnerable bonus on hits from v7.68 guests, which already added it.
+- **Mixed versions:** v7.67 phones ignore every new key, and a v7.68 phone
+  under a v7.67 host keeps its own marks as before. The server is unchanged
+  (protocol 4) and saves are unchanged. Snapshot size is capped by a shared,
+  tested function: a busy player is about 4.9k characters, and the absolute
+  worst case is cut to under 12k.
+
+## v7.67 — Six new hero classes: Paladin, Druid, Ranger, Monk, Bard, Berserker
+
+The class picker now has 12 classes in a two-column grid that fits a phone.
+Each new class has 18 abilities of its own (13 actives and 5 passives), a class
+bonus, and starter abilities that are granted once the first time you pick the class.
+New-class abilities level to 20 on their own class, 5 off-class, and 10 for the Apprentice.
+They use the gear, focus, mastery and class-power systems like the other classes do.
+
+- **Paladin:** a holy tank. Bonus: +5 HP, and landing a hit heals 1 HP (once every 3 s).
+- **Druid:** a nature caster. Bonus: +4 Magic, +4 HP (+6%), and Earth/Venom spells hit harder.
+- **Ranger:** a bow user with a pet. Bonus: +1 to hit with a bow or crossbow, and companions are stronger.
+- **Monk:** fast melee. Bonus: 25% dodge and +10 HP (+6%).
+- **Bard:** songs and party buffs. Bonus: +4 Magic and +4 HP (+6%).
+- **Berserker:** melee that heals itself. Bonus: +11 HP and 2% life leech.
+
+The Shadow Twin copies all six classes, with 1/2/3 moves by tier.
+Saves stay compatible: every enum is only appended to. Online play still uses
+protocol 4 with an unchanged server. Party buffs and the Bubble go over two new
+online look keys (62 and 63).
+
+## v7.66 — Boss tiers: every boss from Lv5, stronger every 5 levels
+
+- **Gate:** all five bosses (Lich, Thornmaw, Grave Colossus, Storm Wyrm, Shadow Twin) can appear once your highest hero is Lv5. The per-kill chances, "one boss at a time", host-only rolls and random locations are unchanged.
+- **Tier:** tier = highest hero level rounded down to a multiple of 5 (5, 10, 15 … no cap). The boss's level is **tier + 2** (Lv5-9 -> boss Lv7, Lv10-14 -> Lv12, Lv20-24 -> Lv22, Lv50-54 -> Lv52). It sets HP, damage, XP, coins and the level of the gear it drops. The boss bar shows "Tier N".
+- **Higher tiers act faster:** +2% cooldown speed per tier above the first, at most +20%.
+- **Gentler first tiers:** boss HP and damage are ramped down at the lowest boss levels (full strength from boss Lv20), the Lich and Thornmaw/Colossus/Twin call one fewer add below boss Lv10, and the Shadow Twin starts with 1 move at tier 5, 2 at tiers 10-15, all 3 from tier 20.
+- **Lich rebalanced:** its HP was 160 (a pushover); it is now balanced like the others.
+- **Balance:** BossBalance (BossTierRules.kt) solves every boss x class at Lv5/9/10/14/20/24/50/54; the weakest solo class needs potions and dodging at the bottom of each tier (margin 1.15-2.2) and still has to work at the top (margin 1.5-3). Tests: work766/Boss766Test.kt, tables in work766/table766.txt.
+- Saves, online protocol (4) and enum order are unchanged; older versions just see a boss with a different level.
+
+
+
+## v7.90 — Basic attacks hit more often and reach further; 2 starting ability points (versionCode 161)
+
+Request: "Can you make the basic attacks hit easier because it is very difficult to hit monsters maybe lower their armor class a bit and increase the basic attack range by about 40% on weapons", and "Also add 2 skill points to every class when they start so they can pick spells and skills to use in the beginning" / "Give those 2 skill points to every character that is already created too".
+
+- Monster AC: every monster, boss and scaled monster level has 2 less AC (MonsterLevelRules.ac, AC_EASE = 2). The floor of 8 stays. Spells and skills that ignore AC are unchanged, so weapon users gain a little more than casters.
+- Basic attack reach: every weapon reaches 40% further (Weapon.range = book range x 1.4). Melee hits, bolts and thrown weapons, the swing drawing, Blade Flurry, Cleave, melee class strikes and the weapon detail cards all use it. Ranged class strikes keep their 750 cap.
+- Ability points: every character gets 2 extra ability points, once. A new character of any class starts with 2 (an Apprentice 6, with its own +4). A saved character gets +2 the first time it is loaded in v7.90; the save flag "bonus790" is written with the points, so it never happens twice. A missing flag means not yet granted.
+- The shop before the arena has a SPELLS / SKILLS button (top right) that opens the same menu as in the arena, so the starting points can be spent before the first fight.
+- Level-up points are unchanged (2 per level). Server protocol still 4, server unchanged.
+
+## v7.91 — Monster armor lowered by 1 more (versionCode 162)
+
+Request: "Reduce armor by 1".
+
+- Monster AC: every monster, boss and scaled monster level has 1 less AC than in v7.90, so 3 less than in v7.89 (MonsterLevelRules.ac, AC_EASE = 3). The floor of 8 stays. Nothing else changed.
+- Server protocol still 4, server unchanged, saves unchanged.
+
+## v7.92 — Spell damage raised by 30% (versionCode 163)
+
+Request: "Bump spell DMG".
+
+- Damaging spells deal 30% more (CasterRules.SPELL_DMG_BOOST = 1.3). It is applied once, where damage lands, to any hit tagged with a spell school. Weapon attacks, skills that roll the weapon, summons, heals, shields and reflected damage (Thorns) are unchanged.
+- The balance models use the same boost for spell damage (Mage, Cleric's Consecrate, Necromancer's Shadow Bolt, Druid and Bard spells).
+- Spell detail cards show the boosted damage. The classic spells (Magic Missile, Fireball, Frost Nova, Chain Lightning, Life Drain, Force Wall), whose cards had no level line, now show one.
+- In the models the Mage is back at 1.03x the Warrior, the Cleric at 1.00, Druid 0.96-1.01 and Bard 0.97-1.01, as in v7.89. The Necromancer reaches 0.88 (0.96 in v7.89), because most of its damage comes from skeletons, which are summons.
+- Server protocol still 4, server unchanged, saves unchanged.
+
+
+## v7.93 — Skeletons, spell shields and healing spells boosted (versionCode 164)
+
+Requests: "Boost the skeletons and shields", then "Heals too".
+
+- Skeletons: the Necromancer's own skeletons (melee, archer and mage) deal 12% more (CasterRules.SUMMON_DMG_BOOST = 1.12). In the models the Necromancer is back at 0.96x the Warrior, as in v7.89 (0.88 in v7.92). The Ranger companion, Spirit Wolves and Charmed monsters use the same attack code but are not boosted, so no other class changes.
+- Spell shields soak 30% more (CasterRules.SHIELD_BOOST = 1.3): Bone Armor (bones), Mana Shield (share sent to Magic, capped at 95%), Barrier, the Cleanse ward, Spirit Ward and Force Wall HP. Shield items and shield weapon skills are unchanged. Divine Shield, Divine Bubble and Guardian Angel have no amount (they are timed) and are unchanged.
+- Healing spells heal 30% more (CasterRules.HEAL_BOOST = 1.3): Radiant Mend, Renew, Holy Nova, Halo, Consecrate (fraction kept, since it heals 1 a second), Soul Harvest, Death Coil, Sanctuary (fractional), and kit spells marked as spells (Lay on Hands, Regrowth, Inspire, Rejuvenation, Holy Ground). Party auras Aura of Renewal and Song of Rest give 30% more HP a second (KitRules.HEAL_CARD_BOOST = 1.3). Life Drain heals half its damage, which already rose 30% in v7.92, so it is not boosted again. Potions, regeneration, skill heals and leech are unchanged.
+- Spell detail cards show the new shield and heal numbers.
+- Server protocol still 4, server unchanged, saves unchanged. Online, shield and heal values are computed on each player's own device; skeleton damage is applied by the owner.
+
+
+## v7.94 — Boost pass, melee hits everything in reach, wider melee arc (versionCode 165)
+
+Requests: "Boost everything that needs it"; "basic attacks with melee weapons should hit multiple monsters within their range"; "melee weapons need a wider arc so they hit easier".
+
+Class power (no nerfs; class DPS / Warrior DPS in the balance model, before -> after):
+- Ranger: companion damage and HP 50% -> 80% (KitRules.RANGER_PET_PM 500 -> 800). Lv20 0.94 -> 0.99, Lv35+ 0.95 -> 1.00, Lv5 0.92 -> 0.98.
+- Mage: starting Magic 3 -> 6 (CasterRules.MAGE_MAGIC, shared by ClassRules and both models). Lv5 0.80 -> 0.87, Lv10 0.86 -> 0.92; Lv20+ stays 1.03 (it was already capped by spell cooldowns).
+- Druid: Magic 4 -> 5 (KitRules.DRUID_MAGIC). Lv20 0.96 -> 0.98, Lv35+ 1.01 -> 1.03. A trough at Lv10-15 (0.76-0.86) remains; raising it more would put the Lv35+ Druid over the 1.08 ceiling.
+- Berserker: attack speed with an empty off hand +15% -> +20% (KitRules.BERSERKER_NOSHIELD_PM 150 -> 200). Lv5 0.88 -> 0.91, Lv20 0.99 -> 1.02, Lv35+ 1.01 -> 1.03.
+- Unchanged and judged fine: Warrior 1.00, Cleric 1.00, Necromancer 0.96, Paladin 1.00, Monk 1.00, Bard 0.97-1.01 (BARD_MAGIC tried at 5, no gain at Lv20+, left at 4), Rogue 1.07-1.08, Apprentice about 1.00.
+
+Abilities:
+- Holy Smite x1.4 (CasterRules.SMITE_BOOST): Lv1 5 -> 7, Lv20 15 -> 21.
+- Earthquake x1.5 (QUAKE_BOOST): Lv1 4 -> 6, Lv20 14 -> 21.
+- Life Drain x1.3 (LIFE_DRAIN_BOOST), still heals half the damage; the card says so.
+- Regeneration: heals 1 HP, +1 for every 25 hero levels (REGEN_LEVELS); Lv25 2, Lv50 3. The card shows the number.
+- Potion of Might: +2 damage, +1 for every 4 levels (MIGHT_LEVELS); Lv20 +7. The card shows the current number.
+- Spirit Wolves: bite damage scales with the hero's level (wolfGearMult) like the Ranger companion; unchanged at Lv20 and below, wolf Lv14 bite 5 at hero Lv20, 9 at Lv50, 15 at Lv100.
+- Weapons: Blowgun 1 -> 2 damage; Light crossbow cooldown 0.70 -> 0.55 s.
+- Judged fine, not changed: Charm (utility), Divine Shield / Bubble spells, Thunderstrike, the other kit abilities (tuned by class power), Healing potion (scales with max HP), Swiftness, Stoneskin, armor and weapon prices vs AC (ArmorRules and GearRules byte-identical to v7.93).
+
+Melee:
+- A melee basic attack now hits every monster inside the weapon's reach and the frontal sweep. Each monster rolls its own hit or miss against its own AC and takes full damage, with its own on-hit effects (Dagger double stab, Axe and Mace knockback, Whip yank, Shield bash) and its own feedback. Reach is unchanged: 252 for melee weapons, 364 for the Whip, 196 for the Shield.
+- Ranged weapons (Sling, Chakram, Blowgun, Shortbow, Crossbow, Focus staff) and spells are unchanged and still hit a single target.
+- Arc: the melee sweep is 220 degrees (110 to each side of where you face), up from 20-150 by weapon (Dagger 60, Mace 60, Spear 25, Battleaxe 60, Longsword 120, Whip 20, Shield 150). It is CasterRules.MELEE_ARC_DEG. A plain 180 would have missed a monster 100 degrees off the facing, so the half-angle is 110. A monster directly behind is not hit. The basic attack has no separate auto-aim cone: you face the way you move, so the sweep is the only cone. The weapon card, the swing arc drawn on screen and the arc other players see all use the new sweep (Weapon.sweepDeg).
+- Boss fights are single target in the balance models, so boss kill times and margins are unchanged by this; boss adds are the only extra hits.
+
+Tests: Boost794Test (98 checks). Existing suites were kept; their changed limits are listed in the v7.94 report (Boss766 kill-time, margin and weakest-class limits, the Ranger companion assertion, three enum-text exemptions, version asserts).
+Server protocol still 4, server unchanged (identical to v7.84), saves unchanged, enums append-only.
+
+
+## v7.95 — Bigger, half-transparent, vertical attack / spell / skill buttons (versionCode 166)
+
+Request: "I need the attack button and spells and skills buttons bigger and 50% transparent so I can push them easier and stack them vertical."
+
+- Size: the ATTACK button grows from radius 90 to 135 and each spell / skill button from radius 32 to 48 (1.5x). The touch hitboxes use the same radii, so they match the drawn size. Labels grow 1.5x too.
+- Transparency: the buttons, their outlines, labels, cost / cooldown text and the cooldown sweep are drawn at 50% opacity (alpha 128) through one layer, so overlapping parts of a button stay even.
+- Layout: one vertical column on the right edge, ATTACK at the bottom. The spells and skills stack upward above it in their existing order (spells first, then skills). At 1.5x only 6 spell / skill buttons fit above ATTACK on a 1080 px tall screen, and up to 8 can be equipped, so the 7th and 8th start a second column just left of the first, again from the bottom. Buttons do not overlap each other, the joystick side, the HP bar, MENU, CHAT or the chat log.
+- Old layout: ATTACK centre (w-130, h-130); spells / skills in a 3-column grid above it.
+- Behaviour, cooldowns and hold-to-block are unchanged. New file HudButtonRules.kt holds the layout math.
+- Server protocol still 4, server unchanged, saves unchanged.
+
+
+## v7.96 — Spell and skill buttons as ring segments around ATTACK, 5 spells + 5 skills (versionCode 167)
+
+Requests: "Make the spells and skills buttons around the attack button", "Can you resize the layout for 5 spells and 5 skills, 10 buttons", "Those buttons don't have to be round", "Fill those buttons so they fill the gaps between them".
+
+- Loadout: you can now equip 5 spells and 5 skills (was 4 and 4) (LoadoutRules.MAX_SPELLS / MAX_SKILLS). The menu and shop cards show N/5. Old saves load as they were, with the 5th spell slot and 5th skill slot empty; a pre-loadout save still equips its first four learned. The loadout is never sent online (casts go out one by one), so the wire format and the server are unchanged (protocol 4, server dir identical to v7.84).
+- Shape: ATTACK stays round (r135, bottom-right corner). The spell and skill buttons are ring segments (annular sectors) tiling a quarter ring around it, from directly left (180 degrees) to directly above (90 degrees): the inner band holds the 5 spell slots, the outer band the 5 skill slots, 18 degrees each, slot 1 at the left. Only 5 px separators sit between segments, between the two bands and between the inner band and ATTACK. Empty slots are faint segments. Labels and costs are centred in each segment, the cooldown sweep is clipped to the segment, everything is drawn at 50% opacity (alpha 128).
+- Size: at 1920x1080 the inner band runs from radius 140 to 265 and the outer band from 270 to 395 (about 125 px thick each), with the outer edge 395 px from ATTACK's centre. On other screen heights the bands scale with the screen height relative to 1080, and they never cross the screen midline or reach the HP and kills text.
+- Touch: a tap hits a segment when its distance from ATTACK's centre is inside the band and its angle is inside the slot's range, so the touch area is exactly the drawn shape. Behaviour, cooldowns and hold-to-block are unchanged.
+- Server protocol still 4, server unchanged, saves compatible.
+
+
+## v7.97 — Round spell and skill buttons wrapped around ATTACK (versionCode 168)
+
+Request: "Those buttons could be wrapped around the attack button better and make them round again."
+
+- The spell and skill buttons are circles again (radius 44), wrapped around the round ATTACK button (radius 135, bottom-right corner) in two arcs over 90-180 degrees.
+- Split 4 inner + 6 outer: inner arc radius 189 (10 px gap from ATTACK's edge), buttons at 180, 150, 120 and 90 degrees, 9.8 px apart; outer arc radius 312, buttons at 180, 162, 144, 126, 108 and 90 degrees, about 9.6 px apart. The outer buttons are staggered against the inner ones (162, 144 and 126 sit between inner buttons); the two ends line up radially because six outer buttons need the whole span.
+- Order: spells first, then skills, from bottom-left to top. Empty slots are faint circles at fixed positions. Alpha 128, cooldown sweep clipped to the circle, hitboxes equal to the drawn circles, behaviour and the 5+5 loadout unchanged.
+- Server protocol still 4, server unchanged, saves compatible.
+
+## v7.98 - 10 generic button slots (any mix of spells and skills)
+
+- The 10 round HUD buttons from v7.97 (4 inner arc + 6 outer arc, same size and positions) are now 10 generic slots. Each slot holds a spell, a skill, or nothing, in any mix: 10 spells + 0 skills up to 0 spells + 10 skills.
+- One combined limit of 10 slots (LoadoutRules.SLOTS) replaces the old 5 spells / 5 skills limits.
+- Slot order: slots 1-4 are the inner arc (bottom-left up to the top), slots 5-10 the outer arc, in the same angle order as v7.97.
+- A spell button has a blue border and shows its Magic cost; a skill button has an orange border and shows its Power cost. Cooldown sweep, cost dimming and tap-to-use work the same for both, in any slot. Empty slots are faint circles.
+- Menu (Spells / Skills tabs): a learned ability's card has EQUIP (first free slot), UNEQUIP (clears its slot) and, once on the bar, "< SLOT" / "SLOT >" to move it one slot (swapping with what is there; wraps). The card also shows which slot it is in and the whole bar. Headers read "N/10 slots used".
+- Learning a new ability, and a new class's starter kit, still equip into the first free slot.
+- Saves: new pref "loadout" (10 codes: -1 empty, spell ordinal, or 1000 + skill ordinal). If it is missing, the old "equipped_spells" + "equipped_skills" lists (5 + 5) are moved in, spells first then skills, packed from slot 1. A save from before any loadout keeps the old default (first four learned of each kind). The old keys are still written. Enums unchanged. No server or protocol change (protocol 4); the loadout is not synced.
+
+
+## v7.99 - slot picker
+
+- Each learned spell or skill card now has one "PICK SLOT" button (it replaces EQUIP / UNEQUIP and the "< SLOT" / "SLOT >" buttons). It works even when all 10 slots are full.
+- PICK SLOT opens an overlay with the 10 slots laid out like the HUD ring: 4 inner and 6 outer round buttons around a centre circle that shows the ability being placed. Each slot shows its contents (short name, "spell"/"skill", blue border for spells, orange for skills) or an empty circle, with a small gold number badge. The slot the ability is in now has a gold ring.
+- Tap a slot: if the ability is not on the bar it goes there, and whatever was there comes off the bar. If it is already on the bar, the two slots swap (an empty slot just moves it). Tapping its own slot takes it off the bar.
+- CLEAR (take off bar) unequips the ability. CANCEL closes the picker without changing anything. The picker closes after any choice.
+- Save format is the same as v7.98 ("loadout"). No server or protocol change.
+
+## v8.00 - online lobby chatroom
+
+- Tapping ONLINE (title or shop) now connects to the server with no room code and opens the LOBBY screen: everyone online is in one global lobby automatically.
+- Lobby screen (full-screen dialog, landscape friendly): chat list on the right with a message box and SEND; ROOMS (tap one to join, shows count and FULL) and PLAYERS ONLINE (name, level, class, room) on the left; a room code box with JOIN / NEW; ROOM / SERVER (the old room dialog), DISCONNECT and CLOSE. When the soft keyboard opens, the side lists and top bar fold away so the message box is never hidden.
+- Joining a room from the lobby keeps you in the lobby chat; the arena HUD has a LOBBY button (and CHAT with no room opens the lobby). LEAVE ROOM returns to lobby-only.
+- Server: new messages lobby / lchat / leave / ping (client to server) and lobby / lchat / lstate / lsys / rleft (server to client), additive, protocol stays 4. History of the last 50 lines, 120 characters, rate limit, trimmed and cleaned text, basic word filter. In memory only.
+- An older server never answers the lobby hello; after 5 s the game shows "Lobby unavailable - update the server. Using room codes instead." and opens the old room dialog.
+- Deploy: replace server.js (plus README.md, test-lobby.js, package.json if wanted) in the GitHub repo vortex-server on main; Render redeploys. Copies are in the server/ folder. No save changes.
+
+## v8.55 - Armory ENCHANT tab dark-fantasy overhaul
+
+- The Armory ENCHANT tab no longer uses the generic shop rows. Every row is now an
+  obsidian card with an antique-gold rim and a glowing arcane medallion (weapon /
+  armor / shield / focus glyph, or the enchantment's initial in its own colour).
+- Gear rows show enchant slot pips (filled violet diamonds, hollow empty sockets),
+  an EQUIPPED tag, and an OPEN pill. The scroll bag row shows the scroll artwork.
+- Opening a piece of gear shows an ornate banner with its slot pips, then section
+  ribbons: SOCKETED, YOUR SCROLLS, BUY ENCHANTMENTS.
+- Socketed enchantments show rank gems (I-III), the current effect and the next
+  rank's effect, an upgrade pill, and a crimson-outlined REMOVE button.
+- Empty sockets are a slowly turning dashed arcane circle. Scroll rows use the
+  scroll artwork and rank gems. Buy rows show the I -> II -> III rank ladder.
+- Drawing only: same rows, taps, prices, scrolls, slots and save format.
+
+## v8.56 - Armory SMITH tab dark-fantasy forge overhaul
+
+- The Blacksmith tab now matches the ENCHANT overhaul: obsidian cards with gold
+  rims, glowing forge medallions with a +level badge, and WEAPONS / ARMOR
+  section ribbons.
+- Each item shows a 10-segment forge progress bar to +10 (the next segment pulses
+  ember-orange; violet diamonds mark the +3 / +6 / +9 enchant-slot unlocks),
+  enchant slot pips, the exact effect of the next level, a "+1 enchant slot!"
+  callout when the next forge opens a socket, and a FORGE price pill (crimson
+  when you cannot afford it, violet MAXED at the cap).
+- Drawing only: same items, taps, costs, levels and save format.
+
+## v8.57 - Backpack WEAPONS tab dark-fantasy overhaul
+
+- Weapon rows are now obsidian cards with a glowing rarity medallion (weapon-kind
+  glyph), a +level badge, five rarity gems, the rarity and kind in the rarity
+  colour, rolled affixes and enchantments, enchant slot pips, a DMG readout that
+  includes the Blacksmith level, and an EQUIPPED / SELL pill. Epic and Legendary
+  weapons get a pulsing rarity aura. A YOUR WEAPONS ribbon tops the list.
+- Drawing only: same rows, taps, equip/sell flow and save format. The ARMOR tab
+  keeps its current rows for now.
+
+## v8.58 - Backpack ARMOR tab dark-fantasy overhaul
+
+- Armor rows match the WEAPONS overhaul: obsidian cards, glowing rarity medallion
+  with the slot glyph, +level badge, five rarity gems, rarity / slot / weight in
+  the rarity colour, affixes and enchantments, enchant slot pips, an AC / block /
+  FOCUS readout, and an EQUIPPED / SELL pill. Set pieces glow green and show
+  their set progress (n/6); Epic and Legendary pieces get a pulsing aura.
+- The slot chips (CHEST..SHIELD) now show how many pieces you own in each slot,
+  with a gold diamond marking the slot you have equipped.
+- Drawing only: same rows, chips, taps, equip/sell flow and save format.
+
+## v8.59 - Shop POTIONS and RUNES tabs dark-fantasy overhaul
+
+- POTIONS: obsidian cards with the glowing potion vial, an owned-count badge,
+  tier gems (Tier 1-4) on the newer potions, OWNED readout and a BUY pill
+  (crimson when unaffordable, FULL at capacity, LV lock on un-unlocked tiers).
+- RUNES: arcane medallions in each rune kind's colour, a pulsing violet aura on
+  the any-type random rune, bag count readout and BUY pills.
+- The POTIONS / RUNES sub-tabs now show your potion and rune bag counts.
+- Drawing only: same rows, taps, prices and save format.
+
+## v8.60 - SPELLS and SKILLS tabs dark-fantasy overhaul
+
+- Ability rows are now obsidian cards with a glowing medallion in the class /
+  ability colour, a Lv badge (violet when a rune is boosting it), EQUIPPED and
+  PASSIVE tags, and a level bar showing spent points up to the cap with the
+  next point pulsing gold when you can afford it and "+N rune" past the cap.
+- School / class, Magic or Power cost and cooldown sit under the bar, with the
+  description below and a LEARN / UPGRADE / MAX pill on the right.
+- Drawing only: same rows, taps, costs, caps and save format.
+
+## v8.61 - VOTE tab dark-fantasy overhaul
+
+- The Game Mode Vote card now shows a live tally bar for every mode
+  (filled/empty blocks with count), a countdown bar that turns red in the
+  last 5 seconds, a check mark on your vote, each mode in its own colour
+  with its map pool, and vote counts on the buttons. The MAP VOTE button
+  shows the map-vote countdown when one is running.
+- The Next Map Vote card gets the same treatment: per-map tally bars,
+  your-vote and current-map markers, and counts on the map buttons.
+- Presentation only: same votes, timers, outcomes and network messages.
+
+## v8.62 - HUD buttons dark-fantasy overhaul
+
+- ATTACK is now an obsidian ember disc with a pulsing glow, slowly turning
+  rune ticks, crossed swords over the core and a shadowed label; the weapon
+  rune bonus sits under the word.
+- Spell and skill slots are obsidian discs glowing in each ability's colour
+  (blue spell ring, orange skill ring kept), with rune ticks, gloss, a
+  shadowed label and the cost / cooldown in a small pill. Ready buttons
+  pulse; empty slots are slowly turning dashed gold circles.
+- Potion belt buttons pulse in the potion's colour when ready and the stack
+  count sits in a rimmed badge.
+- Drawing only: same button positions, sizes, taps and cooldowns.
