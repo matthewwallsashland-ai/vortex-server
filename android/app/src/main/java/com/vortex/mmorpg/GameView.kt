@@ -775,7 +775,7 @@ enum class HeroClass(
             // v7.47
             SpellType.RENEW, SpellType.CONSECRATE, SpellType.DIVINE_SHIELD, SpellType.GUARDIAN_ANGEL,
             SpellType.HOLY_NOVA, SpellType.SUNBEAM, SpellType.HOLY_AURA, SpellType.DIVINE_FAVOR,
-            SpellType.TURN_UNDEAD, SpellType.HAMMER_OF_JUSTICE, SpellType.HALO),
+            SpellType.TURN_UNDEAD, SpellType.HAMMER_OF_JUSTICE, SpellType.HALO, SpellType.MEND_ALLY),
         emptySet()),
     NECROMANCER("Necromancer", "Undead, curses and life drain.",
         "+${ClassRules.NECRO_MAGIC} max Magic, +${ClassRules.NECRO_KILL_HEAL} HP per kill · summons " + ClassPowerRules.pctText(ClassPowerRules.NECRO_SUMMON_DMG_PM) + " dmg, " + ClassPowerRules.pctText(ClassPowerRules.NECRO_SUMMON_HP_PM) + " HP · Necrotic " + ClassPowerRules.pctText(ClassPowerRules.NECRO_NECROTIC_PM), Color.rgb(0xB0, 0x5C, 0xE8),
@@ -1398,6 +1398,9 @@ enum class SpellType(
         "A bolt of venom hits the nearest monster and poisons it: damage every second.", needsTarget = true),
     NOXIOUS_CLOUD("Noxious Cloud", "Venom", 4, "NOX", Color.rgb(0x55, 0xBB, 0x44),
         "A cloud of poison around you hurts and poisons every monster nearby."),
+    // v8.66 — appended so old saves still line up.
+    MEND_ALLY("Mend Ally", "Radiant", 4, "ALLY", Color.rgb(0x99, 0xFF, 0xBB),
+        "Heal your most wounded ally nearby. Online it heals them on their phone; alone, it heals you."),
     ;
     constructor(a: KitRules.Ab) : this(a.label, a.school, a.cost, a.short, a.color, a.desc, a.needsTarget, a.passive)
 }
@@ -1465,6 +1468,7 @@ object SpellCooldownRules {
         SpellType.ICE_ARMOR -> 22f
         SpellType.BONE_ARMOR -> 22f
         SpellType.HALO -> 24f
+        SpellType.MEND_ALLY -> 8f   // v8.66
         SpellType.BLESS -> 25f
         SpellType.MANA_SHIELD -> 25f
         SpellType.HASTE -> 25f
@@ -17142,6 +17146,7 @@ class GameView(context: Context) : View(context) {
         SpellType.CORPSE_EXPLOSION -> nearestCorpse() == null
         SpellType.UNHOLY_FRENZY -> skeletons.none { it.kind <= 2 }
         SpellType.RENEW -> heroHp >= maxHp()
+        SpellType.MEND_ALLY -> allyHealTarget() == null && heroHp >= maxHp()   // v8.66
         SpellType.BONE_SPEAR, SpellType.DEATH_COIL, SpellType.HAMMER_OF_JUSTICE -> v7Shots.size >= V7_SHOT_MAX
         else -> kitBlocked(s.name)   // v7.67
     }
@@ -24701,6 +24706,7 @@ class GameView(context: Context) : View(context) {
             SpellType.SOUL_HARVEST, SpellType.DARK_MASTERY, SpellType.HOLY_AURA, SpellType.DIVINE_FAVOR -> {}
             SpellType.VENOM_BOLT -> castVenomBolt(lv)   // v8.02
             SpellType.NOXIOUS_CLOUD -> castNoxiousCloud(lv)
+            SpellType.MEND_ALLY -> castMendAlly(lv, chaMod)   // v8.66
             else -> {}   // v7.67: kit abilities run above
         }
     }
@@ -36459,6 +36465,32 @@ class GameView(context: Context) : View(context) {
 
     // ---------------- casts and swings (everyone) ----------------
 
+    /** v8.66 Mend Ally: the most wounded friendly player near us (never an enemy). */
+    private fun allyHealTarget(): RemotePlayer? {
+        if (!netOnline()) return null
+        return remotes.values.filter {
+            it.area == "arena" && it.placed && !it.dead && it.hpPct < 100 && !isEnemyRemote(it) &&
+                dist2(it.dx, it.dy, hx, hz) <= 750f * 750f
+        }.minByOrNull { it.hpPct }
+    }
+
+    /** v8.66: heal an ally online (their phone applies it), or ourselves when alone. */
+    private fun castMendAlly(lv: Int, chaMod: Int) {
+        val heal = favor(10 + 3 * lv + chaMod)
+        val t = allyHealTarget()
+        if (t == null) {
+            val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB))
+            if (got > 0) { spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f); spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f) }
+        } else {
+            online.sendGame(JSONObject().put("t", "cast").put("ab", "MEND_ALLY").put("sp", 1).put("lv", lv)
+                .put("to", t.id).put("heal", heal))
+            netOrb(hx, hz - 20f, t.dx, t.dy - 20f, 700f, Color.rgb(0x99, 0xFF, 0xBB), 10f)
+            spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 12, 220f)
+            netText(FloatText(t.dx, t.dy - 110f, "MEND ALLY", 0.9f, Color.rgb(0x99, 0xFF, 0xBB), false))
+        }
+        sound.play("heal")
+    }
+
     private fun netCast(spell: Boolean, name: String, lv: Int) {
         // v7.52: the real animation is shared now ("vx"/"ov"); the stand-in flash is not sent.
         if (!NET_SEND_STANDINS) return
@@ -36496,6 +36528,19 @@ class GameView(context: Context) : View(context) {
 
     /** Another player's spell or skill: its look, no damage. */
     private fun netShowCast(o: JSONObject) {
+        // v8.66: a Mend Ally aimed at us heals us here, on our own phone.
+        if (o.optString("ab") == "MEND_ALLY" && o.optString("to") == online.myId) {
+            if (state == GameState.ARENA && !dead) {
+                val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB))
+                if (got > 0) {
+                    spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f)
+                    spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f)
+                    netText(FloatText(hx, hz - 110f, "MEND ALLY", 0.9f, Color.rgb(0x99, 0xFF, 0xBB), false))
+                    sound.play("heal")
+                }
+            }
+            return
+        }
         val r = remotes[o.optString("id")] ?: return
         if (state != GameState.ARENA || r.area != "arena") return
         val name = o.optString("ab")

@@ -1115,3 +1115,6 @@ Request: "Those buttons could be wrapped around the attack button better and mak
 ## v8.65 — stable signing key
 - Every GitHub build now signs with the same key (vortex-signing.p12.b64, decoded at build time), so new versions install as updates over the old one instead of "conflicts with an existing package".
 - One-time: uninstall the old CodeAssist-signed copy first (different key), then install v8.65. After that, updates just work. Note: uninstalling clears the local character save.
+
+## v8.66 — Mend Ally
+New Radiant spell **Mend Ally** (Cleric class spell, 4 Magic, 8s cooldown): heals your most wounded friendly player within 750 units for 10 + 3/level + CHA (Divine Favor and heal boosts apply). Online, the heal is sent to that player's phone and applied there; in PvP it never targets enemies. Alone or with no wounded ally nearby, it heals you instead, and it refuses to cast when nobody needs healing.
