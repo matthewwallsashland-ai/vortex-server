@@ -1099,3 +1099,8 @@ Request: "Those buttons could be wrapped around the attack button better and mak
 - Potion belt buttons pulse in the potion's colour when ready and the stack
   count sits in a rimmed badge.
 - Drawing only: same button positions, sizes, taps and cooldowns.
+
+## v8.63 — character creation fix
+- Buying your first weapon in the creation shop now equips it automatically, so ENTER THE ARENA unlocks (before, the bought copy went to the bag unequipped and creation was stuck on PICK A WEAPON).
+- Buying armor for an empty slot wears it right away.
+- Weapon/armor detail cards gain an EQUIP button when you own the item but aren't wearing it (equips your best copy).

@@ -13277,8 +13277,10 @@ class GameView(context: Context) : View(context) {
         if (coins < w.price) return false
         if (giBagFull(true)) { shopNote838 = "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Backpack"; sound.play("error", 0.6f); return false }
         coins -= w.price
-        giNew(true, w.name, 0, 0, ArrayList())
+        val g863 = giNew(true, w.name, 0, 0, ArrayList())
         ownedWeapons.add(w.name)
+        // v8.63: buying your first weapon equips it, so character creation can enter the arena.
+        if (weapon == null && !weaponLocked(w)) giEquip(g863)
         saveGear()
         return true
     }
@@ -13286,8 +13288,10 @@ class GameView(context: Context) : View(context) {
         if (a.isNone || coins < a.price) return false
         if (giBagFull(false)) { shopNote838 = "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Backpack"; sound.play("error", 0.6f); return false }
         coins -= a.price
-        giNew(false, a.name, 0, 0, ArrayList())
+        val g863 = giNew(false, a.name, 0, 0, ArrayList())
         ownedArmor.add(a.name)
+        // v8.63: buying armor for an empty slot wears it right away.
+        if (pieceIn(a.slot) == null && !armorLocked(a)) giEquip(g863)
         saveGear()
         return true
     }
@@ -14319,6 +14323,10 @@ class GameView(context: Context) : View(context) {
         }
         val btns = ArrayList<MBtn>()
         if (equipped) btns.add(MBtn("EQUIPPED", RUNE_GOLD, enabled = false) {})
+        else if (owned) btns.add(MBtn("EQUIP", CARD_GREEN, enabled = !locked) {
+            gearInst.filter { it.isWeapon && it.itemName == w.name }
+                .maxWithOrNull(compareBy({ it.rarity }, { it.level }))?.let { giEquip(it); sound.play("click") }
+        })
         // v8.38: the shop always sells a new Common copy; equip copies from the Backpack.
         btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + w.price + "c", RUNE_GOLD, enabled = coins >= w.price && !giBagFull(true)) { if (giBuyWeapon(w)) sound.play("buy") })
         if (owned) btns.add(MBtn("UPGRADE ($avail pts)", Color.rgb(0x55, 0x99, 0xFF), enabled = true) { openCard("WU:${w.ordinal}", cardCtx) })
@@ -14384,6 +14392,10 @@ class GameView(context: Context) : View(context) {
             val off = if (a.slot == ArmorSlot.CHEST) Armor.NO_ARMOR else if (a.slot == ArmorSlot.SHIELD) Armor.NO_SHIELD else a
             btns.add(MBtn("TAKE OFF", RUNE_RED) { buyOrEquipArmor(off); sound.play("click") })
         }
+        if (!a.isNone && owned && !equipped) btns.add(MBtn("EQUIP", CARD_GREEN, enabled = !locked) {
+            gearInst.filter { !it.isWeapon && it.itemName == a.name }
+                .maxWithOrNull(compareBy({ it.rarity }, { it.level }))?.let { giEquip(it); sound.play("click") }
+        })
         // v8.38: the shop always sells a new Common copy; equip copies from the Backpack.
         if (!a.isNone) btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + a.price + "c", RUNE_GOLD, enabled = coins >= a.price && !giBagFull(false)) { if (giBuyArmor(a)) sound.play("buy") })
         if (!a.isNone && owned) btns.add(MBtn("UPGRADE ($avail pts)", Color.rgb(0x55, 0x99, 0xFF), enabled = true) { openCard("AU:${a.ordinal}", cardCtx) })
