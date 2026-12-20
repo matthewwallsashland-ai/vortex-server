@@ -1124,3 +1124,6 @@ An Invasion wave can no longer stall forever if monsters fail to spawn or get st
 
 ## v8.68 — Slower leveling (3x)
 Leveling now takes **3 times as much XP**: the cost to reach the next level is level × 3,000 (was level × 1,000). Lv1→2 is 3,000 XP, Lv9→10 is 27,000, Lv19→20 is 57,000. Existing heroes keep their level and banked XP; only the road ahead got longer.
+
+## v8.69 — Invasion scaling + waves pile on
+Invasion monsters now start at the **median level of all players** in the room and gain **+1 level every wave** (was: highest player's level, +1 every two waves). The wave failsafe timer (3 min / 5 min boss) no longer clears the current wave — when time runs out, the next wave simply spawns on top of whatever is still alive.

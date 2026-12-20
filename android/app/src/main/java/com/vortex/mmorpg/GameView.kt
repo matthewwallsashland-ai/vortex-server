@@ -37181,6 +37181,12 @@ class GameView(context: Context) : View(context) {
         syncInvasionToRoom(0)
     }
 
+    /** v8.69: the middle level of everyone in the room (host + guests). */
+    private fun medianHeroLevel(): Int {
+        val levels = (listOf(level) + remotes.values.map { it.lv }).sorted()
+        return levels[levels.size / 2].coerceAtLeast(1)
+    }
+
     private fun spawnInvasionUnit(isBoss: Boolean, bossSlot: Int) {
         val lane = Random.nextInt(InvasionMap.GATES.size)
         val gate = InvasionMap.GATES[lane]
@@ -37188,7 +37194,7 @@ class GameView(context: Context) : View(context) {
         val name = if (isBoss) InvasionRules.pickBossName(invWave, bossSlot, Random.nextInt(999))
                    else InvasionRules.pickMonsterName(invWave, Random.nextFloat(), Random.nextInt(999))
         val mType = runCatching { MonsterType.valueOf(name) }.getOrNull() ?: MonsterType.ZOMBIE
-        val mLv = (highestHeroLevel() + (invWave - 1) / 2).coerceAtLeast(1)
+        val mLv = (medianHeroLevel() + (invWave - 1)).coerceAtLeast(1)   // v8.69: median of all players, +1 level every wave
         val (rawX, rawY) = InvasionMap.safeGateSpawn(lane, (Random.nextFloat() - 0.5f) * 80f, (Random.nextFloat() - 0.5f) * 80f)
         val (sx, sy) = pushOutWalls(rawX, rawY, CRAWLER_R)
         val c = spawnCrawler(mType, sx, sy, mLv)
@@ -37389,9 +37395,10 @@ class GameView(context: Context) : View(context) {
                 // still ends — 3 minutes, or 5 on a boss wave — and the next begins.
                 val waveLimit = if (InvasionRules.isBossWave(invWave)) 300f else 180f
                 if (invWaveT >= waveLimit) {
-                    addChat("⏱ Wave $invWave time up — moving to the next wave!", Color.rgb(0xFF, 0xDD, 0x55))
-                    invToSpawn = 0; invBossesToSpawn = 0
-                    crawlers.clear()
+                    // v8.69: don't clear the current wave — the next wave piles on top.
+                    addChat("⏱ Wave $invWave time up — the next wave is coming anyway!", Color.rgb(0xFF, 0xDD, 0x55))
+                    startInvasionWave(invWave + 1)
+                    return
                 }
                 // Wave clear!
                 if (invToSpawn <= 0 && invBossesToSpawn <= 0 && crawlers.isEmpty()) {
