@@ -1207,3 +1207,6 @@ Old drawn leftovers removed from every map: floor-polish rune/detail overlays (G
 
 ## v8.95 — Brighter maps
 Painted map floors and scenery props are brightened 25%.
+
+## v8.96 — Painted Graveyard set pieces
+The old set pieces and room features are back as painted art: reaper statue, skull throne, altar, bell tower, dragon skeleton, soul fountain, witch's hut, cauldron, portal stones, gravestones, well, weeping angel, crypt, chapel, toppled bell and iron gate — brightened 25% to match the map.

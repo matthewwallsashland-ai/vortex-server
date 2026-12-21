@@ -30049,7 +30049,22 @@ class GameView(context: Context) : View(context) {
             if (it.y <= fromY) continue
             if (it.y > toY) break
             if (it.x < x0 - 80f || it.x > x1 + 80f || it.y < vy0 || it.y > vy1) continue
+            val e = Showpieces.extents(it.id)
+            SetPieces.draw(canvas, SetPieces.keyForShowId(it.id), it.x, it.y + e[3], e[3] - e[1], context.resources)
         }
+        // v8.96 painted room features, in the same depth pass
+        fun feature(key: String, tx: Int, ty: Int, h: Float) {
+            val fx = tx * TILE + TILE / 2f; val fy = (ty + 1) * TILE
+            if (fy in (fromY + 1f)..toY && fx in (x0 - 160f)..(x1 + 160f))
+                SetPieces.draw(canvas, key, fx, fy, h, context.resources)
+        }
+        for ((tx, ty) in graveStones) feature("gravestone", tx, ty, 84f)
+        feature("well", wellTile.first, wellTile.second, 150f)
+        feature("angel", angelTile.first, angelTile.second, 190f)
+        feature("bell", bellTile.first, bellTile.second, 110f)
+        feature("crypt", 28, 10, 300f)
+        feature("chapel", 69, 11, 320f)
+        feature("gate", 70, 42, 200f)
     }
 
     private fun sceneryButtonRect(): RectF {
