@@ -29692,6 +29692,11 @@ class GameView(context: Context) : View(context) {
         abs(c.x - camX) < width / 2f + 450f && abs(c.y - camY) < height / 2f + 450f || isAnyBoss(c.type.name)
 
     private fun drawCrawlersAndScenery(canvas: Canvas) {
+        if (NewMaps.isNew(currentMap)) {   // v8.75: no Graveyard rocks/trees here — they aren't solid on these maps
+            scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
+            for (c in scSortBuf) if (crawlerNearView(c)) drawCrawler(canvas, c)
+            return
+        }
         if (currentMap.isInvasionMap()) {
             val hpFrac = (invBaseHp.toFloat() / invBaseMaxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
             InvasionArt.drawUpperStructures(canvas, camX, camY, width.toFloat(), height.toFloat(), time, hpFrac, invBaseFlash)
@@ -30025,6 +30030,8 @@ class GameView(context: Context) : View(context) {
                 }
             }
             DarkForestArt.drawWisps(canvas, camX, camY, w, h, time)
+        } else if (NewMaps.isNew(currentMap)) {
+            // v8.75: pillar tops already drawn with the floor; nothing in front.
         } else {
             drawCobbleRange(canvas, hz, Float.MAX_VALUE)   // v7.77 walls whose base is below the hero cover the hero
             drawSceneryFront(canvas)   // v7.74 trees and pillars in front of the hero

@@ -1143,3 +1143,6 @@ Shared drops are now single items: everyone in the room sees the same coins/rune
 ## v8.74 — Three new PvP/PvM maps
 The map vote for PvM, PvP and FFA now has five arenas: Graveyard and Dark Forest, plus **Ashen Wastes** (volcanic crater, obsidian pillars), **Frozen Hollow** (ice spires, frozen lanes) and **Sunken Ruins** (drowned colonnades). The new layouts are mirror-symmetric so neither PvP team gets a terrain advantage.
 Plus **Haunted Manor** — creaking halls and ghost-lit rooms, with wall runs, door gaps, a grand staircase block and long dining tables, mirrored wing to wing.
+
+## v8.75 — New-map scenery fix
+The Graveyard's rocks and trees were being drawn on the four new maps even though they aren't solid there — walk-through rocks. They no longer appear on Ashen Wastes, Frozen Hollow, Sunken Ruins or Haunted Manor; everything you see on those maps (pillars, spikes, walls, tables) is solid.
