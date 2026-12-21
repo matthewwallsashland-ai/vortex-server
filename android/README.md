@@ -1219,3 +1219,6 @@ All 7 Dark Forest landmarks (World Tree Shrine, Spider Cavern, Wolf Crag, Brambl
 
 ## v8.99 — Painted arena obstacles
 Ashen obsidian pillars, Frozen ice spires, Sunken colonnades and Manor fireplaces/staircases/tables/bookshelves/armor are painted art on the same solid tiles, brightened 25%. Border walls unchanged.
+
+## v9.00 — Manor pieces sized properly
+Painted arena obstacles now draw once per feature at large size (Manor staircase/tables/fireplaces/bookshelves/armor at their actual spots) instead of overlapping on every wall tile.

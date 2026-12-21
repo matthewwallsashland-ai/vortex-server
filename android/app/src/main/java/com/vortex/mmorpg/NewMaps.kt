@@ -162,20 +162,38 @@ object NewMaps {
             if (!border && !block[ty][tx]) continue
             val l = tx * TILE; val tp = ty * TILE
             if (!border && res != null) {
-                // v8.99 painted obstacle pieces, brightened 25% via SetPieces
-                val key = when (m) {
-                    ArenaMap.ASHEN_WASTES -> "nm_ashen_pillar"
-                    ArenaMap.FROZEN_HOLLOW -> "nm_frozen_spire"
-                    ArenaMap.SUNKEN_RUINS -> "nm_sunken_column"
-                    else -> when ((tx * 31 + ty * 17) % 5) {
-                        0 -> "nm_manor_fireplace"
-                        1 -> "nm_manor_stairs"
-                        2 -> "nm_manor_table"
-                        3 -> "nm_manor_bookshelf"
-                        else -> "nm_manor_armor"
-                    }
+                // v9.00: one big painted piece per feature, not one per tile
+                val mx = if (tx >= W / 2) W - 1 - tx else tx   // mirrored x
+                val manorPiece: Pair<String, Float>? = when {
+                    mx in 38..39 && ty == 27 -> "nm_manor_stairs" to 330f
+                    mx in 16..19 && ty == 22 -> if (mx == 17) "nm_manor_table" to 190f else null
+                    mx in 16..19 && ty == 25 -> if (mx == 17) "nm_manor_table" to 190f else null
+                    mx in 30..31 && ty == 11 -> if (mx == 30) "nm_manor_fireplace" to 210f else null
+                    mx in 30..31 && ty == 37 -> if (mx == 30) "nm_manor_fireplace" to 210f else null
+                    mx == 6 && ty == 25 -> "nm_manor_armor" to 200f
+                    ty == 6 && mx % 4 == 0 -> "nm_manor_bookshelf" to 190f
+                    ty == 41 && mx % 4 == 0 -> "nm_manor_bookshelf" to 190f
+                    mx == 12 && ty % 4 == 0 -> "nm_manor_bookshelf" to 190f
+                    mx == 24 && ty % 3 == 0 -> "nm_manor_armor" to 180f
+                    else -> null
                 }
-                if (SetPieces.draw(canvas, key, l + TILE / 2f, tp + TILE + 6f, 118f, res)) continue
+                if (m == ArenaMap.HAUNTED_MANOR) {
+                    if (manorPiece != null) {
+                        SetPieces.draw(canvas, manorPiece.first, l + TILE / 2f, tp + TILE + 10f, manorPiece.second, res)
+                        continue
+                    }
+                    // wall tiles without a piece: plain dark wall block below
+                } else {
+                    val key = when (m) {
+                        ArenaMap.ASHEN_WASTES -> "nm_ashen_pillar"
+                        ArenaMap.FROZEN_HOLLOW -> "nm_frozen_spire"
+                        else -> "nm_sunken_column"
+                    }
+                    // one piece per 2x2-ish cluster: skip tiles with a block above-left diagonal neighbour drawn
+                    val clusterSkip = tx > 0 && ty > 0 && block[ty - 1][tx] && block[ty][tx - 1]
+                    if (!clusterSkip && SetPieces.draw(canvas, key, l + TILE / 2f, tp + TILE + 8f, 150f, res)) continue
+                    if (clusterSkip) continue
+                }
             }
             p.color = Color.argb(110, 0, 0, 0)
             canvas.drawOval(RectF(l + 3f, tp + TILE - 15f, l + TILE - 3f, tp + TILE - 1f), p)
