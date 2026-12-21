@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 
@@ -11,6 +13,8 @@ import android.graphics.RectF
 object MapFloors {
     private val cache = HashMap<String, Bitmap?>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    init { paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+        1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))) }
     private fun drawableId(m: ArenaMap): Int = when (m) {
         ArenaMap.GRAVEYARD -> R.drawable.floor_graveyard
         ArenaMap.DARK_FOREST -> R.drawable.floor_dark_forest

@@ -1204,3 +1204,6 @@ Dark parts inside hero/monster/prop/icon art had been cut out as transparent hol
 ## v8.94 — Map cleanup + brighter sprites
 Old drawn leftovers removed from every map: floor-polish rune/detail overlays (Graveyard, Dark Forest, Invasion), drawn tombstones/bones, undead ground marks, room centrepieces/set pieces, and the new-map centre emblems/accents over the painted floors. Walls, pillars, base, gates and collision unchanged. Hero and monster sprites are brightened 75%.
 
+
+## v8.95 — Brighter maps
+Painted map floors and scenery props are brightened 25%.

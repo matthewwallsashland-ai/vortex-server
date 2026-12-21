@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 
@@ -11,6 +13,8 @@ import android.graphics.RectF
 object PropSprites {
     private val cache = HashMap<Int, Bitmap?>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    init { paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+        1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))) }
     private fun drawableId(kind: Int): Int = when (kind) {
         0 -> R.drawable.prop_tree
         1 -> R.drawable.prop_great_tree
