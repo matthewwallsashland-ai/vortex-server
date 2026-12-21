@@ -1152,3 +1152,6 @@ Ashen Wastes, Frozen Hollow, Sunken Ruins and Haunted Manor got a visual pass: g
 
 ## v8.77 — New boss tier tuning
 The four new map bosses got their tier-balance entries (HP/damage ramps), so they scale with hero level like the other bosses.
+
+## v8.78 — Build fix
+Fixed a bad boss reference that stopped v8.76/v8.77 from building; the polished maps and four new bosses now ship.
