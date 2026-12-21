@@ -11258,6 +11258,9 @@ class GameView(context: Context) : View(context) {
         MonsterType.SHADOW_TWIN -> SHADOW_C
         MonsterType.GREAT_WITCH -> WITCH_C; MonsterType.NECROMANCER -> NECRO_C; MonsterType.SPECTRAL_SERPENT -> SERPENT_C   // v7.79
         MonsterType.GRIM_REAPER, MonsterType.LICH_KING, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> b.type.body   // v7.80
+        MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
+        MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW -> b.type.body   // v8.80
         else -> FROST_C
     }
     private fun bossFill(b: Crawler, mx: Int) = when (b.type) {
@@ -11270,6 +11273,10 @@ class GameView(context: Context) : View(context) {
         MonsterType.SPECTRAL_SERPENT -> if (b.hiddenT > 0f) Color.rgb(0x40, 0x60, 0x90) else Color.rgb(0x50, 0x9C, 0xFF)
         MonsterType.LICH_KING -> if (b.b65St == 2) Color.rgb(0xE0, 0xF8, 0xFF) else Color.rgb(0x7A, 0xB8, 0xF0)   // v7.80
         MonsterType.GRIM_REAPER, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> b.type.body
+        MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
+        MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW ->
+            if (b.hp * 2 <= mx) Color.rgb(0xCC, 0x55, 0x33) else b.type.body   // v8.80
         else -> Color.rgb(0x55, 0x99, 0xDD)
     }
     private fun bossTitle(b: Crawler, mx: Int) = when (b.type) {
@@ -11283,6 +11290,10 @@ class GameView(context: Context) : View(context) {
         MonsterType.LICH_KING -> SetBoss.TITLES[SetBoss.LICH_KING] + (if (b.b65St == 2) " (ICE SHIELD)" else if (b.b65St == 1) " (TO HIS THRONE)" else "")   // v7.80
         MonsterType.VOID_HORROR -> SetBoss.TITLES[SetBoss.VOID] + (if (b.drainT > 0f) " (VOID PULL!)" else "")
         MonsterType.GRIM_REAPER, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON -> SetBoss.TITLES[SetBoss.idOf(b.type.name)]
+        MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
+        MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW ->
+            b.type.label.uppercase() + (if (b.hp * 2 <= mx) " (ENRAGED)" else "")   // v8.80: was falling through to THE WIZARD BOSS
         else -> "THE WIZARD BOSS"
     }
 

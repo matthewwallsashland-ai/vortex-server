@@ -1158,3 +1158,6 @@ Fixed a bad boss reference that stopped v8.76/v8.77 from building; the polished 
 
 ## v8.79 — Equip/unequip clarity
 Gear cards now show a weapon's stat requirements (armor already did), the EQUIP button says why it's blocked (e.g. "EQUIP — needs STR 6") instead of failing silently, and equipped gear has an UNEQUIP button. Note: equipping a new weapon always replaced the old one — if EQUIP did nothing, the new weapon's stat requirement wasn't met yet.
+
+## v8.80 — Boss bar names fixed
+The four new map bosses (and the Dark Forest bosses) were falling through to the default boss-bar title, so the Rime Queen showed as "THE WIZARD BOSS". Every boss now shows its own name on the bar, with (ENRAGED) under half HP, and its own bar colour.
