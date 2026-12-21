@@ -1,0 +1,131 @@
+package com.vortex.mmorpg
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * v8.74: three new PvM/PvP/FFA arenas — Ashen Wastes, Frozen Hollow and
+ * Sunken Ruins. Layouts are mirror-symmetric left/right so neither PvP
+ * team gets a terrain advantage. Every solid tile is drawn as a pillar /
+ * spike / block at the same tile, so there are no invisible walls.
+ */
+object NewMaps {
+    const val W = 80
+    const val H = 48
+    const val TILE = 60f
+
+    class Theme(val floorA: Int, val floorB: Int, val accent: Int, val pillar: Int, val pillarTop: Int, val glow: Int)
+
+    private fun theme(m: ArenaMap): Theme = when (m) {
+        ArenaMap.ASHEN_WASTES -> Theme(Color.rgb(0x2A,0x1E,0x1A), Color.rgb(0x24,0x18,0x14), Color.rgb(0xFF,0x6A,0x2A), Color.rgb(0x3A,0x2C,0x28), Color.rgb(0x55,0x40,0x38), Color.rgb(0xFF,0x8A,0x3A))
+        ArenaMap.FROZEN_HOLLOW -> Theme(Color.rgb(0x2C,0x3E,0x52), Color.rgb(0x24,0x34,0x46), Color.rgb(0x9A,0xE6,0xFF), Color.rgb(0x7A,0xB8,0xD8), Color.rgb(0xD8,0xF2,0xFF), Color.rgb(0xB8,0xEC,0xFF))
+        ArenaMap.HAUNTED_MANOR -> Theme(Color.rgb(0x2E,0x22,0x30), Color.rgb(0x26,0x1C,0x28), Color.rgb(0xB8,0x8A,0xFF), Color.rgb(0x4A,0x36,0x2A), Color.rgb(0x6A,0x50,0x3A), Color.rgb(0x9A,0xFF,0xC8))
+        else -> Theme(Color.rgb(0x1E,0x3A,0x3A), Color.rgb(0x18,0x30,0x32), Color.rgb(0x3A,0xD8,0xC8), Color.rgb(0x8A,0x7A,0x55), Color.rgb(0xB8,0xA8,0x78), Color.rgb(0x55,0xFF,0xE0))
+    }
+
+    fun isNew(m: ArenaMap) = m == ArenaMap.ASHEN_WASTES || m == ArenaMap.FROZEN_HOLLOW || m == ArenaMap.SUNKEN_RUINS || m == ArenaMap.HAUNTED_MANOR
+
+    /** Obstacle tiles (tx,ty), mirror-symmetric about the vertical centre. */
+    private fun obstacles(m: ArenaMap): List<Pair<Int, Int>> {
+        val out = mutableListOf<Pair<Int, Int>>()
+        fun block(x: Int, y: Int, w: Int, h: Int) {
+            for (dy in 0 until h) for (dx in 0 until w) {
+                out.add((x + dx) to (y + dy))
+                out.add((W - 1 - (x + dx)) to (y + dy))   // mirror
+            }
+        }
+        when (m) {
+            ArenaMap.ASHEN_WASTES -> {
+                block(38, 22, 2, 4)          // central obsidian ring pillars (mirrored to 40..41)
+                block(20, 10, 3, 2); block(20, 36, 3, 2)
+                block(10, 22, 2, 4); block(30, 6, 2, 2); block(30, 40, 2, 2)
+                block(14, 14, 2, 2); block(14, 32, 2, 2); block(34, 16, 1, 3); block(34, 29, 1, 3)
+            }
+            ArenaMap.FROZEN_HOLLOW -> {
+                block(39, 23, 1, 2)          // centre ice spire (mirrored pair)
+                block(16, 8, 4, 2); block(16, 38, 4, 2)
+                block(8, 20, 2, 8); block(26, 18, 2, 3); block(26, 27, 2, 3)
+                block(32, 10, 2, 2); block(32, 36, 2, 2); block(20, 23, 3, 2)
+            }
+            ArenaMap.HAUNTED_MANOR -> {
+                // Manor rooms: wall runs with door gaps, mirrored wing to wing.
+                block(12, 6, 14, 1); block(12, 41, 14, 1)        // north/south room walls
+                block(12, 6, 1, 10); block(12, 32, 1, 10)        // west wing walls
+                block(24, 16, 1, 6); block(24, 26, 1, 6)         // inner hall walls
+                block(38, 20, 2, 8)                              // grand staircase block (mirrored)
+                block(16, 22, 4, 1); block(16, 25, 4, 1)         // long dining tables
+                block(30, 10, 2, 2); block(30, 36, 2, 2)         // fireplace blocks
+                block(6, 22, 1, 4)                               // entry pillars
+            }
+            else -> {   // Sunken Ruins: broken colonnades
+                for (y in intArrayOf(8, 14, 20, 26, 32, 38)) { block(18, y, 1, 1); block(30, y, 1, 1) }
+                block(38, 21, 2, 6)
+                block(10, 12, 2, 2); block(10, 34, 2, 2); block(24, 23, 2, 2)
+            }
+        }
+        return out.distinct()
+    }
+
+    private val cache = HashMap<ArenaMap, Pair<Array<BooleanArray>, Array<BooleanArray>>>()
+
+    fun grids(m: ArenaMap): Pair<Array<BooleanArray>, Array<BooleanArray>> = cache.getOrPut(m) {
+        val solid = Array(H) { BooleanArray(W) }
+        val block = Array(H) { BooleanArray(W) }
+        for (x in 0 until W) { solid[0][x] = true; solid[H - 1][x] = true }
+        for (y in 0 until H) { solid[y][0] = true; solid[y][W - 1] = true }
+        for ((tx, ty) in obstacles(m)) if (tx in 1 until W - 1 && ty in 1 until H - 1) block[ty][tx] = true
+        solid to block
+    }
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    fun draw(canvas: Canvas, m: ArenaMap, camX: Float, camY: Float, w: Float, h: Float, time: Float) {
+        val t = theme(m)
+        val x0 = max(0, ((camX - w / 2f) / TILE).toInt() - 1)
+        val x1 = min(W - 1, ((camX + w / 2f) / TILE).toInt() + 1)
+        val y0 = max(0, ((camY - h / 2f) / TILE).toInt() - 1)
+        val y1 = min(H - 1, ((camY + h / 2f) / TILE).toInt() + 1)
+        p.style = Paint.Style.FILL
+        for (ty in y0..y1) for (tx in x0..x1) {
+            p.color = if ((tx + ty) % 2 == 0) t.floorA else t.floorB
+            canvas.drawRect(tx * TILE, ty * TILE, (tx + 1) * TILE, (ty + 1) * TILE, p)
+            // deterministic speckle / cracks / sparkle
+            val seed = (tx * 73856093) xor (ty * 19349663)
+            if (seed % 7 == 0) {
+                p.color = t.accent; p.alpha = 40 + (30 * (0.5f + 0.5f * sin(time * 2f + seed % 10))).toInt()
+                canvas.drawCircle(tx * TILE + 12f + (seed % 36), ty * TILE + 12f + (seed / 7 % 36), 3f, p)
+                p.alpha = 255
+            }
+        }
+        // centre emblem
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = t.accent; p.alpha = 120
+        canvas.drawCircle(W * TILE / 2f, H * TILE / 2f, 150f, p)
+        canvas.drawCircle(W * TILE / 2f, H * TILE / 2f, 105f, p)
+        p.alpha = 255; p.style = Paint.Style.FILL
+        // border walls + obstacle pillars
+        val (_, block) = grids(m)
+        for (ty in y0..y1) for (tx in x0..x1) {
+            val border = tx == 0 || ty == 0 || tx == W - 1 || ty == H - 1
+            if (!border && !block[ty][tx]) continue
+            val l = tx * TILE; val tp = ty * TILE
+            p.color = Color.argb(90, 0, 0, 0)
+            canvas.drawOval(RectF(l + 4f, tp + TILE - 16f, l + TILE - 4f, tp + TILE - 2f), p)
+            p.color = t.pillar
+            r.set(l + 7f, tp + 8f, l + TILE - 7f, tp + TILE - 6f)
+            canvas.drawRoundRect(r, 8f, 8f, p)
+            p.color = t.pillarTop
+            r.set(l + 11f, tp + 8f, l + TILE - 11f, tp + 24f)
+            canvas.drawRoundRect(r, 7f, 7f, p)
+            p.color = t.glow; p.alpha = 150
+            canvas.drawCircle(l + TILE / 2f, tp + 16f, 3.5f, p)
+            p.alpha = 255
+        }
+    }
+}

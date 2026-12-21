@@ -17,7 +17,12 @@ enum class ArenaMap(val label: String, val desc: String, val modes: Set<GameMode
     FROSTPEAK_PASS("Frostpeak Pass", "Snowy north keep, icy bridge choke", setOf(GameMode.INVASION)),
     SUNKEN_TEMPLE("Sunken Temple", "Flooded jungle ruins, winding lanes", setOf(GameMode.INVASION)),
     VOLCANIC_FOUNDRY("Volcanic Foundry", "Dwarven forge, 3 lava bridges", setOf(GameMode.INVASION)),
-    MOONLIT_SANCTUM("Moonlit Sanctum", "SW elven shrine, 3 diagonal paths", setOf(GameMode.INVASION));
+    MOONLIT_SANCTUM("Moonlit Sanctum", "SW elven shrine, 3 diagonal paths", setOf(GameMode.INVASION)),
+    // v8.74: three more PvM/PvP/FFA arenas (append-only)
+    ASHEN_WASTES("Ashen Wastes", "Volcanic crater & obsidian pillars", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    FROZEN_HOLLOW("Frozen Hollow", "Ice spires & frozen lanes", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    SUNKEN_RUINS("Sunken Ruins", "Drowned colonnades & teal shallows", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    HAUNTED_MANOR("Haunted Manor", "Creaking halls, ghost-lit rooms", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA));
 
     fun isInvasionMap(): Boolean = GameMode.INVASION in modes
 }

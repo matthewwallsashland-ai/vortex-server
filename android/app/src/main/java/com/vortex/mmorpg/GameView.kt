@@ -5383,6 +5383,7 @@ class GameView(context: Context) : View(context) {
             val zoneTxt = when {
                 currentMap == ArenaMap.DARK_FOREST -> "Dark Forest" + DarkForestMap.zoneNameAt(hx, hz)
                 currentMap.isInvasionMap() -> currentMap.label + "" + InvasionMap.zoneNameAt(hx, hz)
+                NewMaps.isNew(currentMap) -> currentMap.label
                 else -> "Graveyard"
             }
             val zw = tagPaint.measureText(zoneTxt)
@@ -7684,11 +7685,13 @@ class GameView(context: Context) : View(context) {
         currentMap = m
         if (m.isInvasionMap()) InvasionMap.select(m)
         val srcSolid = when {
+            NewMaps.isNew(m) -> NewMaps.grids(m).first
             m == ArenaMap.DARK_FOREST -> DarkForestMap.solid
             m.isInvasionMap() -> InvasionMap.solid
             else -> gySolid
         }
         val srcBlock = when {
+            NewMaps.isNew(m) -> NewMaps.grids(m).second
             m == ArenaMap.DARK_FOREST -> DarkForestMap.scBlock
             m.isInvasionMap() -> InvasionMap.scBlock
             else -> gyScBlock
@@ -29948,6 +29951,8 @@ class GameView(context: Context) : View(context) {
             val hpFrac = (invBaseHp.toFloat() / invBaseMaxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
             InvasionArt.drawFloorAndWalls(canvas, camX, camY, w, h, time, hpFrac, invBaseFlash)
             MapPolishArt.invasionFloor(canvas, camX, camY, w, h, time)   // v8.27 polish
+        } else if (NewMaps.isNew(currentMap)) {
+            NewMaps.draw(canvas, currentMap, camX, camY, w, h, time)   // v8.74
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawFloorAndBorders(canvas, camX, camY, w, h, time)
             MapPolishArt.darkForestFloor(canvas, camX, camY, w, h, time)   // v8.27 polish

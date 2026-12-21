@@ -1139,3 +1139,7 @@ Updating no longer sends you to the browser: when a new version is out, the upda
 
 ## v8.73 — One pickup per drop
 Shared drops are now single items: everyone in the room sees the same coins/rune/scroll/gear, the first player to walk over it picks it up, and it disappears for everyone else.
+
+## v8.74 — Three new PvP/PvM maps
+The map vote for PvM, PvP and FFA now has five arenas: Graveyard and Dark Forest, plus **Ashen Wastes** (volcanic crater, obsidian pillars), **Frozen Hollow** (ice spires, frozen lanes) and **Sunken Ruins** (drowned colonnades). The new layouts are mirror-symmetric so neither PvP team gets a terrain advantage.
+Plus **Haunted Manor** — creaking halls and ghost-lit rooms, with wall runs, door gaps, a grand staircase block and long dining tables, mirrored wing to wing.
