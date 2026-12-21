@@ -31557,9 +31557,13 @@ class GameView(context: Context) : View(context) {
         // A limping hound plays wounded: it lies low and
         // dull, so you can see the trap coming.
         val squash = if (c.type == MonsterType.HOUND && c.limpT > 0f) 0.55f else 1f
-        val dfArt816 = DarkForestMonsters.handles(c.type.name)   // v8.16 Dark Forest monsters & bosses
+        val newBossArt881 = NewBossArt.handles(c.type.name)   // v8.81 hand-drawn new-map bosses
+        val dfArt816 = !newBossArt881 && DarkForestMonsters.handles(c.type.name)   // v8.16 Dark Forest monsters & bosses
         val redrawn801 = !dfArt816 && MonsterArt801.handles(c.type.name)   // v8.01 redrawn old monsters
-        if (dfArt816) {
+        if (newBossArt881) {
+            paint.shader = null
+            NewBossArt.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash)
+        } else if (dfArt816) {
             paint.shader = null
             DarkForestMonsters.draw(canvas, c.type.name, c.x, c.y, ex, ey, time + c.weavePhase, flash, c.b65St)
         } else if (redrawn801) {

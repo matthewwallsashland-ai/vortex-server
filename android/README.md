@@ -1161,3 +1161,6 @@ Gear cards now show a weapon's stat requirements (armor already did), the EQUIP 
 
 ## v8.80 — Boss bar names fixed
 The four new map bosses (and the Dark Forest bosses) were falling through to the default boss-bar title, so the Rime Queen showed as "THE WIZARD BOSS". Every boss now shows its own name on the bar, with (ENRAGED) under half HP, and its own bar colour.
+
+## v8.81 — New bosses look like themselves
+The four new-map bosses were generic coloured blobs. Each now has hand-drawn art: Pyre Tyrant (horned obsidian demon, flame crown, lava cracks, molten core), Rime Queen (ice gown, white hair, ice-spike crown), Drowned King (tilted tarnished crown, seaweed beard, trident, dripping robe), Lady Hollow (translucent tattered gown, dark hair, hollow eyes and mouth, veil wisps).
