@@ -29813,6 +29813,34 @@ class GameView(context: Context) : View(context) {
     private fun crawlerNearView(c: Crawler): Boolean =
         abs(c.x - camX) < width / 2f + 450f && abs(c.y - camY) < height / 2f + 450f || isAnyBoss(c.type.name)
 
+    private fun dfLandmarkKey(id: Int): String = when (id) {
+        DarkForestMap.LM_WORLD_TREE -> "df_world_tree"
+        DarkForestMap.LM_CAVERN -> "df_cavern"
+        DarkForestMap.LM_CRAG -> "df_crag"
+        DarkForestMap.LM_BRAMBLE -> "df_bramble"
+        DarkForestMap.LM_MIRE -> "df_mire"
+        DarkForestMap.LM_KEEP -> "df_keep"
+        else -> "df_mushroom_ring"
+    }
+    private fun dfPropKey(kind: Int): String = when (kind) {
+        DarkForestMap.P_PINE -> "df_pine"
+        DarkForestMap.P_OAK -> "df_oak"
+        DarkForestMap.P_PILLAR -> "df_pillar"
+        DarkForestMap.P_BOULDER -> "df_boulder"
+        DarkForestMap.P_LOG -> "df_log"
+        DarkForestMap.P_FERN -> "df_fern"
+        DarkForestMap.P_MUSHROOM -> "df_mushroom"
+        else -> "df_rune_ring"
+    }
+    private fun drawDfLandmark(canvas: Canvas, lm: DarkForestMap.Landmark) {
+        val h = if (lm.id == DarkForestMap.LM_WORLD_TREE) 470f else 340f
+        SetPieces.draw(canvas, dfLandmarkKey(lm.id), lm.cx, lm.cy + 90f, h, context.resources)
+    }
+    private fun drawDfProp(canvas: Canvas, dp: DarkForestMap.Prop) {
+        val h = (if (dp.tall) 185f else 95f) * dp.scale
+        SetPieces.draw(canvas, dfPropKey(dp.kind), dp.x, dp.y + 14f, h, context.resources)
+    }
+
     private fun drawCrawlersAndScenery(canvas: Canvas) {
         if (NewMaps.isNew(currentMap)) {   // v8.75: no Graveyard rocks/trees here — they aren't solid on these maps
             scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
@@ -29840,10 +29868,10 @@ class GameView(context: Context) : View(context) {
                     if (!pOk && !lOk) break
                     if (lOk && (!pOk || lms[li].cy <= DarkForestMap.tallProps[i].y)) {
                         val lm = lms[li++]
-                        if (lm.cx in x0..x1 && lm.cy in y0..y1) DarkForestArt.drawLandmarkUpper(canvas, lm, time)
+                        if (lm.cx in x0..x1 && lm.cy in y0..y1) drawDfLandmark(canvas, lm)
                     } else {
                         val dp = DarkForestMap.tallProps[i++]
-                        if (dp.x in x0..x1 && dp.y <= y1) DarkForestArt.drawProp(canvas, dp, time)
+                        if (dp.x in x0..x1 && dp.y <= y1) drawDfProp(canvas, dp)
                     }
                 }
             }
@@ -30096,11 +30124,10 @@ class GameView(context: Context) : View(context) {
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawFloorAndBorders(canvas, camX, camY, w, h, time)
             MapFloors.draw(canvas, currentMap, context.resources, ARENA_W, ARENA_H, camX, camY, w, h)   // v8.86 painted floor
-            DarkForestArt.drawLandmarkGrounds(canvas, camX, camY, w, h, time)
             val vx0 = camX - w / 2f - 120f; val vx1 = camX + w / 2f + 120f
             val vy0 = camY - h / 2f - 120f; val vy1 = camY + h / 2f + 120f
             for (fp in DarkForestMap.flatProps) {
-                if (fp.x in vx0..vx1 && fp.y in vy0..vy1) DarkForestArt.drawProp(canvas, fp, time)
+                if (fp.x in vx0..vx1 && fp.y in vy0..vy1) drawDfProp(canvas, fp)
             }
         } else {
             drawArena(canvas)
@@ -30153,11 +30180,11 @@ class GameView(context: Context) : View(context) {
             while (di < DarkForestMap.tallProps.size) {
                 val dp = DarkForestMap.tallProps[di++]
                 if (dp.y > hz + 200f) break
-                if (abs(dp.x - hx) <= 95f) DarkForestArt.drawProp(canvas, dp, time)
+                if (abs(dp.x - hx) <= 95f) drawDfProp(canvas, dp)
             }
             for (lm in DarkForestMap.LANDMARKS_BY_Y) {
                 if (lm.cy > hz && lm.cy <= hz + 240f && abs(lm.cx - hx) <= 180f) {
-                    DarkForestArt.drawLandmarkUpper(canvas, lm, time)
+                    drawDfLandmark(canvas, lm)
                 }
             }
             DarkForestArt.drawWisps(canvas, camX, camY, w, h, time)

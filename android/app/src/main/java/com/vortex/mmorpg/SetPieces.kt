@@ -34,6 +34,22 @@ object SetPieces {
         "bell" -> R.drawable.set_bell
         "gate" -> R.drawable.set_gate
         "gravestone" -> R.drawable.set_gravestone
+        "df_world_tree" -> R.drawable.df_world_tree
+        "df_cavern" -> R.drawable.df_cavern
+        "df_crag" -> R.drawable.df_crag
+        "df_bramble" -> R.drawable.df_bramble
+        "df_mire" -> R.drawable.df_mire
+        "df_keep" -> R.drawable.df_keep
+        "df_mushroom_ring" -> R.drawable.df_mushroom_ring
+        "df_pine" -> R.drawable.df_pine
+        "df_oak" -> R.drawable.df_oak
+        "df_pillar" -> R.drawable.df_pillar
+        "df_boulder" -> R.drawable.df_boulder
+        "df_log" -> R.drawable.df_log
+        "df_fern" -> R.drawable.df_fern
+        "df_mushroom" -> R.drawable.df_mushroom
+        "df_rune_ring" -> R.drawable.df_rune_ring
+        "df_well" -> R.drawable.df_well
         else -> 0
     }
     fun keyForShowId(id: Int): String = when (id) {

@@ -1213,3 +1213,6 @@ The old set pieces and room features are back as painted art: reaper statue, sku
 
 ## v8.97 — Rune stones removed
 The old scenery rune stones are no longer placed or drawn on the Graveyard.
+
+## v8.98 — Painted Dark Forest
+All 7 Dark Forest landmarks (World Tree Shrine, Spider Cavern, Wolf Crag, Bramble Throne, Hydra Mire, Fallen Knight's Keep, Mushroom Ring) and all 8 prop kinds (pine, oak, pillar, boulder, log, fern, mushrooms, rune ring) are painted art, brightened 25% to match the map. Old drawn landmark grounds removed.
