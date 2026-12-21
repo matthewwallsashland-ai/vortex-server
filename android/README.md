@@ -1164,3 +1164,6 @@ The four new map bosses (and the Dark Forest bosses) were falling through to the
 
 ## v8.81 — New bosses look like themselves
 The four new-map bosses were generic coloured blobs. Each now has hand-drawn art: Pyre Tyrant (horned obsidian demon, flame crown, lava cracks, molten core), Rime Queen (ice gown, white hair, ice-spike crown), Drowned King (tilted tarnished crown, seaweed beard, trident, dripping robe), Lady Hollow (translucent tattered gown, dark hair, hollow eyes and mouth, veil wisps).
+
+## v8.82 — New boss art overhaul (terrifyingly evil)
+The v8.81 boss art was too plain. All four redrawn bigger (1.45x) with gradients, auras and detail: Pyre Tyrant (curved ridged horns, three-layer flame mane, spiked shoulder plates, glowing lava cracks, ember sparks), Rime Queen (layered jagged-hem gown, fur collar, frost orbs, swirling snow, towering ice crown, cold angled brows), Drowned King (layered tattered robe, gold trim, barnacles, starfish, bubbles, great trident, seaweed hair and beard, tilted jeweled crown), Lady Hollow (layered torn gown, flowing hair, tear streaks, screaming mouth, orbiting soul wisps).
