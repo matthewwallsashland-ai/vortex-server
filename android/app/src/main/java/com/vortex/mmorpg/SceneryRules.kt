@@ -94,25 +94,25 @@ object SceneryRules {
             MIST, 7, CRACKS, 4, STUMP, 3, CRYSTAL, 1, WISPS, 3, BOULDER, 2, LOG, 2),
         // crypt: ruins, pillars, graves, skulls, a little vortex
         intArrayOf(PILLAR, 5, RUIN, 9, GRAVE, 8, SKULLS, 6, BONES, 6, CRACKS, 7, ROCKS, 5, TREE, 4, MIST, 5,
-            RUNE, 4, CRYSTAL, 3, BANNER, 3, BOULDER, 3, BUSH, 3, WISPS, 3, STUMP, 2),
+            CRYSTAL, 3, BANNER, 3, BOULDER, 3, BUSH, 3, WISPS, 3, STUMP, 2),
         // pond: dead reeds and logs, mist, wisps
         intArrayOf(TREE, 10, GREAT_TREE, 3, STUMP, 7, LOG, 8, BUSH, 8, THORNS, 5, MIST, 12, WISPS, 9, ROCKS, 4,
             BONES, 3, SKULLS, 2, RIBS, 2, CRYSTAL, 2, BOULDER, 2, CRACKS, 2),
         // chapel: ruins, banners, rune stones
-        intArrayOf(RUIN, 9, PILLAR, 5, BANNER, 7, GRAVE, 7, CRACKS, 6, RUNE, 4, CRYSTAL, 4, TREE, 5, BONES, 4,
+        intArrayOf(RUIN, 9, PILLAR, 5, BANNER, 7, GRAVE, 7, CRACKS, 6, CRYSTAL, 4, TREE, 5, BONES, 4,
             ROCKS, 4, MIST, 4, CAMPFIRE, 2, WISPS, 3, BOULDER, 2, SKULLS, 2),
         // angel shrine: vortex crystals and rune stones
-        intArrayOf(CRYSTAL, 14, RUNE, 10, WISPS, 9, MIST, 8, ROCKS, 5, BOULDER, 3, TREE, 4, CRACKS, 5, PILLAR, 3,
+        intArrayOf(CRYSTAL, 14, WISPS, 9, MIST, 8, ROCKS, 5, BOULDER, 3, TREE, 4, CRACKS, 5, PILLAR, 3,
             BUSH, 3, BONES, 2, GREAT_TREE, 1, RUIN, 2),
         // well: a ruined camp
         intArrayOf(CART, 5, CAMPFIRE, 5, BANNER, 5, STUMP, 6, LOG, 6, TREE, 6, BUSH, 5, ROCKS, 5, BONES, 4,
-            SKULLS, 3, RUIN, 5, SCORCH, 4, CRACKS, 3, BOULDER, 2, MIST, 3, RUNE, 2, GRAVE, 3),
+            SKULLS, 3, RUIN, 5, SCORCH, 4, CRACKS, 3, BOULDER, 2, MIST, 3, GRAVE, 3),
         // garden: thorns and dead brush
         intArrayOf(THORNS, 12, BUSH, 10, TREE, 8, GREAT_TREE, 3, GRAVE, 4, BONES, 4, STUMP, 4, LOG, 4, MIST, 6,
             WISPS, 5, ROCKS, 3, CRYSTAL, 2, SKULLS, 2, BOULDER, 2),
         // gate: scorched ground, burnt camps, banners, bones
         intArrayOf(SCORCH, 12, CAMPFIRE, 6, CART, 6, BANNER, 7, RIBS, 4, SKULLS, 6, BONES, 7, CRACKS, 8,
-            BOULDER, 4, PILLAR, 3, RUIN, 5, TREE, 4, ROCKS, 6, RUNE, 3, CRYSTAL, 2, MIST, 3),
+            BOULDER, 4, PILLAR, 3, RUIN, 5, TREE, 4, ROCKS, 6, CRYSTAL, 2, MIST, 3),
         // passages: flat marks only
         intArrayOf(BONES, 4, CRACKS, 5, ROCKS, 4, SCORCH, 2, MIST, 4, BUSH, 3)
     )

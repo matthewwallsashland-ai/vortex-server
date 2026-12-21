@@ -29771,6 +29771,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawSceneryProp(canvas: Canvas, p: SceneryRules.Prop) {
+        if (p.kind == SceneryRules.RUNE) return   // v8.97: old rune stones removed
         val s = p.scale
         canvas.save()
         canvas.translate(p.x, p.y)
