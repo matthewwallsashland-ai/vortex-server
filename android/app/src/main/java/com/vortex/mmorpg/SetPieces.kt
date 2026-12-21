@@ -50,6 +50,14 @@ object SetPieces {
         "df_mushroom" -> R.drawable.df_mushroom
         "df_rune_ring" -> R.drawable.df_rune_ring
         "df_well" -> R.drawable.df_well
+        "nm_ashen_pillar" -> R.drawable.nm_ashen_pillar
+        "nm_frozen_spire" -> R.drawable.nm_frozen_spire
+        "nm_sunken_column" -> R.drawable.nm_sunken_column
+        "nm_manor_fireplace" -> R.drawable.nm_manor_fireplace
+        "nm_manor_stairs" -> R.drawable.nm_manor_stairs
+        "nm_manor_table" -> R.drawable.nm_manor_table
+        "nm_manor_bookshelf" -> R.drawable.nm_manor_bookshelf
+        "nm_manor_armor" -> R.drawable.nm_manor_armor
         else -> 0
     }
     fun keyForShowId(id: Int): String = when (id) {

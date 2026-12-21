@@ -161,6 +161,22 @@ object NewMaps {
             val border = tx == 0 || ty == 0 || tx == W - 1 || ty == H - 1
             if (!border && !block[ty][tx]) continue
             val l = tx * TILE; val tp = ty * TILE
+            if (!border && res != null) {
+                // v8.99 painted obstacle pieces, brightened 25% via SetPieces
+                val key = when (m) {
+                    ArenaMap.ASHEN_WASTES -> "nm_ashen_pillar"
+                    ArenaMap.FROZEN_HOLLOW -> "nm_frozen_spire"
+                    ArenaMap.SUNKEN_RUINS -> "nm_sunken_column"
+                    else -> when ((tx * 31 + ty * 17) % 5) {
+                        0 -> "nm_manor_fireplace"
+                        1 -> "nm_manor_stairs"
+                        2 -> "nm_manor_table"
+                        3 -> "nm_manor_bookshelf"
+                        else -> "nm_manor_armor"
+                    }
+                }
+                if (SetPieces.draw(canvas, key, l + TILE / 2f, tp + TILE + 6f, 118f, res)) continue
+            }
             p.color = Color.argb(110, 0, 0, 0)
             canvas.drawOval(RectF(l + 3f, tp + TILE - 15f, l + TILE - 3f, tp + TILE - 1f), p)
             // body with darker right edge
