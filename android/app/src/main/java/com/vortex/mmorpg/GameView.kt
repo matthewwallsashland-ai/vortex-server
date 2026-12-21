@@ -31557,12 +31557,17 @@ class GameView(context: Context) : View(context) {
         // A limping hound plays wounded: it lies low and
         // dull, so you can see the trap coming.
         val squash = if (c.type == MonsterType.HOUND && c.limpT > 0f) 0.55f else 1f
-        val newBossArt881 = NewBossArt.handles(c.type.name)   // v8.81 hand-drawn new-map bosses
+        val sprite884 = MonsterSprites.handles(c.type.name)   // v8.84 painted sprites
+        val newBossArt881 = !sprite884 && NewBossArt.handles(c.type.name)   // v8.81 hand-drawn new-map bosses
         val dfArt816 = !newBossArt881 && DarkForestMonsters.handles(c.type.name)   // v8.16 Dark Forest monsters & bosses
         val redrawn801 = !dfArt816 && MonsterArt801.handles(c.type.name)   // v8.01 redrawn old monsters
-        if (newBossArt881) {
+        if (sprite884) {
             paint.shader = null
-            NewBossArt.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash)
+            MonsterSprites.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources, isAnyBoss(c.type.name))
+        } else if (newBossArt881) {
+            paint.shader = null
+            if (!NewBossArt.drawSprite(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources))
+                NewBossArt.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash)
         } else if (dfArt816) {
             paint.shader = null
             DarkForestMonsters.draw(canvas, c.type.name, c.x, c.y, ex, ey, time + c.weavePhase, flash, c.b65St)

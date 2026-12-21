@@ -1,6 +1,10 @@
 package com.vortex.mmorpg
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.LightingColorFilter
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -16,6 +20,37 @@ import kotlin.math.sin
 object NewBossArt {
     fun handles(name: String) = name == "PYRE_TYRANT" || name == "RIME_QUEEN" ||
         name == "DROWNED_KING" || name == "LADY_HOLLOW"
+
+    private val spriteCache = HashMap<String, Bitmap?>()
+    /** v8.83: generated painted sprites; falls back to the drawn art if missing. */
+    fun drawSprite(cv: Canvas, name: String, x: Float, y: Float, t: Float, flash: Boolean, res: Resources): Boolean {
+        val id = when (name) {
+            "PYRE_TYRANT" -> R.drawable.boss_pyre_tyrant
+            "RIME_QUEEN" -> R.drawable.boss_rime_queen
+            "DROWNED_KING" -> R.drawable.boss_drowned_king
+            "LADY_HOLLOW" -> R.drawable.boss_lady_hollow
+            else -> return false
+        }
+        val bmp = spriteCache.getOrPut(name) {
+            try { BitmapFactory.decodeResource(res, id) } catch (e: Exception) { null }
+        } ?: return false
+        val h = 210f
+        val w = h * bmp.width / bmp.height
+        val bob = kotlin.math.sin(t * 2.2f) * 4f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (flash) paint.colorFilter = LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
+        // ember/glow aura behind
+        val aura = Paint(Paint.ANTI_ALIAS_FLAG)
+        aura.color = when (name) {
+            "PYRE_TYRANT" -> Color.argb(52, 0xFF, 0x5A, 0x1A)
+            "RIME_QUEEN" -> Color.argb(46, 0x88, 0xD8, 0xFF)
+            "DROWNED_KING" -> Color.argb(48, 0x2A, 0xB8, 0xA8)
+            else -> Color.argb(46, 0x9A, 0x7A, 0xD8)
+        }
+        cv.drawCircle(x, y + bob, 78f, aura)
+        cv.drawBitmap(bmp, null, RectF(x - w / 2f, y - h * 0.72f + bob, x + w / 2f, y + h * 0.28f + bob), paint)
+        return true
+    }
 
     fun draw(cv: Canvas, name: String, x: Float, y: Float, t: Float, flash: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
