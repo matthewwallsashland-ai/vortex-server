@@ -1197,3 +1197,6 @@ All 12 schools (Force, Radiant, Necrotic, Ember, Frost, Storm, Arcane, Venom, Ea
 
 ## v8.92 — Solid sprites
 Hero and monster sprites were see-through where the art was dark; their alpha is now solidified so players and monsters render fully opaque.
+
+## v8.93 — Filled sprite holes
+Dark parts inside hero/monster/prop/icon art had been cut out as transparent holes; interior holes are now filled with the nearest art color and every non-background pixel is fully opaque.
