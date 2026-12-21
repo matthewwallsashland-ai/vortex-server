@@ -3019,7 +3019,9 @@ class GameView(context: Context) : View(context) {
         val w = giWeaponOf(g)
         val a = giArmorOf(g)
         body.add(GearLootRules.rarityName(g.rarity) + (if (g.isWeapon) " weapon" else " armor") + " · Blacksmith +" + g.level + (if (eq) " · EQUIPPED" else ""))
-        if (w != null) body.add("Base damage " + w.dmg + "" + kindWord(w.kind) + "" + attackStyle(w))
+        if (w != null) body.add("Base damage " + w.dmg + "" + kindWord(w.kind) + "" + attackStyle(w) + reqTag854(GearReqRules.weaponReqs(w.name)))
+        val lockReason = if (w != null) weaponLockReason(w) else if (a != null) armorLockReason(a) else ""
+        if (!eq && lockReason.isNotEmpty()) body.add("Can't equip yet: " + lockReason)
         if (a != null) body.add((if (a.focus) "Off hand focus" else a.slot.label) + " · " + armorWeightWord(a) + reqTag854(GearReqRules.armorReqs(a.name)))
         if (g.affixes.isEmpty()) body.add("Rolled bonuses: none") else for (af in g.affixes) body.add("• " + GearLootRules.affixText(g.isWeapon, af.first, af.second))
         val en = giEnchText(g)
@@ -3037,7 +3039,10 @@ class GameView(context: Context) : View(context) {
         }
         for (b in body) lines.add(RdLine(b, RuneViewRules.bodyPx(u), Color.rgb(0xE0, 0xE4, 0xF0), false, 6f * u))
         val btns = ArrayList<MBtn>()
-        if (eq) btns.add(MBtn("EQUIPPED", RUNE_GOLD, enabled = false) {})
+        if (eq) {
+            btns.add(MBtn("EQUIPPED", RUNE_GOLD, enabled = false) {})
+            btns.add(MBtn("UNEQUIP", RUNE_RED) { giUnequip(g); sound.play("click") })
+        } else if (lockReason.isNotEmpty()) btns.add(MBtn("EQUIP — " + lockReason, RUNE_RED, enabled = false) {})
         else btns.add(MBtn("EQUIP", CARD_GREEN) { giEquip(g); sound.play("click") })
         if (w != null) btns.add(MBtn("UPGRADE (" + weaponPointsAvail() + " pts)", Color.rgb(0x55, 0x99, 0xFF)) { openCard("WU:" + w.ordinal, cardCtx) })
         if (a != null) btns.add(MBtn("UPGRADE (" + armorPointsAvail() + " pts)", Color.rgb(0x55, 0x99, 0xFF)) { openCard("AU:" + a.ordinal, cardCtx) })
@@ -13644,18 +13649,38 @@ class GameView(context: Context) : View(context) {
     }
     // ======================= end v8.49 =======================
 
+    /** v8.79: take a copy off (weapon goes to fists; armor slot empties). */
+    private fun giUnequip(g: GearInstance) {
+        if (g.isWeapon) {
+            weapon = null
+            fistsOnly = true
+            gearEq.remove("W")
+        } else {
+            val a = giArmorOf(g) ?: return
+            val oldMaxE = maxHp()
+            if (a.isShield) equippedShield = null
+            else if (a.slot == ArmorSlot.CHEST) equippedArmor = null
+            else equippedPieces.remove(a.slot)
+            gearEq.remove(giSlotOf(a))
+            maxHpChanged(oldMaxE)
+            curMagic = min(curMagic, magicPool())
+        }
+        giSyncEquipped()
+        saveGear()
+    }
+
     /** Equip a specific copy in its slot. */
     private fun giEquip(g: GearInstance) {
         if (g.isWeapon) {
             val w = giWeaponOf(g) ?: return
-            if (weaponLocked(w) && w != weapon) { sound.play("error", 0.6f); return }
+            if (weaponLocked(w) && w != weapon) { sound.play("error", 0.6f); addChat("Can't equip " + w.label + ": " + weaponLockReason(w), Color.rgb(0xFF, 0x88, 0x66)); return }
             weapon = w
             fistsOnly = false
             if (w == Weapon.SHIELD) equippedShield = null
             gearEq["W"] = g.id
         } else {
             val a = giArmorOf(g) ?: return
-            if (armorLocked(a)) { sound.play("error", 0.6f); return }
+            if (armorLocked(a)) { sound.play("error", 0.6f); addChat("Can't equip " + a.label + ": " + armorLockReason(a), Color.rgb(0xFF, 0x88, 0x66)); return }
             val oldMaxE = maxHp()
             val slot = giSlotOf(a)
             if (a.isShield) equippedShield = a
