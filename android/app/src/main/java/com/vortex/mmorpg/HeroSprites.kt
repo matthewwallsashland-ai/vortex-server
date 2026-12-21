@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LightingColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
@@ -44,7 +46,9 @@ object HeroSprites {
         val w = baseH * bmp.width / bmp.height * (1f - breathe * 0.7f - squash * 0.8f)
         val bob = (if (running) 0f else sin(t * 2.2f) * 2.5f) - hop
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (flash) paint.colorFilter = LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
+        paint.colorFilter = if (flash) LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
+            else ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+                1.75f, 0f, 0f, 0f, 0f, 0f, 1.75f, 0f, 0f, 0f, 0f, 0f, 1.75f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
         cv.save()
         cv.translate(x, y + bob)
         if (running) cv.rotate(sin(phase) * 2.5f)

@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Color
 import android.graphics.LightingColorFilter
 import android.graphics.Paint
@@ -115,7 +117,9 @@ object MonsterSprites {
         shadow.color = Color.argb((70 - hop * 3f).toInt().coerceIn(18, 70), 0, 0, 0)
         cv.drawOval(RectF(x - w * 0.34f, y + baseH * 0.24f, x + w * 0.34f, y + baseH * 0.34f), shadow)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (flash) paint.colorFilter = LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
+        paint.colorFilter = if (flash) LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
+            else ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+                1.75f, 0f, 0f, 0f, 0f, 0f, 1.75f, 0f, 0f, 0f, 0f, 0f, 1.75f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
         cv.save()
         cv.translate(x + lungeX, y + bob)
         cv.rotate(lean)

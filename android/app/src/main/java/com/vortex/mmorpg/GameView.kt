@@ -30049,7 +30049,6 @@ class GameView(context: Context) : View(context) {
             if (it.y <= fromY) continue
             if (it.y > toY) break
             if (it.x < x0 - 80f || it.x > x1 + 80f || it.y < vy0 || it.y > vy1) continue
-            drawShowItem(canvas, it)
         }
     }
 
@@ -30076,13 +30075,11 @@ class GameView(context: Context) : View(context) {
         if (currentMap.isInvasionMap()) {
             val hpFrac = (invBaseHp.toFloat() / invBaseMaxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
             InvasionArt.drawFloorAndWalls(canvas, camX, camY, w, h, time, hpFrac, invBaseFlash, currentMap, context.resources)
-            MapPolishArt.invasionFloor(canvas, camX, camY, w, h, time)   // v8.27 polish
         } else if (NewMaps.isNew(currentMap)) {
             NewMaps.draw(canvas, currentMap, camX, camY, w, h, time, context.resources)   // v8.74/v8.86 painted floor
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawFloorAndBorders(canvas, camX, camY, w, h, time)
             MapFloors.draw(canvas, currentMap, context.resources, ARENA_W, ARENA_H, camX, camY, w, h)   // v8.86 painted floor
-            MapPolishArt.darkForestFloor(canvas, camX, camY, w, h, time)   // v8.27 polish
             DarkForestArt.drawLandmarkGrounds(canvas, camX, camY, w, h, time)
             val vx0 = camX - w / 2f - 120f; val vx1 = camX + w / 2f + 120f
             val vy0 = camY - h / 2f - 120f; val vy1 = camY + h / 2f + 120f
@@ -30091,10 +30088,6 @@ class GameView(context: Context) : View(context) {
             }
         } else {
             drawArena(canvas)
-            MapPolishArt.graveyardFloor(canvas, camX, camY, w, h, time, solid, cobbleWall)   // v8.27 polish
-            drawGraveyard(canvas)
-            drawUndeadGround(canvas)   // v7.57 graves everywhere, plague clouds
-            drawRoomFeatures(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
         }
         drawHazards(canvas)

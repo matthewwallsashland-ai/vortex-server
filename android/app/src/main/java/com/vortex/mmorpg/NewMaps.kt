@@ -103,7 +103,7 @@ object NewMaps {
             val seed = (tx * 73856093) xor (ty * 19349663)
             val sx = l + 10f + ((seed ushr 3) % 40)
             val sy = tp + 10f + ((seed ushr 9) % 40)
-            when (m) {
+            if (!painted886) when (m) {
                 ArenaMap.ASHEN_WASTES -> {
                     // glowing lava cracks
                     if (seed % 5 == 0) {
@@ -142,8 +142,9 @@ object NewMaps {
                 }
             }
         }
-        // centre emblem: double ring + diamond, gently pulsing
+        // centre emblem removed in v8.94 when the painted floor is showing
         val cx = W * TILE / 2f; val cy = H * TILE / 2f
+        if (!painted886) {
         val pulse = 1f + 0.03f * sin(time * 2f)
         p.style = Paint.Style.STROKE; p.color = t.accent
         p.strokeWidth = 5f; p.alpha = 130; canvas.drawCircle(cx, cy, 155f * pulse, p)
@@ -153,6 +154,7 @@ object NewMaps {
         canvas.drawLine(cx, cy - d, cx + d, cy, p); canvas.drawLine(cx + d, cy, cx, cy + d, p)
         canvas.drawLine(cx, cy + d, cx - d, cy, p); canvas.drawLine(cx - d, cy, cx, cy - d, p)
         p.alpha = 255; p.style = Paint.Style.FILL
+        }
         // border walls + obstacle pillars with bevel, cap and glow rune
         val (_, block) = grids(m)
         for (ty in y0..y1) for (tx in x0..x1) {
