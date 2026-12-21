@@ -1225,3 +1225,6 @@ Painted arena obstacles now draw once per feature at large size (Manor staircase
 
 ## v9.01 — Manor decor, walls restored
 Arena obstacle walls are back to the old blocks. The Manor instead gets painted decor scattered through its rooms: multiple bookshelves, fireplaces, staircases, master beds, dining tables, armor statues, grandfather clocks, grand pianos and baths.
+
+## v9.02 — Manor decor is solid
+Every Manor decoration now blocks movement like a wall (2x2 solid tiles at its base).

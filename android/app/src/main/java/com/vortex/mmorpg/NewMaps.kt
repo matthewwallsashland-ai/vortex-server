@@ -80,11 +80,37 @@ object NewMaps {
         for (x in 0 until W) { solid[0][x] = true; solid[H - 1][x] = true }
         for (y in 0 until H) { solid[y][0] = true; solid[y][W - 1] = true }
         for ((tx, ty) in obstacles(m)) if (tx in 1 until W - 1 && ty in 1 until H - 1) block[ty][tx] = true
+        if (m == ArenaMap.HAUNTED_MANOR) {
+            for ((_, txf, tyf) in MANOR_DECOR) {
+                val bx = txf.toInt(); val by = tyf.toInt()
+                for (dy in -1..0) for (dx in -1..0) {
+                    val x = bx + dx; val y = by + dy
+                    if (x in 1 until W - 1 && y in 1 until H - 1) { block[y][x] = true; solid[y][x] = true }
+                }
+            }
+        }
         solid to block
     }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
+
+    // v9.02 Manor decor: (key, tileX, tileY) — drawn big, solid 2x2 at the base
+    val MANOR_DECOR: List<Triple<String, Float, Float>> = listOf(
+        Triple("nm_manor_bookshelf", 8f, 5f), Triple("nm_manor_bookshelf", 18f, 5f),
+        Triple("nm_manor_bookshelf", 62f, 5f), Triple("nm_manor_bookshelf", 72f, 5f),
+        Triple("nm_manor_bookshelf", 8f, 44f), Triple("nm_manor_bookshelf", 72f, 44f),
+        Triple("nm_manor_fireplace", 20f, 12f), Triple("nm_manor_fireplace", 60f, 12f),
+        Triple("nm_manor_fireplace", 20f, 38f), Triple("nm_manor_fireplace", 60f, 38f),
+        Triple("nm_manor_stairs", 40f, 8f), Triple("nm_manor_stairs", 40f, 44f),
+        Triple("nm_manor_bed", 10f, 28f), Triple("nm_manor_bed", 70f, 28f),
+        Triple("nm_manor_table", 28f, 24f), Triple("nm_manor_table", 52f, 24f),
+        Triple("nm_manor_armor", 34f, 18f), Triple("nm_manor_armor", 46f, 18f),
+        Triple("nm_manor_armor", 34f, 32f), Triple("nm_manor_armor", 46f, 32f),
+        Triple("nm_manor_clock", 14f, 18f), Triple("nm_manor_clock", 66f, 18f),
+        Triple("nm_manor_piano", 14f, 34f), Triple("nm_manor_piano", 66f, 34f),
+        Triple("nm_manor_bath", 28f, 44f), Triple("nm_manor_bath", 52f, 44f)
+    )
 
     fun draw(canvas: Canvas, m: ArenaMap, camX: Float, camY: Float, w: Float, h: Float, time: Float, res: android.content.res.Resources? = null) {
         val t = theme(m)
@@ -186,21 +212,7 @@ object NewMaps {
         }
         if (m == ArenaMap.HAUNTED_MANOR && res != null) {
             // v9.01 decorative painted pieces scattered through the rooms
-            val decor = listOf(
-                Triple("nm_manor_bookshelf", 8f, 5f), Triple("nm_manor_bookshelf", 18f, 5f),
-                Triple("nm_manor_bookshelf", 62f, 5f), Triple("nm_manor_bookshelf", 72f, 5f),
-                Triple("nm_manor_bookshelf", 8f, 44f), Triple("nm_manor_bookshelf", 72f, 44f),
-                Triple("nm_manor_fireplace", 20f, 12f), Triple("nm_manor_fireplace", 60f, 12f),
-                Triple("nm_manor_fireplace", 20f, 38f), Triple("nm_manor_fireplace", 60f, 38f),
-                Triple("nm_manor_stairs", 40f, 8f), Triple("nm_manor_stairs", 40f, 44f),
-                Triple("nm_manor_bed", 10f, 28f), Triple("nm_manor_bed", 70f, 28f),
-                Triple("nm_manor_table", 28f, 24f), Triple("nm_manor_table", 52f, 24f),
-                Triple("nm_manor_armor", 34f, 18f), Triple("nm_manor_armor", 46f, 18f),
-                Triple("nm_manor_armor", 34f, 32f), Triple("nm_manor_armor", 46f, 32f),
-                Triple("nm_manor_clock", 14f, 18f), Triple("nm_manor_clock", 66f, 18f),
-                Triple("nm_manor_piano", 14f, 34f), Triple("nm_manor_piano", 66f, 34f),
-                Triple("nm_manor_bath", 28f, 44f), Triple("nm_manor_bath", 52f, 44f)
-            )
+            val decor = MANOR_DECOR
             for ((key, txf, tyf) in decor) {
                 val dx = txf * TILE; val dy = tyf * TILE
                 if (abs(dx - camX) > w / 2f + 260f || abs(dy - camY) > h / 2f + 320f) continue
