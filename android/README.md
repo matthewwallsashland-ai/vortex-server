@@ -1176,3 +1176,21 @@ All 68 monsters and bosses now use generated painted sprites through a general M
 
 ## v8.85 — Animated sprites
 Painted monsters now animate procedurally: hop cycle with squash-and-stretch while moving, lean into movement, flip to face their direction, breathing and bobbing while idle, a lunge when they bite, and a ground shadow that shrinks mid-hop.
+
+## v8.86 — Painted arena floors
+All six arenas (Graveyard, Dark Forest, Ashen Wastes, Frozen Hollow, Sunken Ruins, Haunted Manor) now have generated painted floors, mirror-tiled under the existing walls, pillars, trees and props. Collision is unchanged.
+
+## v8.87 — Painted hero classes
+All 12 hero classes now use generated painted sprites in the arena, animated like the monsters (hop, squash, breathing, facing flip, hit flash). The equipped weapon still draws over the sprite; the drawn figure is the fallback.
+
+## v8.88 — Painted Invasion floors
+All six Invasion maps now have generated painted floors under their existing walls, lanes, gates and base. Collision unchanged.
+
+## v8.89 — Painted item icons
+Weapon kinds, armor slots, potions and rune kinds now use generated painted icons in the backpack and rune lists, with the drawn medallions/vials/stones as fallback.
+
+## v8.90 — Painted scenery
+All 23 scenery kinds now use generated painted props, with the drawn scenery as fallback and live effects (mist, wisps, crows) still drawn over them.
+
+## v8.91 — Painted spell school icons
+All 12 schools (Force, Radiant, Necrotic, Ember, Frost, Storm, Arcane, Venom, Earth, Void, Summoning, Martial) now have generated painted icons on the spell and skill rows.

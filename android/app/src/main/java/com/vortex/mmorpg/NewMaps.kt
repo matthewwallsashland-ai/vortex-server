@@ -86,17 +86,20 @@ object NewMaps {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
 
-    fun draw(canvas: Canvas, m: ArenaMap, camX: Float, camY: Float, w: Float, h: Float, time: Float) {
+    fun draw(canvas: Canvas, m: ArenaMap, camX: Float, camY: Float, w: Float, h: Float, time: Float, res: android.content.res.Resources? = null) {
         val t = theme(m)
         val x0 = max(0, ((camX - w / 2f) / TILE).toInt() - 1)
         val x1 = min(W - 1, ((camX + w / 2f) / TILE).toInt() + 1)
         val y0 = max(0, ((camY - h / 2f) / TILE).toInt() - 1)
         val y1 = min(H - 1, ((camY + h / 2f) / TILE).toInt() + 1)
         p.style = Paint.Style.FILL
+        val painted886 = res != null && MapFloors.draw(canvas, m, res, W * TILE, H * TILE, camX, camY, w, h)
         for (ty in y0..y1) for (tx in x0..x1) {
             val l = tx * TILE; val tp = ty * TILE
-            p.color = if ((tx + ty) % 2 == 0) t.floorA else t.floorB
-            canvas.drawRect(l, tp, l + TILE, tp + TILE, p)
+            if (!painted886) {
+                p.color = if ((tx + ty) % 2 == 0) t.floorA else t.floorB
+                canvas.drawRect(l, tp, l + TILE, tp + TILE, p)
+            }
             val seed = (tx * 73856093) xor (ty * 19349663)
             val sx = l + 10f + ((seed ushr 3) % 40)
             val sy = tp + 10f + ((seed ushr 9) % 40)

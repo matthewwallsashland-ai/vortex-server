@@ -517,7 +517,7 @@ object InvasionArt {
         canvas.drawPath(path, p)
     }
 
-    fun drawFloorAndWalls(canvas: Canvas, camX: Float, camY: Float, viewW: Float, viewH: Float, time: Float, baseHpFrac: Float, baseFlash: Float) {
+    fun drawFloorAndWalls(canvas: Canvas, camX: Float, camY: Float, viewW: Float, viewH: Float, time: Float, baseHpFrac: Float, baseFlash: Float, map: ArenaMap? = null, res: android.content.res.Resources? = null) {
         val lay = InvasionMap.active
         val th = lay.theme
         val T = InvasionMap.TILE
@@ -531,6 +531,8 @@ object InvasionArt {
 
         p.shader = null
         p.style = Paint.Style.FILL
+        val painted888 = map != null && res != null &&
+            MapFloors.draw(canvas, map, res, InvasionMap.W * T, InvasionMap.H * T, camX, camY, viewW, viewH)
         for (ty in y0..y1) {
             for (tx in x0..x1) {
                 val left = tx * T; val top = ty * T
@@ -563,19 +565,25 @@ object InvasionArt {
                         }
                     }
                     kind == 1 -> {
-                        p.color = if ((tx + ty) % 2 == 0) th.courtA else th.courtB
-                        canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        if (!painted888) {
+                            p.color = if ((tx + ty) % 2 == 0) th.courtA else th.courtB
+                            canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        }
                         p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f; p.color = rgb(0, 0, 0, 55)
                         canvas.drawRect(left, top, left + T, top + T, p)
                         p.style = Paint.Style.FILL
                     }
                     kind == 3 -> {
-                        p.color = if ((tx + ty) % 2 == 0) th.gatePadA else th.gatePadB
-                        canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        if (!painted888) {
+                            p.color = if ((tx + ty) % 2 == 0) th.gatePadA else th.gatePadB
+                            canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        }
                     }
                     else -> {
-                        p.color = if ((tx + ty) % 2 == 0) th.roadA else th.roadB
-                        canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        if (!painted888) {
+                            p.color = if ((tx + ty) % 2 == 0) th.roadA else th.roadB
+                            canvas.drawRect(left, top, left + T + 0.5f, top + T + 0.5f, p)
+                        }
                         if ((h and 7) == 0) {
                             p.color = rgb(255, 255, 255, if (th.isSnow) 36 else 18)
                             canvas.drawCircle(left + 18f + (h % 24), top + 18f + ((h shr 3) % 24), 4.5f, p)

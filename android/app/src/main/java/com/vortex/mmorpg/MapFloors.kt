@@ -1,0 +1,53 @@
+package com.vortex.mmorpg
+
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+
+/** v8.86: generated painted arena floors, mirror-tiled under the existing walls/props. */
+object MapFloors {
+    private val cache = HashMap<String, Bitmap?>()
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private fun drawableId(m: ArenaMap): Int = when (m) {
+        ArenaMap.GRAVEYARD -> R.drawable.floor_graveyard
+        ArenaMap.DARK_FOREST -> R.drawable.floor_dark_forest
+        ArenaMap.ASHEN_WASTES -> R.drawable.floor_ashen_wastes
+        ArenaMap.FROZEN_HOLLOW -> R.drawable.floor_frozen_hollow
+        ArenaMap.SUNKEN_RUINS -> R.drawable.floor_sunken_ruins
+        ArenaMap.HAUNTED_MANOR -> R.drawable.floor_haunted_manor
+        ArenaMap.BASTION_SIEGE -> R.drawable.floor_bastion_siege
+        ArenaMap.CROSSROADS_CITADEL -> R.drawable.floor_crossroads_citadel
+        ArenaMap.FROSTPEAK_PASS -> R.drawable.floor_frostpeak_pass
+        ArenaMap.SUNKEN_TEMPLE -> R.drawable.floor_sunken_temple
+        ArenaMap.VOLCANIC_FOUNDRY -> R.drawable.floor_volcanic_foundry
+        ArenaMap.MOONLIT_SANCTUM -> R.drawable.floor_moonlit_sanctum
+        else -> 0
+    }
+    /** Draw the painted floor over the arena rect, mirror-tiled so seams vanish. Returns false if unavailable. */
+    fun draw(cv: Canvas, m: ArenaMap, res: Resources, arenaW: Float, arenaH: Float,
+             camX: Float, camY: Float, viewW: Float, viewH: Float): Boolean {
+        val id = drawableId(m); if (id == 0) return false
+        val bmp = cache.getOrPut(m.name) {
+            try { BitmapFactory.decodeResource(res, id) } catch (e: Exception) { null }
+        } ?: return false
+        val period = 1200f
+        val x0 = ((camX - viewW / 2f) / period).toInt() - 1
+        val x1 = ((camX + viewW / 2f) / period).toInt() + 1
+        val y0 = ((camY - viewH / 2f) / period).toInt() - 1
+        val y1 = ((camY + viewH / 2f) / period).toInt() + 1
+        for (ty in y0..y1) for (tx in x0..x1) {
+            val l = tx * period; val tp = ty * period
+            if (l + period < 0f || tp + period < 0f || l > arenaW || tp > arenaH) continue
+            cv.save()
+            cv.clipRect(maxOf(l, 0f), maxOf(tp, 0f), minOf(l + period, arenaW), minOf(tp + period, arenaH))
+            cv.translate(l + period / 2f, tp + period / 2f)
+            cv.scale(if (tx % 2 == 0) 1f else -1f, if (ty % 2 == 0) 1f else -1f)
+            cv.drawBitmap(bmp, null, RectF(-period / 2f, -period / 2f, period / 2f, period / 2f), paint)
+            cv.restore()
+        }
+        return true
+    }
+}

@@ -3077,6 +3077,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(r.left + 8f, r.top + 6f, r.right - 8f, r.bottom - 6f), 14f, 14f, paint)
         }
         enchMedallion855(canvas, r.left + 56f, r.centerY(), accent, w?.kind?.name?.take(1) ?: "W")
+        if (w != null) ItemIcons.draw(canvas, "weapon_" + w.kind.name, r.left + 56f, r.centerY(), 74f, context.resources)
         if (g.level > 0) {
             val bx = r.left + 88f; val by = r.centerY() + 32f
             paint.style = Paint.Style.FILL
@@ -3159,6 +3160,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(r.left + 8f, r.top + 6f, r.right - 8f, r.bottom - 6f), 14f, 14f, paint)
         }
         enchMedallion855(canvas, r.left + 56f, r.centerY(), accent, a?.slot?.label?.take(1) ?: "A")
+        if (a != null) ItemIcons.draw(canvas, "armor_" + a.slot.name, r.left + 56f, r.centerY(), 74f, context.resources)
         if (g.level > 0) {
             val bx = r.left + 88f; val by = r.centerY() + 32f
             paint.style = Paint.Style.FILL
@@ -5998,7 +6000,8 @@ class GameView(context: Context) : View(context) {
         val sel = pb847MixSel.contains(id)
         MenuUiArt.drawRowCard(canvas, r, 18f, if (sel) MenuUiArt.VIOLET_ARCANE else if (onBar) MenuUiArt.GOLD_BRIGHT else pb847Color(id), onBar || sel)
         val (ca, cb) = PotionAlchemyRules.colors(id)
-        drawPotionVial(canvas, r.left + 52f, r.centerY() - 2f, 84f, if (PotionBarRules.isOld(id)) bpPotionColor(id) else ca, cb, true)
+        if (!ItemIcons.draw(canvas, "potion_" + id, r.left + 52f, r.centerY() - 2f, 84f, context.resources))
+            drawPotionVial(canvas, r.left + 52f, r.centerY() - 2f, 84f, if (PotionBarRules.isOld(id)) bpPotionColor(id) else ca, cb, true)
         val tx = r.left + 100f
         hintPaint.textAlign = Paint.Align.LEFT
         hintPaint.textSize = 26f; hintPaint.color = pb847Color(id)
@@ -14196,7 +14199,8 @@ class GameView(context: Context) : View(context) {
 
     /** v7.85: a small rune disc: kind colour inside, tier colour rim, a rune mark. */
     private fun drawRuneIcon(canvas: Canvas, cx: Float, cy: Float, rad: Float, rune: Rune) {
-        drawRuneStoneFor(canvas, cx, cy, rad * 2f, rune)   // v8.52 carved rune stone
+        if (!ItemIcons.draw(canvas, "rune_" + rune.kind.name, cx, cy, rad * 2.1f, context.resources))
+            drawRuneStoneFor(canvas, cx, cy, rad * 2f, rune)   // v8.52 carved rune stone fallback
     }
 
     /** A Backpack RUNES bag row (v7.85: compact): icon, name and one short line on the left, SELL and DISCARD on the
@@ -29441,7 +29445,7 @@ class GameView(context: Context) : View(context) {
     private fun drawAbilityRow860(canvas: Canvas, r: RectF, name: String, tag: String, desc: String,
                                   lv: Int, eff: Int, spendCap: Int, rune: Int, equipped: Boolean,
                                   maxed: Boolean, cost: Int, afford: Boolean, color: Int,
-                                  passive: Boolean, first: Boolean, ribbon: String) {
+                                  passive: Boolean, first: Boolean, ribbon: String, school: String = "Martial") {
         val accent = if (equipped) MenuUiArt.GOLD_BRIGHT else color
         MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = accent, highlighted = equipped, locked = lv <= 0 && !afford)
         if (lv > 0) {
@@ -29451,6 +29455,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(r.left + 8f, r.top + 6f, r.right - 8f, r.bottom - 6f), 14f, 14f, paint)
         }
         enchMedallion855(canvas, r.left + 56f, r.centerY(), accent, name.take(1), dim = lv <= 0)
+        ItemIcons.draw(canvas, "school_" + school, r.left + 56f, r.centerY(), 74f, context.resources)
         if (lv > 0) {
             val bx = r.left + 90f; val by = r.centerY() + 32f
             paint.style = Paint.Style.FILL
@@ -29771,7 +29776,8 @@ class GameView(context: Context) : View(context) {
         canvas.translate(p.x, p.y)
         if (s != 1f) canvas.scale(s, s)
         scArt.cv = canvas
-        if (SceneryArt.isBaked(p.kind)) {
+        val propSprite890 = PropSprites.draw(canvas, p.kind, SceneryRules.isTall(p.kind), context.resources)
+        if (!propSprite890 && SceneryArt.isBaked(p.kind)) {
             val bmp = scBitmap(p.kind, p.variant)
             if (bmp != null) {
                 val e = SceneryArt.extents(p.kind)
@@ -30069,12 +30075,13 @@ class GameView(context: Context) : View(context) {
         canvas.translate(w / 2f - camX + (Random.nextFloat() - 0.5f) * 2f * shk, h / 2f - camY + (Random.nextFloat() - 0.5f) * 2f * shk)
         if (currentMap.isInvasionMap()) {
             val hpFrac = (invBaseHp.toFloat() / invBaseMaxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-            InvasionArt.drawFloorAndWalls(canvas, camX, camY, w, h, time, hpFrac, invBaseFlash)
+            InvasionArt.drawFloorAndWalls(canvas, camX, camY, w, h, time, hpFrac, invBaseFlash, currentMap, context.resources)
             MapPolishArt.invasionFloor(canvas, camX, camY, w, h, time)   // v8.27 polish
         } else if (NewMaps.isNew(currentMap)) {
-            NewMaps.draw(canvas, currentMap, camX, camY, w, h, time)   // v8.74
+            NewMaps.draw(canvas, currentMap, camX, camY, w, h, time, context.resources)   // v8.74/v8.86 painted floor
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawFloorAndBorders(canvas, camX, camY, w, h, time)
+            MapFloors.draw(canvas, currentMap, context.resources, ARENA_W, ARENA_H, camX, camY, w, h)   // v8.86 painted floor
             MapPolishArt.darkForestFloor(canvas, camX, camY, w, h, time)   // v8.27 polish
             DarkForestArt.drawLandmarkGrounds(canvas, camX, camY, w, h, time)
             val vx0 = camX - w / 2f - 120f; val vx1 = camX + w / 2f + 120f
@@ -30650,7 +30657,7 @@ class GameView(context: Context) : View(context) {
                     MenuViewRules.firstSentence(s.desc),
                     lv, eff, spellSpendCap(s.ordinal), spellRuneSum(s.ordinal), equipped, maxed, cost, afford,
                     if (isApprentice) HeroClass.APPRENTICE.color else if (onClass) heroClass?.color ?: s.color else s.color,
-                    s.passive, i == 0, "SPELLS")
+                    s.passive, i == 0, "SPELLS", s.school)
             }
         } else if (menuTab == 5) {
             // Skills: learn them with ability points,
@@ -30740,6 +30747,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         paint.color = Color.rgb(0x4C, 0x72, 0x34)
         canvas.drawRect(0f, 0f, ARENA_W, ARENA_H, paint)
+        MapFloors.draw(canvas, ArenaMap.GRAVEYARD, context.resources, ARENA_W, ARENA_H, camX, camY, width.toFloat(), height.toFloat())   // v8.86 painted floor
         // Only the part the camera can see needs drawing.
         val tx0 = max(0, ((camX - width / 2f - TILE) / TILE).toInt())
         val tx1 = min(MAP_W - 1, ((camX + width / 2f + TILE) / TILE).toInt())
@@ -33110,19 +33118,25 @@ class GameView(context: Context) : View(context) {
         val cls = heroClass ?: HeroClass.APPRENTICE
         val main = mainColor()
         val trim = trimColor()
-        canvas.save()
-        canvas.translate(hx, hz)
-        drawFigureBack(canvas, cls, main, trim, facing, 0f)
-        drawArmorBack(canvas)   // v7.56
-        canvas.restore()
+        // v8.87 painted hero sprite (weapon still drawn over it); drawn figure is the fallback
+        val heroSprite887 = HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing))
+        if (!heroSprite887) {
+            canvas.save()
+            canvas.translate(hx, hz)
+            drawFigureBack(canvas, cls, main, trim, facing, 0f)
+            drawArmorBack(canvas)   // v7.56
+            canvas.restore()
+        }
         drawWeapon(canvas)
-        canvas.save()
-        canvas.translate(hx, hz)
-        // Held fast: squashed flat, as before.
-        if (heldT > 0f) canvas.scale(1.15f, 0.6f)
-        drawFigureFront(canvas, cls, main, trim, facing, time - heroFlash < 0.15f, 0f)
-        drawArmorFront(canvas)   // v7.56
-        canvas.restore()
+        if (!heroSprite887) {
+            canvas.save()
+            canvas.translate(hx, hz)
+            // Held fast: squashed flat, as before.
+            if (heldT > 0f) canvas.scale(1.15f, 0.6f)
+            drawFigureFront(canvas, cls, main, trim, facing, time - heroFlash < 0.15f, 0f)
+            drawArmorFront(canvas)   // v7.56
+            canvas.restore()
+        }
         paint.shader = null
         paint.style = Paint.Style.FILL
     }
