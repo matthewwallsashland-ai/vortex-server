@@ -161,40 +161,6 @@ object NewMaps {
             val border = tx == 0 || ty == 0 || tx == W - 1 || ty == H - 1
             if (!border && !block[ty][tx]) continue
             val l = tx * TILE; val tp = ty * TILE
-            if (!border && res != null) {
-                // v9.00: one big painted piece per feature, not one per tile
-                val mx = if (tx >= W / 2) W - 1 - tx else tx   // mirrored x
-                val manorPiece: Pair<String, Float>? = when {
-                    mx in 38..39 && ty == 27 -> "nm_manor_stairs" to 330f
-                    mx in 16..19 && ty == 22 -> if (mx == 17) "nm_manor_table" to 190f else null
-                    mx in 16..19 && ty == 25 -> if (mx == 17) "nm_manor_table" to 190f else null
-                    mx in 30..31 && ty == 11 -> if (mx == 30) "nm_manor_fireplace" to 210f else null
-                    mx in 30..31 && ty == 37 -> if (mx == 30) "nm_manor_fireplace" to 210f else null
-                    mx == 6 && ty == 25 -> "nm_manor_armor" to 200f
-                    ty == 6 && mx % 4 == 0 -> "nm_manor_bookshelf" to 190f
-                    ty == 41 && mx % 4 == 0 -> "nm_manor_bookshelf" to 190f
-                    mx == 12 && ty % 4 == 0 -> "nm_manor_bookshelf" to 190f
-                    mx == 24 && ty % 3 == 0 -> "nm_manor_armor" to 180f
-                    else -> null
-                }
-                if (m == ArenaMap.HAUNTED_MANOR) {
-                    if (manorPiece != null) {
-                        SetPieces.draw(canvas, manorPiece.first, l + TILE / 2f, tp + TILE + 10f, manorPiece.second, res)
-                        continue
-                    }
-                    // wall tiles without a piece: plain dark wall block below
-                } else {
-                    val key = when (m) {
-                        ArenaMap.ASHEN_WASTES -> "nm_ashen_pillar"
-                        ArenaMap.FROZEN_HOLLOW -> "nm_frozen_spire"
-                        else -> "nm_sunken_column"
-                    }
-                    // one piece per 2x2-ish cluster: skip tiles with a block above-left diagonal neighbour drawn
-                    val clusterSkip = tx > 0 && ty > 0 && block[ty - 1][tx] && block[ty][tx - 1]
-                    if (!clusterSkip && SetPieces.draw(canvas, key, l + TILE / 2f, tp + TILE + 8f, 150f, res)) continue
-                    if (clusterSkip) continue
-                }
-            }
             p.color = Color.argb(110, 0, 0, 0)
             canvas.drawOval(RectF(l + 3f, tp + TILE - 15f, l + TILE - 3f, tp + TILE - 1f), p)
             // body with darker right edge
@@ -217,6 +183,29 @@ object NewMaps {
             canvas.drawCircle(l + TILE / 2f, tp + 16f, 4f, p)
             p.alpha = 70; canvas.drawCircle(l + TILE / 2f, tp + 16f, 8f, p)
             p.alpha = 255
+        }
+        if (m == ArenaMap.HAUNTED_MANOR && res != null) {
+            // v9.01 decorative painted pieces scattered through the rooms
+            val decor = listOf(
+                Triple("nm_manor_bookshelf", 8f, 5f), Triple("nm_manor_bookshelf", 18f, 5f),
+                Triple("nm_manor_bookshelf", 62f, 5f), Triple("nm_manor_bookshelf", 72f, 5f),
+                Triple("nm_manor_bookshelf", 8f, 44f), Triple("nm_manor_bookshelf", 72f, 44f),
+                Triple("nm_manor_fireplace", 20f, 12f), Triple("nm_manor_fireplace", 60f, 12f),
+                Triple("nm_manor_fireplace", 20f, 38f), Triple("nm_manor_fireplace", 60f, 38f),
+                Triple("nm_manor_stairs", 40f, 8f), Triple("nm_manor_stairs", 40f, 44f),
+                Triple("nm_manor_bed", 10f, 28f), Triple("nm_manor_bed", 70f, 28f),
+                Triple("nm_manor_table", 28f, 24f), Triple("nm_manor_table", 52f, 24f),
+                Triple("nm_manor_armor", 34f, 18f), Triple("nm_manor_armor", 46f, 18f),
+                Triple("nm_manor_armor", 34f, 32f), Triple("nm_manor_armor", 46f, 32f),
+                Triple("nm_manor_clock", 14f, 18f), Triple("nm_manor_clock", 66f, 18f),
+                Triple("nm_manor_piano", 14f, 34f), Triple("nm_manor_piano", 66f, 34f),
+                Triple("nm_manor_bath", 28f, 44f), Triple("nm_manor_bath", 52f, 44f)
+            )
+            for ((key, txf, tyf) in decor) {
+                val dx = txf * TILE; val dy = tyf * TILE
+                if (abs(dx - camX) > w / 2f + 260f || abs(dy - camY) > h / 2f + 320f) continue
+                SetPieces.draw(canvas, key, dx, dy, 210f, res)
+            }
         }
     }
 }

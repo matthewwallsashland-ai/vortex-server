@@ -1222,3 +1222,6 @@ Ashen obsidian pillars, Frozen ice spires, Sunken colonnades and Manor fireplace
 
 ## v9.00 — Manor pieces sized properly
 Painted arena obstacles now draw once per feature at large size (Manor staircase/tables/fireplaces/bookshelves/armor at their actual spots) instead of overlapping on every wall tile.
+
+## v9.01 — Manor decor, walls restored
+Arena obstacle walls are back to the old blocks. The Manor instead gets painted decor scattered through its rooms: multiple bookshelves, fireplaces, staircases, master beds, dining tables, armor statues, grandfather clocks, grand pianos and baths.

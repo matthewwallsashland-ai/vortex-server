@@ -58,6 +58,10 @@ object SetPieces {
         "nm_manor_table" -> R.drawable.nm_manor_table
         "nm_manor_bookshelf" -> R.drawable.nm_manor_bookshelf
         "nm_manor_armor" -> R.drawable.nm_manor_armor
+        "nm_manor_bed" -> R.drawable.nm_manor_bed
+        "nm_manor_clock" -> R.drawable.nm_manor_clock
+        "nm_manor_piano" -> R.drawable.nm_manor_piano
+        "nm_manor_bath" -> R.drawable.nm_manor_bath
         else -> 0
     }
     fun keyForShowId(id: Int): String = when (id) {
