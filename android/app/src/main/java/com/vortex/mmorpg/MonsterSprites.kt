@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.LightingColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 /** v8.84: generated painted sprites for monsters/bosses; drawn art is the fallback. */
@@ -85,20 +87,41 @@ object MonsterSprites {
         else -> 0
     }
     fun handles(name: String) = drawableId(name) != 0
-    fun draw(cv: Canvas, name: String, x: Float, y: Float, t: Float, flash: Boolean, res: Resources, big: Boolean): Boolean {
+    fun draw(cv: Canvas, name: String, x: Float, y: Float, t: Float, flash: Boolean, res: Resources, big: Boolean,
+             speed: Float = 0f, phase: Float = 0f, face: Float = 1f, lunge: Float = 0f,
+             mvx: Float = 0f, mvy: Float = 0f): Boolean {
         val id = drawableId(name); if (id == 0) return false
         val bmp = cache.getOrPut(name) {
             try { BitmapFactory.decodeResource(res, id) } catch (e: Exception) { null }
         } ?: return false
-        val h = if (big) 215f else 120f
-        val w = h * bmp.width / bmp.height
-        val bob = sin(t * 2.2f) * 4f
+        val baseH = if (big) 215f else 120f
+        val moving = (speed * 6f).coerceIn(0f, 1f)          // 0 idle .. 1 full stride
+        // hop cycle while moving, gentle breathing while idle
+        val hop = abs(sin(phase)) * (if (big) 7f else 10f) * moving
+        val breathe = sin(t * 2.4f) * 0.022f * (1f - moving)
+        val squash = cos(phase * 2f) * 0.055f * moving       // squash on landing, stretch mid-hop
+        val scaleY = 1f + breathe + squash + lunge * 0.10f
+        val scaleX = 1f - breathe * 0.7f - squash * 0.8f + lunge * 0.16f
+        val h = baseH * scaleY
+        val w = baseH * bmp.width / bmp.height * scaleX
+        val bob = sin(t * 2.2f) * 3f * (1f - moving) - hop
+        val lean = (mvx * 1.6f).coerceIn(-7f, 7f) * moving + sin(phase) * 2.5f * moving
+        val lungeX = face * lunge * (if (big) 16f else 11f)
         val aura = Paint(Paint.ANTI_ALIAS_FLAG)
         aura.color = Color.argb(44, 0xB8, 0x98, 0xFF)
-        cv.drawCircle(x, y + bob, h * 0.38f, aura)
+        cv.drawCircle(x, y + bob, baseH * 0.38f, aura)
+        // ground shadow that shrinks as it hops
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+        shadow.color = Color.argb((70 - hop * 3f).toInt().coerceIn(18, 70), 0, 0, 0)
+        cv.drawOval(RectF(x - w * 0.34f, y + baseH * 0.24f, x + w * 0.34f, y + baseH * 0.34f), shadow)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (flash) paint.colorFilter = LightingColorFilter(0xFFFFFFFF.toInt(), 0xFF888888.toInt())
-        cv.drawBitmap(bmp, null, RectF(x - w / 2f, y - h * 0.72f + bob, x + w / 2f, y + h * 0.28f + bob), paint)
+        cv.save()
+        cv.translate(x + lungeX, y + bob)
+        cv.rotate(lean)
+        cv.scale(face, 1f)   // face movement direction
+        cv.drawBitmap(bmp, null, RectF(-w / 2f, -h * 0.72f, w / 2f, h * 0.28f), paint)
+        cv.restore()
         return true
     }
 }

@@ -1173,3 +1173,6 @@ The four new-map bosses now use generated painted sprites (terrifying evil versi
 
 ## v8.84 — Every monster painted
 All 68 monsters and bosses now use generated painted sprites through a general MonsterSprites system, with the hand-drawn art as fallback. Bosses draw large with a glow aura; regular monsters draw smaller.
+
+## v8.85 — Animated sprites
+Painted monsters now animate procedurally: hop cycle with squash-and-stretch while moving, lean into movement, flip to face their direction, breathing and bobbing while idle, a lunge when they bite, and a ground shadow that shrinks mid-hop.

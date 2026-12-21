@@ -3420,6 +3420,8 @@ class GameView(context: Context) : View(context) {
     private data class Crawler(
         var x: Float, var y: Float, val type: MonsterType, var hp: Int,
         var biteCd: Float, var flash: Float,
+        var animPrevX: Float = -99999f, var animPrevY: Float = 0f, var animPhase: Float = 0f,
+        var animFace: Float = 1f, var animLunge: Float = 0f, var animPrevBite: Float = 0f,
         // Move state (the book's actions, reactions and
         // skill-check moves, translated to real time).
         var stolen: Int = 0,
@@ -31563,7 +31565,17 @@ class GameView(context: Context) : View(context) {
         val redrawn801 = !dfArt816 && MonsterArt801.handles(c.type.name)   // v8.01 redrawn old monsters
         if (sprite884) {
             paint.shader = null
-            MonsterSprites.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources, isAnyBoss(c.type.name))
+            // v8.85 procedural sprite animation from actual movement
+            if (c.animPrevX < -90000f) { c.animPrevX = c.x; c.animPrevY = c.y; c.animPrevBite = c.biteCd }
+            val adx = c.x - c.animPrevX; val ady = c.y - c.animPrevY
+            val aSpeed = kotlin.math.sqrt(adx * adx + ady * ady)
+            c.animPrevX = c.x; c.animPrevY = c.y
+            if (kotlin.math.abs(adx) > 0.4f) c.animFace = if (adx > 0f) 1f else -1f
+            c.animPhase += aSpeed * 0.055f
+            if (c.biteCd > c.animPrevBite + 0.3f) c.animLunge = 1f
+            c.animPrevBite = c.biteCd
+            c.animLunge = (c.animLunge - 0.09f).coerceAtLeast(0f)
+            MonsterSprites.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources, isAnyBoss(c.type.name), aSpeed, c.animPhase, c.animFace, c.animLunge, adx, ady)
         } else if (newBossArt881) {
             paint.shader = null
             if (!NewBossArt.drawSprite(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources))
