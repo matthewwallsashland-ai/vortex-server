@@ -1149,3 +1149,6 @@ The Graveyard's rocks and trees were being drawn on the four new maps even thoug
 
 ## v8.76 — New maps polished + their own bosses
 Ashen Wastes, Frozen Hollow, Sunken Ruins and Haunted Manor got a visual pass: glowing lava cracks, ice sheen and sparkle, water ripples, manor floorboards with drifting ghost wisps, bevelled pillars with pulsing glow runes, and a pulsing centre emblem on each. Each map also has its own boss (about 1 in 90 kills, centre spawn, telegraphed slam + bolt spread, enrages under half HP, boss loot): **Pyre Tyrant** (Ashen Wastes), **Rime Queen** (Frozen Hollow), **Drowned King** (Sunken Ruins) and **Lady Hollow** (Haunted Manor).
+
+## v8.77 — New boss tier tuning
+The four new map bosses got their tier-balance entries (HP/damage ramps), so they scale with hero level like the other bosses.
