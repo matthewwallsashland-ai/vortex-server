@@ -1146,3 +1146,6 @@ Plus **Haunted Manor** — creaking halls and ghost-lit rooms, with wall runs, d
 
 ## v8.75 — New-map scenery fix
 The Graveyard's rocks and trees were being drawn on the four new maps even though they aren't solid there — walk-through rocks. They no longer appear on Ashen Wastes, Frozen Hollow, Sunken Ruins or Haunted Manor; everything you see on those maps (pillars, spikes, walls, tables) is solid.
+
+## v8.76 — New maps polished + their own bosses
+Ashen Wastes, Frozen Hollow, Sunken Ruins and Haunted Manor got a visual pass: glowing lava cracks, ice sheen and sparkle, water ripples, manor floorboards with drifting ghost wisps, bevelled pillars with pulsing glow runes, and a pulsing centre emblem on each. Each map also has its own boss (about 1 in 90 kills, centre spawn, telegraphed slam + bolt spread, enrages under half HP, boss loot): **Pyre Tyrant** (Ashen Wastes), **Rime Queen** (Frozen Hollow), **Drowned King** (Sunken Ruins) and **Lady Hollow** (Haunted Manor).

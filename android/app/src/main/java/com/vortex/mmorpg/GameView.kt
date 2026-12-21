@@ -1187,7 +1187,16 @@ enum class MonsterType(
     DUSK_DRAGON("Dusk Dragon", 3, 2200, 16, 8, 11, 2000,
         Color.rgb(0x36, 0x78, 0x5A), Color.rgb(0x48, 0x26, 0x68), 185f),
     FUNGAL_COLOSSUS("Fungal Colossus", 3, 2250, 15, 7, 10, 1950,
-        Color.rgb(0x3E, 0xA8, 0xB8), Color.rgb(0x52, 0x2E, 0x76), 115f)
+        Color.rgb(0x3E, 0xA8, 0xB8), Color.rgb(0x52, 0x2E, 0x76), 115f),
+    // v8.76: bosses of the four new maps (append-only)
+    PYRE_TYRANT("Pyre Tyrant", 3, 2300, 15, 8, 11, 2000,
+        Color.rgb(0xFF, 0x6A, 0x2A), Color.rgb(0x3A, 0x14, 0x08), 150f),
+    RIME_QUEEN("Rime Queen", 3, 2100, 15, 7, 10, 1950,
+        Color.rgb(0xB8, 0xEC, 0xFF), Color.rgb(0x2A, 0x4A, 0x6A), 165f),
+    DROWNED_KING("Drowned King", 3, 2400, 16, 8, 11, 2050,
+        Color.rgb(0x2A, 0xB8, 0xA8), Color.rgb(0x0E, 0x2E, 0x30), 140f, undead = true),
+    LADY_HOLLOW("Lady Hollow", 3, 2000, 15, 7, 10, 2000,
+        Color.rgb(0xD8, 0xC8, 0xFF), Color.rgb(0x2E, 0x1E, 0x44), 180f, undead = true)
 }
 
 /** The six spells. Each is one of Veyra's schools,
@@ -8453,7 +8462,14 @@ class GameView(context: Context) : View(context) {
         if (state != GameState.ARENA) return
         if (!BossSpawnRules.countsKill(c.type.name, c.b65Add)) return   // v7.65: no rolls from bosses or raised adds
         val rolls = FloatArray(BossSpawnRules.COUNT + 1) { Random.nextFloat() }
-        val pool = if (currentMap == ArenaMap.DARK_FOREST) BossSpawnRules.DARK_FOREST_BOSSES else BossSpawnRules.GRAVEYARD_BOSSES
+        val pool = when (currentMap) {
+            ArenaMap.DARK_FOREST -> BossSpawnRules.DARK_FOREST_BOSSES
+            ArenaMap.ASHEN_WASTES -> BossSpawnRules.ASHEN_BOSSES
+            ArenaMap.FROZEN_HOLLOW -> BossSpawnRules.FROZEN_BOSSES
+            ArenaMap.SUNKEN_RUINS -> BossSpawnRules.SUNKEN_BOSSES
+            ArenaMap.HAUNTED_MANOR -> BossSpawnRules.MANOR_BOSSES
+            else -> BossSpawnRules.GRAVEYARD_BOSSES
+        }
         when (BossSpawnRules.rollFromPool(pool, rolls, Random.nextFloat(), anyBossUp(), highestHeroLevel())) {
             BossSpawnRules.LICH -> spawnLich()
             BossSpawnRules.THORNMAW -> if (currentMap == ArenaMap.DARK_FOREST) {
@@ -8479,6 +8495,10 @@ class GameView(context: Context) : View(context) {
             BossSpawnRules.HOLLOW_KNIGHT -> spawnDfBoss(MonsterType.HOLLOW_KNIGHT, "The Hollow Knight stalks the Dark Forest!", Color.rgb(0x66, 0xFF, 0xDD))
             BossSpawnRules.DUSK_DRAGON -> spawnDfBoss(MonsterType.DUSK_DRAGON, "The Dusk Dragon descends on the Dark Forest!", Color.rgb(0xBB, 0x66, 0xFF))
             BossSpawnRules.FUNGAL_COLOSSUS -> spawnDfBoss(MonsterType.FUNGAL_COLOSSUS, "The Fungal Colossus awakens in the Dark Forest!", Color.rgb(0x55, 0xEE, 0xEE))
+            BossSpawnRules.PYRE_TYRANT -> spawnNewBoss(MonsterType.PYRE_TYRANT, "The Pyre Tyrant rises from the Ashen Wastes!", Color.rgb(0xFF, 0x8A, 0x3A))
+            BossSpawnRules.RIME_QUEEN -> spawnNewBoss(MonsterType.RIME_QUEEN, "The Rime Queen descends on the Frozen Hollow!", Color.rgb(0xB8, 0xEC, 0xFF))
+            BossSpawnRules.DROWNED_KING -> spawnNewBoss(MonsterType.DROWNED_KING, "The Drowned King surfaces in the Sunken Ruins!", Color.rgb(0x55, 0xFF, 0xE0))
+            BossSpawnRules.LADY_HOLLOW -> spawnNewBoss(MonsterType.LADY_HOLLOW, "Lady Hollow drifts through the Haunted Manor!", Color.rgb(0xC8, 0xA8, 0xFF))
         }
     }
 
@@ -8509,6 +8529,10 @@ class GameView(context: Context) : View(context) {
             MonsterType.HOLLOW_KNIGHT -> { boss765Loot(c); addChat("The Hollow Knight shatters!", Color.rgb(0x66, 0xFF, 0xDD)) }
             MonsterType.DUSK_DRAGON -> { boss765Loot(c); addChat("The Dusk Dragon falls from the sky!", Color.rgb(0xBB, 0x66, 0xFF)) }
             MonsterType.FUNGAL_COLOSSUS -> { boss765Loot(c); addChat("The Fungal Colossus collapses!", Color.rgb(0x55, 0xEE, 0xEE)) }
+            MonsterType.PYRE_TYRANT -> { boss765Loot(c); addChat("The Pyre Tyrant is extinguished!", Color.rgb(0xFF, 0x8A, 0x3A)) }
+            MonsterType.RIME_QUEEN -> { boss765Loot(c); addChat("The Rime Queen shatters!", Color.rgb(0xB8, 0xEC, 0xFF)) }
+            MonsterType.DROWNED_KING -> { boss765Loot(c); addChat("The Drowned King sinks again!", Color.rgb(0x55, 0xFF, 0xE0)) }
+            MonsterType.LADY_HOLLOW -> { boss765Loot(c); addChat("Lady Hollow fades from the Manor!", Color.rgb(0xC8, 0xA8, 0xFF)) }
             MonsterType.GREAT_WITCH, MonsterType.NECROMANCER, MonsterType.SPECTRAL_SERPENT -> setBossOnDeath(c)   // v7.79
             MonsterType.GRIM_REAPER, MonsterType.LICH_KING, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> setBossOnDeath(c)   // v7.80
             else -> {}
@@ -10262,7 +10286,8 @@ class GameView(context: Context) : View(context) {
     private fun isBoss765(t: MonsterType) = t == MonsterType.GRAVE_COLOSSUS || t == MonsterType.STORM_WYRM || t == MonsterType.SHADOW_TWIN ||
         t == MonsterType.BROODMOTHER || t == MonsterType.ELDER_TREANT ||
         t == MonsterType.FENRIR || t == MonsterType.BRAMBLE_QUEEN || t == MonsterType.MIRE_HYDRA ||
-        t == MonsterType.HOLLOW_KNIGHT || t == MonsterType.DUSK_DRAGON || t == MonsterType.FUNGAL_COLOSSUS
+        t == MonsterType.HOLLOW_KNIGHT || t == MonsterType.DUSK_DRAGON || t == MonsterType.FUNGAL_COLOSSUS ||
+        t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING || t == MonsterType.LADY_HOLLOW
     private fun isBoss765Cast(k: Int) = ColossusRules.isCast(k) || WyrmRules.isCast(k) || TwinRules.isCast(k)
     private fun anyBossUp() = crawlers.any { isAnyBoss(it.type.name) && it.hp > 0 }
     private fun b65Phase2(c: Crawler) = when (c.type) {
@@ -10298,6 +10323,58 @@ class GameView(context: Context) : View(context) {
             c.type == MonsterType.HOLLOW_KNIGHT || c.type == MonsterType.DUSK_DRAGON || c.type == MonsterType.FUNGAL_COLOSSUS) {
             dfBoss817Tick(c, dt)
         }
+        if (c.type == MonsterType.PYRE_TYRANT || c.type == MonsterType.RIME_QUEEN ||
+            c.type == MonsterType.DROWNED_KING || c.type == MonsterType.LADY_HOLLOW) newBossTick(c, dt)
+    }
+
+    /** v8.76: spawn a new-map boss at the arena centre. */
+    private fun spawnNewBoss(t: MonsterType, chatMsg: String, col: Int) {
+        if (gameMode != GameMode.PVM) return
+        val lv = BossTier.level(highestHeroLevel())
+        val (sx, sy) = pushOutWalls(MAP_W * TILE / 2f, MAP_H * TILE / 2f - 240f, CRAWLER_R)
+        val c = spawnCrawler(t, sx, sy, lv)
+        c.x = sx; c.y = sy; c.spawnX = sx; c.spawnY = sy; c.wanderX = sx; c.wanderY = sy
+        c.hpMax = bossHpFor(c); c.hp = c.hpMax
+        c.aggroed = true; c.abilCd = 2.5f; c.abil2Cd = 5.5f; c.raiseCd = 9f
+        spawnBurst(c.x, c.y, col, 40, 380f)
+        spawnRing(c.x, c.y, col, 260f, 1.2f)
+        addChat(chatMsg, col)
+        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "BOSS: " + t.label.uppercase(), 2.5f, col, true))
+        sound.play("levelup", 0.9f)
+    }
+
+    /** v8.76: new-map boss AI — telegraphed slam, themed bolt spread, enrage under half HP. */
+    private fun newBossTick(c: Crawler, dt: Float) {
+        c.abilCd = max(0f, c.abilCd - dt); c.abil2Cd = max(0f, c.abil2Cd - dt)
+        val col = c.type.body
+        val dx = hx - c.x; val dy = hz - c.y
+        val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val phase2 = c.hp * 2 <= mhp(c)
+        if (c.telegraphT > 0f) {
+            c.telegraphT -= dt
+            if (c.telegraphT <= 0f) {
+                spawnRing(c.aimX, c.aimY, col, 175f, 0.65f)
+                spawnBurst(c.aimX, c.aimY, col, 24, 320f)
+                if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 175f * 175f) hurtHero(max(1, (mdmg(c) * 1.35f).toInt()), c, HIT_AREA)
+            }
+            return
+        }
+        if (!dead && c.abil2Cd <= 0f && d < 520f) {
+            c.abil2Cd = if (phase2) 4.5f else 6.5f; c.aimX = hx; c.aimY = hz; c.telegraphT = 1.1f
+            spawnRing(hx, hz, col, 170f, 1.05f)
+            return
+        }
+        if (!dead && c.abilCd <= 0f && d < 500f && hasLineOfSight(c.x, c.y, hx, hz)) {
+            c.abilCd = if (phase2) 3.2f else 4.5f
+            val baseA = atan2(dy, dx)
+            val shots = if (phase2) listOf(-0.42f, -0.21f, 0f, 0.21f, 0.42f) else listOf(-0.24f, 0f, 0.24f)
+            for (off in shots) {
+                val a = baseA + off
+                fireballs.add(Fireball(c.x + cos(a) * 28f, c.y + sin(a) * 28f, cos(a) * 400f, sin(a) * 400f, life = 2.0f, dmg = max(1, mdmg(c) * 3 / 4)))
+            }
+            spawnBurst(c.x, c.y, col, 10, 200f)
+        }
+        if (!dead && d < 95f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; hurtHero(mdmg(c), c, HIT_MELEE) }
     }
 
     private fun spawnDfBoss(t: MonsterType, chatMsg: String, col: Int) {

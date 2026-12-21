@@ -94,37 +94,89 @@ object NewMaps {
         val y1 = min(H - 1, ((camY + h / 2f) / TILE).toInt() + 1)
         p.style = Paint.Style.FILL
         for (ty in y0..y1) for (tx in x0..x1) {
+            val l = tx * TILE; val tp = ty * TILE
             p.color = if ((tx + ty) % 2 == 0) t.floorA else t.floorB
-            canvas.drawRect(tx * TILE, ty * TILE, (tx + 1) * TILE, (ty + 1) * TILE, p)
-            // deterministic speckle / cracks / sparkle
+            canvas.drawRect(l, tp, l + TILE, tp + TILE, p)
             val seed = (tx * 73856093) xor (ty * 19349663)
-            if (seed % 7 == 0) {
-                p.color = t.accent; p.alpha = 40 + (30 * (0.5f + 0.5f * sin(time * 2f + seed % 10))).toInt()
-                canvas.drawCircle(tx * TILE + 12f + (seed % 36), ty * TILE + 12f + (seed / 7 % 36), 3f, p)
-                p.alpha = 255
+            val sx = l + 10f + ((seed ushr 3) % 40)
+            val sy = tp + 10f + ((seed ushr 9) % 40)
+            when (m) {
+                ArenaMap.ASHEN_WASTES -> {
+                    // glowing lava cracks
+                    if (seed % 5 == 0) {
+                        p.color = t.accent; p.alpha = 90 + (70 * (0.5f + 0.5f * sin(time * 2.4f + seed % 12))).toInt()
+                        p.style = Paint.Style.STROKE; p.strokeWidth = 3f
+                        canvas.drawLine(sx - 16f, sy, sx, sy + 6f, p); canvas.drawLine(sx, sy + 6f, sx + 18f, sy - 4f, p)
+                        p.style = Paint.Style.FILL; p.alpha = 255
+                    } else if (seed % 3 == 0) { p.color = Color.argb(60, 0, 0, 0); canvas.drawCircle(sx, sy, 5f, p) }
+                }
+                ArenaMap.FROZEN_HOLLOW -> {
+                    // ice sheen + sparkle
+                    if (seed % 4 == 0) {
+                        p.color = t.accent; p.alpha = 50 + (60 * (0.5f + 0.5f * sin(time * 3f + seed % 9))).toInt()
+                        canvas.drawCircle(sx, sy, 2.6f, p); p.alpha = 255
+                    }
+                    if (seed % 6 == 0) { p.color = Color.argb(45, 255, 255, 255); canvas.drawOval(RectF(l + 6f, tp + 18f, l + TILE - 6f, tp + 40f), p) }
+                }
+                ArenaMap.HAUNTED_MANOR -> {
+                    // floorboards + ghost wisps
+                    p.color = Color.argb(70, 0, 0, 0)
+                    canvas.drawRect(l, tp + TILE - 3f, l + TILE, tp + TILE, p)
+                    if (seed % 9 == 0) {
+                        val wy = sy + 8f * sin(time * 1.6f + seed % 7)
+                        p.color = t.glow; p.alpha = 60 + (50 * (0.5f + 0.5f * sin(time * 2f + seed % 5))).toInt()
+                        canvas.drawCircle(sx, wy, 6f, p); canvas.drawCircle(sx, wy, 2.6f, p); p.alpha = 255
+                    }
+                }
+                else -> {
+                    // sunken ripples
+                    if (seed % 5 == 0) {
+                        p.color = t.accent; p.alpha = 45 + (40 * (0.5f + 0.5f * sin(time * 1.8f + seed % 11))).toInt()
+                        p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f
+                        canvas.drawCircle(sx, sy, 9f + 4f * sin(time + seed % 6), p)
+                        p.style = Paint.Style.FILL; p.alpha = 255
+                    }
+                }
             }
         }
-        // centre emblem
-        p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = t.accent; p.alpha = 120
-        canvas.drawCircle(W * TILE / 2f, H * TILE / 2f, 150f, p)
-        canvas.drawCircle(W * TILE / 2f, H * TILE / 2f, 105f, p)
+        // centre emblem: double ring + diamond, gently pulsing
+        val cx = W * TILE / 2f; val cy = H * TILE / 2f
+        val pulse = 1f + 0.03f * sin(time * 2f)
+        p.style = Paint.Style.STROKE; p.color = t.accent
+        p.strokeWidth = 5f; p.alpha = 130; canvas.drawCircle(cx, cy, 155f * pulse, p)
+        p.strokeWidth = 3f; p.alpha = 90; canvas.drawCircle(cx, cy, 112f * pulse, p)
+        p.alpha = 110
+        val d = 62f * pulse
+        canvas.drawLine(cx, cy - d, cx + d, cy, p); canvas.drawLine(cx + d, cy, cx, cy + d, p)
+        canvas.drawLine(cx, cy + d, cx - d, cy, p); canvas.drawLine(cx - d, cy, cx, cy - d, p)
         p.alpha = 255; p.style = Paint.Style.FILL
-        // border walls + obstacle pillars
+        // border walls + obstacle pillars with bevel, cap and glow rune
         val (_, block) = grids(m)
         for (ty in y0..y1) for (tx in x0..x1) {
             val border = tx == 0 || ty == 0 || tx == W - 1 || ty == H - 1
             if (!border && !block[ty][tx]) continue
             val l = tx * TILE; val tp = ty * TILE
-            p.color = Color.argb(90, 0, 0, 0)
-            canvas.drawOval(RectF(l + 4f, tp + TILE - 16f, l + TILE - 4f, tp + TILE - 2f), p)
+            p.color = Color.argb(110, 0, 0, 0)
+            canvas.drawOval(RectF(l + 3f, tp + TILE - 15f, l + TILE - 3f, tp + TILE - 1f), p)
+            // body with darker right edge
             p.color = t.pillar
-            r.set(l + 7f, tp + 8f, l + TILE - 7f, tp + TILE - 6f)
+            r.set(l + 6f, tp + 7f, l + TILE - 6f, tp + TILE - 5f)
+            canvas.drawRoundRect(r, 9f, 9f, p)
+            p.color = Color.argb(80, 0, 0, 0)
+            r.set(l + TILE - 18f, tp + 10f, l + TILE - 6f, tp + TILE - 5f)
             canvas.drawRoundRect(r, 8f, 8f, p)
+            // bevelled cap
             p.color = t.pillarTop
-            r.set(l + 11f, tp + 8f, l + TILE - 11f, tp + 24f)
-            canvas.drawRoundRect(r, 7f, 7f, p)
-            p.color = t.glow; p.alpha = 150
-            canvas.drawCircle(l + TILE / 2f, tp + 16f, 3.5f, p)
+            r.set(l + 10f, tp + 7f, l + TILE - 10f, tp + 25f)
+            canvas.drawRoundRect(r, 8f, 8f, p)
+            p.color = Color.argb(90, 255, 255, 255)
+            r.set(l + 13f, tp + 9f, l + TILE - 22f, tp + 15f)
+            canvas.drawRoundRect(r, 5f, 5f, p)
+            // glowing rune dot, pulsing
+            val seed = (tx * 31 + ty * 17) % 9
+            p.color = t.glow; p.alpha = 130 + (90 * (0.5f + 0.5f * sin(time * 2.6f + seed))).toInt()
+            canvas.drawCircle(l + TILE / 2f, tp + 16f, 4f, p)
+            p.alpha = 70; canvas.drawCircle(l + TILE / 2f, tp + 16f, 8f, p)
             p.alpha = 255
         }
     }

@@ -36,28 +36,40 @@ object BossSpawnRules {
     const val HOLLOW_KNIGHT = 11
     const val DUSK_DRAGON = 12
     const val FUNGAL_COLOSSUS = 13
-    const val COUNT = 13
+    // v8.76: bosses for the four new maps (append-only)
+    const val PYRE_TYRANT = 14
+    const val RIME_QUEEN = 15
+    const val DROWNED_KING = 16
+    const val LADY_HOLLOW = 17
+    const val COUNT = 17
     /** MonsterType names, by boss id (1..13). */
     val NAMES = listOf(
         "", "LICH", "THORNMAW", "GRAVE_COLOSSUS", "STORM_WYRM", "SHADOW_TWIN",
         "BROODMOTHER", "ELDER_TREANT",
-        "FENRIR", "BRAMBLE_QUEEN", "MIRE_HYDRA", "HOLLOW_KNIGHT", "DUSK_DRAGON", "FUNGAL_COLOSSUS"
+        "FENRIR", "BRAMBLE_QUEEN", "MIRE_HYDRA", "HOLLOW_KNIGHT", "DUSK_DRAGON", "FUNGAL_COLOSSUS",
+        "PYRE_TYRANT", "RIME_QUEEN", "DROWNED_KING", "LADY_HOLLOW"
     )
     /** Per-kill chance, by boss id (8 Dark Forest bosses at 1/150 + Thornmaw 1/100 + Wyrm 1/110 ~= 7.2%/kill total). */
     val CHANCES = floatArrayOf(
         0f, 1f / 80f, 1f / 100f, 1f / 90f, 1f / 110f, 1f / 120f,
         1f / 150f, 1f / 150f,
-        1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f
+        1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f,
+        1f / 90f, 1f / 90f, 1f / 90f, 1f / 90f
     )
     /** Highest hero level needed, by boss id. */
     val MIN_LV = intArrayOf(
         0, BossTier.MIN_HERO, PlantBossRules.MIN_HERO_LEVEL, ColossusRules.MIN_HERO_LEVEL, WyrmRules.MIN_HERO_LEVEL, TwinRules.MIN_HERO_LEVEL,
         BossTier.MIN_HERO, BossTier.MIN_HERO,
-        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO
+        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO,
+        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO
     )
     /** Monsters that only come with a boss (never rolls). */
     val ADD_NAMES = setOf("SAPLING", "SPIDERLING")
     val GRAVEYARD_BOSSES = intArrayOf(LICH, THORNMAW, COLOSSUS, WYRM, TWIN)
+    val ASHEN_BOSSES = intArrayOf(PYRE_TYRANT, WYRM)
+    val FROZEN_BOSSES = intArrayOf(RIME_QUEEN, FENRIR)
+    val SUNKEN_BOSSES = intArrayOf(DROWNED_KING, MIRE_HYDRA)
+    val MANOR_BOSSES = intArrayOf(LADY_HOLLOW, LICH, SHADOW_TWIN)
     val DARK_FOREST_BOSSES = intArrayOf(
         BROODMOTHER, ELDER_TREANT, FENRIR, BRAMBLE_QUEEN, MIRE_HYDRA,
         HOLLOW_KNIGHT, DUSK_DRAGON, FUNGAL_COLOSSUS, THORNMAW, WYRM
