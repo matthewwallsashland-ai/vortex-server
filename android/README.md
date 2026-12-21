@@ -1194,3 +1194,6 @@ All 23 scenery kinds now use generated painted props, with the drawn scenery as 
 
 ## v8.91 — Painted spell school icons
 All 12 schools (Force, Radiant, Necrotic, Ember, Frost, Storm, Arcane, Venom, Earth, Void, Summoning, Martial) now have generated painted icons on the spell and skill rows.
+
+## v8.92 — Solid sprites
+Hero and monster sprites were see-through where the art was dark; their alpha is now solidified so players and monsters render fully opaque.
