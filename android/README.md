@@ -1294,3 +1294,6 @@ MENU > TRADE (new tab): pick a player in your online room, they accept, both bui
 
 ## v9.22 — Runes and scrolls tradable
 Trade offers can now include up to 4 unequipped runes (full slots/tier/mythic/class transfer; received runes get a fresh id on collision) and up to 20 enchant scrolls (id + rank, tap to add copies). Shown in YOU GIVE / YOU GET, re-validated at execution, any change resets confirmations like the rest of the offer.
+
+## v9.23 — Trade duplication / rune overflow fixes
+Trading away your last copy of a weapon/armor now removes it from your owned list (same as selling), clears it as your off-hand, and clears a legendary bound to it — no free re-equip or gear duplication. A trade that would put your rune bag over the 100-rune cap is blocked at confirm and at execution with a chat message; nothing moves.

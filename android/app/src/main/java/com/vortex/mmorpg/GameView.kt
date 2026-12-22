@@ -5539,8 +5539,18 @@ class GameView(context: Context) : View(context) {
         if (why.isNotEmpty()) addChat(why, Color.rgb(0xAA, 0xAA, 0xB4))
         tradeReset()
     }
+    /** v9.23: runes I would receive that parse, minus runes I give, against the bag cap. */
+    private fun tradeRuneOverflow923(): Boolean {
+        var incoming = 0
+        for (i in 0 until tradeTheirs.runeJson.length()) if (Rune.parse(tradeTheirs.runeJson.optString(i)) != null) incoming++
+        return runes.size - tradeMine.runeIds.size + incoming > RuneRules.BAG_MAX
+    }
     private fun tradeConfirm() {
         tradeSyncMine()
+        if (tradeRuneOverflow923()) {
+            addChat("Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded.", Color.rgb(0xE0, 0x60, 0x40))
+            sound.play("error", 0.6f); return
+        }
         tradeMyConfirm = true
         tradeSend("tr_confirm", JSONObject().put("offer", Trade921.offerToJson(tradeMine)))
         sound.play("click")
@@ -5554,6 +5564,7 @@ class GameView(context: Context) : View(context) {
         for (id in tradeMine.runeIds) { val r = runes.firstOrNull { it.id == id }; if (r == null || isRuneEquipped(r)) { tradeCancel(true, "Trade cancelled — an offered rune is gone or equipped."); return } }
         for ((k, v) in tradeMine.scrolls) if (enchScrolls.count { it == k } < v) { tradeCancel(true, "Trade cancelled — an offered scroll is gone."); return }
         if (tradeMine.coins > coins) { tradeCancel(true, "Trade cancelled — not enough coins."); return }
+        if (tradeRuneOverflow923()) { tradeCancel(true, "Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded."); return }
         tradeDone921 = true
         val partnerName = nameOfPlayer(tradePartner)
         // give mine
@@ -5592,6 +5603,19 @@ class GameView(context: Context) : View(context) {
         for ((k, v) in tradeTheirs.scrolls) if (EnchantRules.parse(k) != null) repeat(v) { enchScrolls.add(k); gotScrolls++ }
         coins += tradeTheirs.coins
         for ((k, v) in tradeTheirs.potions) if (PotionAlchemyRules.validAny(k)) pbAdd(k, v)
+        // v9.23: trading away your last copy removes it from owned (mirrors giSell),
+        // so it can't be re-equipped free / duplicated. Checked after receiving, so
+        // getting the same weapon/armor back in the same trade keeps ownership.
+        for (g in gaveGear) {
+            val stillOwned = gearInst.any { it.isWeapon == g.isWeapon && it.itemName == g.itemName }
+            if (!stillOwned) {
+                if (g.isWeapon) ownedWeapons.remove(g.itemName) else ownedArmor.remove(g.itemName)
+                gearLevels.remove(giTypeKey(g)); gearEnchants.remove(giTypeKey(g))
+                if (g.isWeapon && offhand917?.name == g.itemName) offhand917 = null
+                if (g.isWeapon && legendaryWeapon918 == g.itemName) { legendary917 = ""; legendaryWeapon918 = "" }
+                if (!g.isWeapon && legendaryArmorPiece919 == g.itemName) { legendaryArmor919 = ""; legendaryArmorPiece919 = "" }
+            }
+        }
         saveGear(); pbSave()
         addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + tradeTheirs.coins + "c.", CARD_GREEN)
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))

@@ -11,8 +11,8 @@ android {
         applicationId = "com.vortex.mmorpg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 293
-        versionName = "9.22"
+        versionCode = 294
+        versionName = "9.23"
     }
 
     // v8.65: one stable signing key for every GitHub build, so updates
