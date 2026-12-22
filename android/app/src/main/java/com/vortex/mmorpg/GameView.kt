@@ -1196,7 +1196,20 @@ enum class MonsterType(
     DROWNED_KING("Drowned King", 3, 2400, 16, 8, 11, 2050,
         Color.rgb(0x2A, 0xB8, 0xA8), Color.rgb(0x0E, 0x2E, 0x30), 140f, undead = true),
     LADY_HOLLOW("Lady Hollow", 3, 2000, 15, 7, 10, 2000,
-        Color.rgb(0xD8, 0xC8, 0xFF), Color.rgb(0x2E, 0x1E, 0x44), 180f, undead = true)
+        Color.rgb(0xD8, 0xC8, 0xFF), Color.rgb(0x2E, 0x1E, 0x44), 180f, undead = true),
+    // v9.04 map-exclusive monsters (append-only)
+    EMBER_IMP("Ember Imp", 1, 26, 13, 5, 5, 260, Color.rgb(0xFF,0x7A,0x2A), Color.rgb(0x4A,0x1A,0x08), 210f),
+    ASH_WRAITH("Ash Wraith", 2, 44, 14, 6, 7, 420, Color.rgb(0x9A,0x8A,0x7A), Color.rgb(0x2A,0x24,0x20), 190f, undead = true),
+    MAGMA_BRUTE("Magma Brute", 3, 95, 14, 7, 10, 700, Color.rgb(0xE8,0x4A,0x1A), Color.rgb(0x3A,0x10,0x06), 130f),
+    FROST_WOLF("Frost Wolf", 1, 30, 13, 5, 6, 280, Color.rgb(0xB8,0xE4,0xFF), Color.rgb(0x3A,0x5A,0x7A), 240f),
+    SNOW_GOLEM("Snow Golem", 2, 70, 13, 6, 8, 480, Color.rgb(0xE8,0xF4,0xFF), Color.rgb(0x6A,0x8A,0xAA), 120f),
+    BLIZZARD_BANSHEE("Blizzard Banshee", 3, 58, 15, 7, 9, 650, Color.rgb(0xC8,0xEC,0xFF), Color.rgb(0x2A,0x4A,0x6A), 200f, undead = true),
+    DROWNED_SAILOR("Drowned Sailor", 1, 34, 12, 5, 6, 300, Color.rgb(0x4A,0x8A,0x7A), Color.rgb(0x14,0x2E,0x28), 150f, undead = true),
+    CORAL_CRAB("Coral Crab", 2, 62, 16, 6, 8, 460, Color.rgb(0xFF,0x8A,0x6A), Color.rgb(0x6A,0x2A,0x1A), 140f),
+    ANGLER_HORROR("Angler Horror", 3, 80, 14, 7, 10, 680, Color.rgb(0x2A,0x6A,0x7A), Color.rgb(0x08,0x1E,0x28), 170f),
+    HAUNTED_ARMOR("Haunted Armor", 2, 66, 16, 6, 8, 500, Color.rgb(0x8A,0x8A,0x9A), Color.rgb(0x2A,0x2A,0x36), 135f, undead = true),
+    PORCELAIN_DOLL("Porcelain Doll", 1, 24, 14, 5, 5, 320, Color.rgb(0xF0,0xE4,0xE8), Color.rgb(0x5A,0x3A,0x44), 220f, undead = true),
+    HEADLESS_BUTLER("Headless Butler", 3, 72, 14, 7, 9, 660, Color.rgb(0x3A,0x3A,0x4A), Color.rgb(0x10,0x10,0x18), 175f, undead = true)
 }
 
 /** The six spells. Each is one of Veyra's schools,
@@ -7073,6 +7086,33 @@ class GameView(context: Context) : View(context) {
         if (currentMap.isInvasionMap() && InvasionMap.baseSpawns.isNotEmpty()) {
             val (tx, ty) = InvasionMap.baseSpawns.random()
             return Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE)
+        }
+        // v9.04: every monster belongs to one map only
+        val home904: ArenaMap? = when (t) {
+            MonsterType.EMBER_IMP, MonsterType.ASH_WRAITH, MonsterType.MAGMA_BRUTE,
+            MonsterType.ASHHOUND, MonsterType.IMP, MonsterType.GARGOYLE, MonsterType.CULTIST,
+            MonsterType.VOID_SPAWN, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
+            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE,
+            MonsterType.RIME_QUEEN -> ArenaMap.FROZEN_HOLLOW
+            MonsterType.DROWNED_SAILOR, MonsterType.CORAL_CRAB, MonsterType.ANGLER_HORROR,
+            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
+            MonsterType.HAUNTED_ARMOR, MonsterType.PORCELAIN_DOLL, MonsterType.HEADLESS_BUTLER,
+            MonsterType.GHOST, MonsterType.BANSHEE, MonsterType.WRAITH, MonsterType.VAMPIRE,
+            MonsterType.GREAT_WITCH, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
+            MonsterType.BRIAR_SPRITE, MonsterType.SHADOW_PANTHER, MonsterType.GIANT_HORNET,
+            MonsterType.SPORE_SHROOM, MonsterType.MOON_WOLF, MonsterType.BOG_HAG,
+            MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
+            MonsterType.MOSS_GOLEM, MonsterType.TIMBER_STAG, MonsterType.THORNHOUND,
+            MonsterType.DIREWOLF, MonsterType.FERALDOG, MonsterType.WILL_O_WISP,
+            MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.SPIDERLING,
+            MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN, MonsterType.MIRE_HYDRA,
+            MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
+            MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
+            else -> ArenaMap.GRAVEYARD
+        }
+        if (home904 != currentMap) return 0
+        if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
+            return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
         }
         if (currentMap == ArenaMap.DARK_FOREST) {
             val pool = when {
