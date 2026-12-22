@@ -7213,8 +7213,11 @@ class GameView(context: Context) : View(context) {
                 MonsterType.MOON_WOLF, MonsterType.BOG_HAG ->
                     if (level <= 2) 6 else 6
                 MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
-                MonsterType.MOSS_GOLEM, MonsterType.TIMBER_STAG ->
+                MonsterType.MOSS_GOLEM, MonsterType.TIMBER_STAG, MonsterType.MOSSBACK_TURTLE,
+                MonsterType.NIGHTMARE_UNICORN ->
                     if (level <= 2) 3 else 7
+                MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.DIRE_STAG ->
+                    if (level <= 2) 6 else 6
                 MonsterType.FERALDOG, MonsterType.BAT, MonsterType.WILL_O_WISP ->
                     if (level <= 2) 2 else 1
                 MonsterType.DIREWOLF, MonsterType.THORNHOUND, MonsterType.DEMON_SPIDER, MonsterType.CRYPT_SPIDER, MonsterType.BOG_TOAD ->

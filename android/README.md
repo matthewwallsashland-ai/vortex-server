@@ -1247,3 +1247,6 @@ Named telegraphed specials for all monsters: slams/quakes, wails/roars/songs (sl
 ## v9.08 — More monsters and a new boss per map
 New monsters: Crypt Keeper, Bone Chimera, Soul Reaper (Graveyard); Dire Stag, Mossback Turtle, Nightmare Unicorn (Dark Forest); Lava Serpent (Ashen); Frost Giant (Frozen); Kraken Horror (Sunken); Haunted Bride (Manor). New bosses: Grave Titan, Ancient Treant, Phoenix, Glacier Dragon, Leviathan, Vampire Lord — each in its map's boss roll with boss loot.
 
+
+## v9.09 — Dark Forest spawn fix
+Thornback Boar, Swamp Lurker, Dire Stag, Mossback Turtle and Nightmare Unicorn added to the Dark Forest spawn table.
