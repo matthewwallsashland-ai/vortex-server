@@ -2909,6 +2909,169 @@ class GameView(context: Context) : View(context) {
         }
     }
     private var armorPick = 0   // v7.56 armor lists: 0 CHEST .. 6 SHIELD
+
+    // v9.19 armor overhaul state
+    private val armorMastery919: MutableMap<String, Int> = HashMap<String, Int>().also { m ->
+        prefs.getString("armor_mastery919", null)?.split(",")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { m[e.substring(0, i)] = it }
+        }
+    }
+    private var legendaryArmor919: String = prefs.getString("legendary_armor919", "") ?: ""
+    private var legendaryArmorPiece919: String = prefs.getString("legendary_armor_piece919", "") ?: ""
+    private var overcharge919 = 0f
+    private var unbreakableCd919 = 0f
+    private var phoenixCd919 = 0f
+    private var reactiveInvuln919 = 0f
+    private var armorTick919 = 0f
+    private var armorGuard919 = false   // recursion guard for nova/aura damage
+    private fun armorMasteryLv919(w: Int) = if (w in 1..3) ArmorMastery919.levelForXp(armorMastery919[w.toString()] ?: 0) else 0
+    /** Dominant worn weight: chest weight if worn, else the most common body-piece weight (heavier wins ties). */
+    private fun dominantArmorWeight919(): Int {
+        equippedArmor?.takeIf { !it.isNone && it.weight in 1..3 }?.let { return it.weight }
+        val counts = (1..3).map { w -> w to setCount(w) }.filter { it.second > 0 }
+        return counts.maxWithOrNull(compareBy({ it.second }, { it.first }))?.first ?: 0
+    }
+    private fun gainArmorMastery919(amt: Int) {
+        val w = dominantArmorWeight919(); if (w == 0 || amt <= 0) return
+        val before = armorMasteryLv919(w)
+        armorMastery919[w.toString()] = (armorMastery919[w.toString()] ?: 0) + amt
+        val after = armorMasteryLv919(w)
+        if (after > before) {
+            val bonus = when (w) {
+                1 -> "+dodge, +move speed"; 2 -> "+block"; else -> "+damage reduction, resist holds/slows"
+            }
+            addChat(ArmorMastery919.weightName(w) + " ARMOR MASTERY Lv" + after + "! " + bonus + ".", Color.rgb(0x7F, 0xDB, 0xFF))
+            floatTexts.add(FloatText(hx, hz - 120f, ArmorMastery919.weightName(w).uppercase() + " ARMOR MASTERY " + after, 1.8f, Color.rgb(0x7F, 0xDB, 0xFF), true))
+            sound.play("levelup", 0.7f); saveGear()
+        }
+    }
+    private fun armorElement919() = equippedArmor?.takeIf { !it.isNone }?.let { ArmorMastery919.elementFor(it) }
+    private fun legendaryArmor919Obj() =
+        if (legendaryArmorPiece919.isNotEmpty() && bodyPieces().any { it.name == legendaryArmorPiece919 })
+            ArmorMastery919.LEGENDARIES.firstOrNull { it.name == legendaryArmor919 } else null
+    private fun announceArmor919(a: Armor) {
+        if (a.isNone || a.focus) return
+        val el = if (a.slot == ArmorSlot.CHEST) ArmorMastery919.elementFor(a) else null
+        val w = dominantArmorWeight919()
+        val setTxt = if (w > 0 && setCount(w) >= 2) " · " + ArmorRules.setName(w) + " set " + setCount(w) + "/6: " + ArmorMastery919.setPowerText(w, setCount(w)) else ""
+        addChat(a.label + (el?.let { " · " + it.name + " element (" + it.desc + ")" } ?: "") +
+            (legendaryArmor919Obj()?.let { " · LEGENDARY " + it.name } ?: "") +
+            (if (w > 0) " · " + ArmorMastery919.weightName(w) + " Armor Mastery Lv" + armorMasteryLv919(w) else "") + setTxt,
+            Color.rgb(0x7F, 0xDB, 0xFF))
+    }
+    private fun maybeLegendaryArmor919(bossKill: Boolean) {
+        if (legendaryArmor919.isNotEmpty()) return   // never overwritten
+        val chest = equippedArmor?.takeIf { !it.isNone } ?: bodyPieces().firstOrNull() ?: return
+        val chance = ArmorMastery919.LEGENDARY_CHANCE * (if (bossKill) 10f else 1f)
+        if (Random.nextFloat() >= chance) return
+        val leg = ArmorMastery919.LEGENDARIES[Random.nextInt(ArmorMastery919.LEGENDARIES.size)]
+        legendaryArmor919 = leg.name
+        legendaryArmorPiece919 = chest.name   // bound to this piece
+        addChat("LEGENDARY ARMOR! Your " + chest.label + " becomes " + leg.name + ", " + leg.title + " — " + leg.desc + ".", Color.rgb(0xFF, 0xD7, 0x00))
+        floatTexts.add(FloatText(hx, hz - 140f, "LEGENDARY " + leg.name.uppercase(), 2.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
+        spawnRing(hx, hz, Color.rgb(0xFF, 0xD7, 0x00), 260f)
+        sound.play("levelup", 1f); saveGear()
+    }
+    /** AoE around the hero from armor effects (nova, spikes, aura). Guarded against recursion. */
+    private fun armorAoe919(radius: Float, dmg: Int, knock: Float, color: Int, label: String) {
+        if (armorGuard919 || dmg <= 0) return
+        armorGuard919 = true
+        try {
+            spawnRing(hx, hz, color, radius)
+            spawnBurst(hx, hz - 20f, color, 20, 320f)
+            if (label.isNotEmpty()) floatTexts.add(FloatText(hx, hz - 110f, label, 1.4f, color, true))
+            for (c in crawlers.toList()) if (c.hp > 0 && c.hiddenT <= 0f &&
+                WeaponMastery917.dist(hx, hz, c.x, c.y) <= radius && hasLineOfSight(hx, hz, c.x, c.y))
+                damageCrawler(c, dmg, false, hx, hz, knockMult = knock, area = true)
+        } finally { armorGuard919 = false }
+    }
+    /** Elemental + legendary on-attacker effects when a hit lands on the hero. */
+    private fun armorOnHit919(src: Crawler?, dmg: Int) {
+        val el = armorElement919()
+        if (el != null && src != null && aliveMonster(src)) {
+            spawnBurst(src.x, src.y - 20f, el.color, 8, 200f)
+            val refl = max(1, dmg / 4 + level / 2)
+            when (el.name) {
+                "Ember" -> { src.bleedT = max(src.bleedT, 2.5f); src.bleedLv = max(src.bleedLv, 3) }
+                "Frost", "Time" -> src.slowT = max(src.slowT, if (el.name == "Time") 3f else 2f)
+                "Storm" -> if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, refl + 2))
+                "Venom" -> poisonMonster(src, level)
+                "Radiant" -> if (isUndead(src) && pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, refl * 2))
+                "Void", "Ash" -> src.nextAttackDisadv = true
+                "Thunder", "Tide" -> { val d = WeaponMastery917.dist(hx, hz, src.x, src.y).coerceAtLeast(1f)
+                    src.x += (src.x - hx) / d * 90f; src.y += (src.y - hz) / d * 90f
+                    val (wx, wy) = pushOutWalls(src.x, src.y, CRAWLER_R); src.x = wx; src.y = wy
+                    if (el.name == "Tide") src.slowT = max(src.slowT, 1.5f) }
+                "Necrotic" -> { if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, refl))
+                    if (!dead) heroHp = min(maxHp(), heroHp + max(1, refl / 2)) }
+                "Blood" -> { src.bleedT = max(src.bleedT, 3f); src.bleedLv = max(src.bleedLv, 3) }
+                "Glass" -> if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, refl))
+                "Thorn" -> src.rootT = max(src.rootT, 1.2f)
+                "Shadow" -> src.stunT = max(src.stunT, 0.6f)
+                "Luck" -> if (Random.nextFloat() < 0.15f) { coins += 3 + level
+                    floatTexts.add(FloatText(hx, hz - 80f, "+" + (3 + level) + "c", 1f, el.color, false)) }
+            }
+            floatTexts.add(FloatText(src.x, src.y - 62f, el.name.uppercase() + " ARMOR", 0.8f, el.color, false))
+        }
+        val leg = legendaryArmor919Obj()
+        if (leg != null && src != null && aliveMonster(src)) {
+            when (leg.name) {
+                "Winterheart Aegis" -> { src.slowT = max(src.slowT, 3.5f); src.stunT = max(src.stunT, 0.8f) }
+                "Emberlord Plate" -> { src.bleedT = max(src.bleedT, 3.5f); src.bleedLv = max(src.bleedLv, 4) }
+                "Stormcaller Mail" -> if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, max(2, dmg / 2)))
+                "Voidmaw Carapace" -> { src.nextAttackDisadv = true
+                    val d = WeaponMastery917.dist(hx, hz, src.x, src.y).coerceAtLeast(1f)
+                    src.x += (hx - src.x) / d * 70f; src.y += (hz - src.y) / d * 70f
+                    val (wx, wy) = pushOutWalls(src.x, src.y, CRAWLER_R); src.x = wx; src.y = wy }
+            }
+        }
+    }
+    /** Reactive armor proc + overcharge build on a landed hit. */
+    private fun armorReactive919(dmg: Int) {
+        if (bodyPieces().isEmpty()) return
+        overcharge919 += 6f + dmg * 0.8f
+        if (overcharge919 >= ArmorMastery919.OVERCHARGE_MAX) {
+            overcharge919 = 0f
+            val el = armorElement919()
+            armorAoe919(300f, max(4, 6 + level * 2 + armorMasteryLv919(dominantArmorWeight919())), 2.6f,
+                el?.color ?: Color.rgb(0x7F, 0xDB, 0xFF), "ARMOR NOVA!")
+            addChat("Overcharge full — Armor Nova!", Color.rgb(0x7F, 0xDB, 0xFF))
+            sound.play("levelup", 0.8f, 0.8f)
+        } else if (overcharge919 >= 75f && overcharge919 - (6f + dmg * 0.8f) < 75f) {
+            floatTexts.add(FloatText(hx, hz - 95f, "OVERCHARGE " + overcharge919.toInt() + "%", 0.9f, Color.rgb(0x7F, 0xDB, 0xFF), false))
+        }
+        if (Random.nextFloat() >= ArmorMastery919.REACTIVE_CHANCE) return
+        when (Random.nextInt(4)) {
+            0 -> armorAoe919(200f, max(2, 3 + level), 1.4f, Color.rgb(0xC8, 0xCC, 0xD8), "SPIKE BURST!")
+            1 -> armorAoe919(260f, max(1, 2 + level / 2), 3.2f, Color.rgb(0xFF, 0xC0, 0x40), "SHOCKWAVE!")
+            2 -> { reactiveInvuln919 = max(reactiveInvuln919, 1.2f)
+                floatTexts.add(FloatText(hx, hz - 100f, "AEGIS PULSE!", 1.1f, Color.WHITE, true))
+                spawnRing(hx, hz, Color.WHITE, 150f) }
+            else -> { val heal = max(2, maxHp() / 20); if (!dead) heroHp = min(maxHp(), heroHp + heal)
+                floatTexts.add(FloatText(hx, hz - 100f, "MENDING ARMOR +" + heal, 1.1f, Color.rgb(0x66, 0xFF, 0x99), true)) }
+        }
+    }
+    /** Per-second armor tick: Chain thorns aura, Radiant/Dawnbreaker slow heal. Called from updateSkills. */
+    private fun armorTick919(dt: Float) {
+        if (unbreakableCd919 > 0f) unbreakableCd919 -= dt
+        if (phoenixCd919 > 0f) phoenixCd919 -= dt
+        if (reactiveInvuln919 > 0f) reactiveInvuln919 -= dt
+        armorTick919 += dt
+        if (armorTick919 < 1f) return
+        armorTick919 -= 1f
+        if (dead || state != GameState.ARENA) return
+        val chainDmg = ArmorMastery919.thornsAuraDmg(setCount(2), level)
+        if (chainDmg > 0) armorAoe919(190f, chainDmg, 0.6f, Color.rgb(0xB0, 0xA8, 0x98), "")
+        val leg = legendaryArmor919Obj()
+        if (armorElement919()?.name == "Radiant" || leg?.name == "Dawnbreaker Vestments") {
+            if (heroHp < maxHp()) heroHp = min(maxHp(), heroHp + 1)
+            if (leg?.name == "Dawnbreaker Vestments") {
+                armorGuard919 = true
+                try { for (c in crawlers.toList()) if (c.hp > 0 && isUndead(c) && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 220f)
+                    damageCrawler(c, max(1, 2 + level / 2), false, hx, hz, area = true) } finally { armorGuard919 = false }
+            }
+        }
+    }
     // v7.54: gear levels (+0..+10) per owned item, saved as
     // "gear_levels" = "W:LONGSWORD:4,A:PLATE:2" (an old save: all +0).
     private val gearLevels: MutableMap<String, Int> = HashMap<String, Int>().also { m ->
@@ -4317,6 +4480,9 @@ class GameView(context: Context) : View(context) {
             .putString("offhand_weapon917", offhand917?.name)
             .putString("legendary917", legendary917)
             .putString("legendary_weapon918", legendaryWeapon918)
+            .putString("armor_mastery919", armorMastery919.entries.joinToString(",") { it.key + ":" + it.value })
+            .putString("legendary_armor919", legendaryArmor919)
+            .putString("legendary_armor_piece919", legendaryArmorPiece919)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -12575,7 +12741,8 @@ class GameView(context: Context) : View(context) {
     private fun gearBlockPm(): Int {
         val pieces = bodyPieces().map { it.weight to armorLevel(it) }
         val setPm = (1..3).sumOf { ArmorRules.setBlockPm(it, setCount(it)) } + setT().blockPm   // v8.45
-        return min(750, EnchantRules.blockWithWardingPm(ArmorRules.blockPm(pieces, shieldBlockLv(), setPm), ench("WARDING")) + giArmorAffix(GearLootRules.A_BLOCK) * 10)   // v8.38 affix: +1% block = 10 pm
+        return min(750, EnchantRules.blockWithWardingPm(ArmorRules.blockPm(pieces, shieldBlockLv(), setPm), ench("WARDING")) + giArmorAffix(GearLootRules.A_BLOCK) * 10 +
+            (if (dominantArmorWeight919() == 2) ArmorMastery919.mediumBlockPm(armorMasteryLv919(2)) else 0))   // v8.38 affix; v9.19 Medium mastery
     }
     private fun attackSpeedCut(): Float {
         val g = pieceIn(ArmorSlot.GLOVES)
@@ -12587,7 +12754,8 @@ class GameView(context: Context) : View(context) {
         val runic = if (b == Armor.RUNIC_BOOTS) 0.005f else 0f
         return (EnchantRules.fleetMult(ench("FLEET")) - 1f) + (if (b == null) 0f else ArmorRules.bootsSpeed(b.weight, armorLevel(b))) +
             runic + ArmorUpgradeRules.agilityMoveBonus(totalEquippedArmorStat(ArmorStat.AGILITY)) +
-            (1..3).map { ArmorRules.setMove(it, setCount(it)) }.sum()
+            (1..3).map { ArmorRules.setMove(it, setCount(it)) }.sum() +
+            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightMove(armorMasteryLv919(1)) else 0f)   // v9.19 Light mastery
     }   // v8.44 final clamp below
     private fun pctText(f: Float) = ArmorRules.fmtPm(Math.round(f * 1000f))
     /** What a non-chest piece does at a level, for the gear rows. */
@@ -13934,6 +14102,7 @@ class GameView(context: Context) : View(context) {
             // if the same copy sat in another slot, clear it
             for (k in gearEq.keys.toList()) if (gearEq[k] == g.id) gearEq.remove(k)
             gearEq[slot] = g.id
+            announceArmor919(a)   // v9.19
             maxHpChanged(oldMaxE)
             curMagic = min(curMagic, magicPool())
         }
@@ -13989,6 +14158,7 @@ class GameView(context: Context) : View(context) {
         else if (a.slot == ArmorSlot.CHEST) equippedArmor = if (a.isNone) null else a
         // v7.56: a helm, gloves, legs, boots or cloak: tap the one you wear to take it off.
         else if (equippedPieces[a.slot] == a) equippedPieces.remove(a.slot) else equippedPieces[a.slot] = a
+        if (isEquippedArmor(a)) announceArmor919(a)   // v9.19
         maxHpChanged(oldMaxE)
         curMagic = min(curMagic, magicPool())
         saveGear()
@@ -16663,7 +16833,8 @@ class GameView(context: Context) : View(context) {
     /** Evasion: a hit that would have landed is dodged. */
     private fun evaded(): Boolean {
         var ch = PassiveRules.evasionChance(passiveSkillLv(SkillType.EVASION))
-        val agiDodge = ArmorUpgradeRules.agilityDodgeChance(totalEquippedArmorStat(ArmorStat.AGILITY)) + (if (equippedArmor == Armor.SHADOW_TUNIC) 0.04f else 0f) + setT().dodgePct / 100f   // v8.45
+        val agiDodge = ArmorUpgradeRules.agilityDodgeChance(totalEquippedArmorStat(ArmorStat.AGILITY)) + (if (equippedArmor == Armor.SHADOW_TUNIC) 0.04f else 0f) + setT().dodgePct / 100f +
+            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(armorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
         if (agiDodge > 0f) ch = 1f - (1f - ch) * (1f - agiDodge.coerceAtMost(0.50f))
         if (pbHasteT > 0f) ch = 1f - (1f - ch) * (1f - PotionBarRules.evadeChance(pbHasteTier))   // v8.04 Evasion potion
         if (ch <= 0f || Random.nextFloat() >= ch) return false
@@ -16959,6 +17130,7 @@ class GameView(context: Context) : View(context) {
      *  buffs' looks. Called once a frame in the arena. */
     private fun updateSkills(dt: Float) {
         invulnT -= dt
+        armorTick919(dt)   // v9.19 set aura, heals, cooldowns
         if (warCryT > 0f) {
             warCryT -= dt
             warCrySparkAcc += dt
@@ -17555,6 +17727,29 @@ class GameView(context: Context) : View(context) {
         if (raw <= 0) return 0
         // v8.01 invisibility potion: monsters cannot find you.
         if (pbInvisT > 0f) { hitNegated = true; return 0 }
+        // v9.19 reactive invulnerability (Aegis Pulse)
+        if (reactiveInvuln919 > 0f) { hitNegated = true; return 0 }
+        // v9.19 Leather set: Shadow Step negates the hit and blinks aside
+        val shadowChance = ArmorMastery919.shadowStepChance(setCount(1))
+        if (shadowChance > 0f && Random.nextFloat() < shadowChance) {
+            hitNegated = true
+            dashGhosts.add(DashGhost(hx, hz, facing, 0.35f)); while (dashGhosts.size > 8) dashGhosts.removeAt(0)
+            val side = if (Random.nextBoolean()) 1f else -1f
+            hx += cos(facing + 1.57f * side) * 90f; hz += sin(facing + 1.57f * side) * 90f
+            val (swx, swz) = pushOutWalls(hx, hz, HERO_R); hx = swx; hz = swz
+            netText(FloatText(hx, hz - 70f, "SHADOW STEP", 0.9f, Color.rgb(0x80, 0x70, 0xB0), true))
+            fxBurst(hx, hz, 10, 180f, 0.35f, 4f, Color.rgb(0x80, 0x70, 0xB0), 2, drag = 4f)
+            gainArmorMastery919(2)
+            return 0
+        }
+        // v9.19 legendary Aegis of the Hollow King: chance to fully negate
+        if (legendaryArmor919Obj()?.name == "Aegis of the Hollow King" && Random.nextFloat() < 0.12f) {
+            hitNegated = true
+            netText(FloatText(hx, hz - 70f, "HOLLOW AEGIS", 0.9f, Color.rgb(0xFF, 0xD7, 0x00), true))
+            spawnRing(hx, hz, Color.rgb(0xFF, 0xD7, 0x00), 140f)
+            gainArmorMastery919(2)
+            return 0
+        }
         // v7.55 Second Wind's shield.
         if (windShieldT > 0f) { hitNegated = true; return 0 }
         // 0. v7.47 Divine Shield: nothing gets through.
@@ -17631,6 +17826,16 @@ class GameView(context: Context) : View(context) {
         // 4b2. v8.30 armor Defense % damage reduction (capped at 50%).
         val armDefPct = ArmorUpgradeRules.defenseCutPct(totalEquippedArmorStat(ArmorStat.DEFENSE))
         if (armDefPct > 0 && dmg > 1) dmg = max(1, (dmg * (100 - armDefPct) + 50) / 100)
+        // v9.19 Heavy mastery damage reduction
+        if (dominantArmorWeight919() == 3) {
+            val heavyCut = ArmorMastery919.heavyCutPct(armorMasteryLv919(3))
+            if (heavyCut > 0 && dmg > 1) dmg = max(1, (dmg * (100 - heavyCut) + 50) / 100)
+        }
+        // v9.19 elemental armor resist (matching element; Emberlord Plate resists fire)
+        val el919 = armorElement919()
+        if (dmg > 1 && elem != 0 && ((el919 != null && el919.resistElem == elem) ||
+                (elem == 1 && legendaryArmor919Obj()?.name == "Emberlord Plate")))
+            dmg = max(1, (dmg * (100 - ArmorMastery919.ELEM_RESIST_PCT) + 50) / 100)
         // 4c. v7.55 enchantments: wards, Bulwark, a friend's Guardian.
         if (elem == 1) dmg = EnchantRules.wardDamage(dmg, ench("FIRE_WARD"))
         if (elem == 2) dmg = EnchantRules.wardDamage(dmg, ench("FROST_WARD"))
@@ -17721,11 +17926,33 @@ class GameView(context: Context) : View(context) {
             pbShield -= soak
             dmg -= soak
         }
+        // v9.19 Plate set Unbreakable / Phoenix Mantle: absorb a killing blow
+        if (dmg > 0 && heroHp - dmg < 1 && setCount(3) >= 2 && unbreakableCd919 <= 0f) {
+            dmg = max(0, heroHp - 1)
+            unbreakableCd919 = ArmorMastery919.unbreakableCd(setCount(3))
+            reactiveInvuln919 = max(reactiveInvuln919, 1.5f)
+            netText(FloatText(hx, hz - 90f, "UNBREAKABLE!", 1.4f, Color.rgb(0xC8, 0xCC, 0xD8), true))
+            addChat("Unbreakable! Your plate absorbs the killing blow.", Color.rgb(0xC8, 0xCC, 0xD8))
+            spawnRing(hx, hz, Color.rgb(0xC8, 0xCC, 0xD8), 220f); sound.play("parry", 1f, 0.7f)
+        } else if (dmg > 0 && heroHp - dmg < 1 && legendaryArmor919Obj()?.name == "Phoenix Mantle" && phoenixCd919 <= 0f) {
+            dmg = max(0, heroHp - max(1, maxHp() / 2))
+            phoenixCd919 = ArmorMastery919.PHOENIX_CD
+            reactiveInvuln919 = max(reactiveInvuln919, 2f)
+            netText(FloatText(hx, hz - 90f, "PHOENIX MANTLE!", 1.4f, Color.rgb(0xFF, 0x6B, 0x30), true))
+            addChat("Phoenix Mantle! You rise from the ashes at half HP.", Color.rgb(0xFF, 0x6B, 0x30))
+            spawnRing(hx, hz, Color.rgb(0xFF, 0x6B, 0x30), 260f); sound.play("levelup", 1f)
+        }
         // v8.01 thorns potion: a melee attacker takes damage back.
         if (pbThornsT > 0f && kind == HIT_MELEE && src != null && dmg > 0 && src.hp > 0) {
             damageCrawler(src, max(1, (dmg * PotionBarRules.thornsFrac(pbThornsTier)).toInt()), false, hx, hz, area = true)
         }
         heroHp -= dmg
+        // v9.19: armor mastery, elemental/legendary attacker effects, reactive proc, overcharge
+        if (dmg > 0 && !dead) {
+            gainArmorMastery919(1 + dmg / 10)
+            armorOnHit919(src, dmg)
+            armorReactive919(dmg)
+        }
         return dmg
     }
 
@@ -25630,6 +25857,9 @@ class GameView(context: Context) : View(context) {
             if (!netHost() || state == GameState.ARENA) kills++
             sound.play("death", 0.8f)
             if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
+            // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
+            if (!ally) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
+                if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
             // v9.12: PvM/Invasion XP shared by everyone; FFA XP only to the killer
             if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || netHitFrom.isEmpty() || netHitFrom == online.myId) addXp(killXp(c))
             // Lifedrinker: when you kill with this weapon,
@@ -26241,7 +26471,8 @@ class GameView(context: Context) : View(context) {
         if ((dead || menuOpen) && netHost() && remotes.isNotEmpty()) { joy.clear(); attackPointer = -1 }
         else if (dead || menuOpen) return
         // v7.41 Resilience: holds, slows and blindness run out faster.
-        val resil = resilienceRate()
+        val resil = resilienceRate() * (1f + if (dominantArmorWeight919() == 3)
+            ArmorMastery919.heavyKnockResist(armorMasteryLv919(3)) else 0f)   // v9.19 Heavy mastery
         heldT -= dt * resil
         slowedT -= dt * resil
         blindedT -= dt * resil

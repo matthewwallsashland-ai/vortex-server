@@ -1282,3 +1282,6 @@ Higher-level monsters give much more XP (+25% per level above you, up to 3x), lo
 
 ## v9.18 — Weapon fixes
 Off-hand hits deal half damage (was quarter — halved twice). A legendary is bound to the weapon that earned it, only works while that weapon is equipped, and is never overwritten by a later proc. Weapon mastery +5 and the legendary roll now credit only actual weapon kills, not spell or ally kills.
+
+## v9.19 — Armor overhaul
+Armor mastery per weight (Light/Medium/Heavy, 0-20, from taking hits and kills): Light +dodge/+move speed, Medium +block, Heavy +damage reduction and hold/slow resist. Set powers at 2/4/6 matching pieces: Leather Shadow Step (negate + blink aside), Chain Thorns Aura, Plate Unbreakable (absorb a killing blow). Elemental chest armor (shard affinities): matching-element resist plus attacker effects (burn, slow, zap, poison, radiant heal, weaken, knockback, drain, bleed, shards, blind, root, stun, luck coins). Reactive armor: 15% on hit — spike burst, shockwave, Aegis Pulse invulnerability, or mending heal. Overcharge meter builds on hits; full = Armor Nova AoE + knockback. Legendary armor (8 named, bound to its piece, never overwritten): Aegis of the Hollow King, Phoenix Mantle (revive at half HP), Winterheart Aegis, Emberlord Plate, Stormcaller Mail, Soulreaper Shroud, Dawnbreaker Vestments, Voidmaw Carapace. No durability.
