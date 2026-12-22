@@ -2841,6 +2841,42 @@ class GameView(context: Context) : View(context) {
      *  CINDER, LIFEDRINKER, DOOMBLADE, or HEADSMAN.
      *  One at a time; buying a new one replaces it. */
     private var weaponEnchant = prefs.getString("weapon_enchant", "NONE") ?: "NONE"
+    // v9.17 weapon overhaul state
+    private val mastery917: MutableMap<String, Int> = HashMap<String, Int>().also { m ->
+        prefs.getString("weapon_mastery917", null)?.split(",")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { m[e.substring(0, i)] = it }
+        }
+    }
+    private var offhand917: Weapon? = prefs.getString("offhand_weapon917", null)?.let { runCatching { Weapon.valueOf(it) }.getOrNull() }
+    private var legendary917: String = prefs.getString("legendary917", "") ?: ""
+    private var attackCount917 = 0
+    private var combo917 = 0
+    private var lastSwing917 = -99f
+    private var swingSpecial917 = false
+    private var swingCombo917 = 0
+    private var inSwing917 = false
+    private var offhandActive917 = false
+    private fun masteryLv917(kind: WeaponKind) = WeaponMastery917.levelForXp(mastery917[kind.name] ?: 0)
+    private fun gainMastery917(kind: WeaponKind, amt: Int) {
+        val before = masteryLv917(kind)
+        mastery917[kind.name] = (mastery917[kind.name] ?: 0) + amt
+        val after = masteryLv917(kind)
+        if (after > before) {
+            addChat(kind.name + " MASTERY Lv" + after + "! +" + WeaponMastery917.dmgBonus(after) + " dmg, faster attacks. Special: " + WeaponMastery917.specialName(kind), Color.rgb(0xFF, 0xD7, 0x00))
+            floatTexts.add(FloatText(hx, hz - 120f, kind.name + " MASTERY " + after, 1.8f, Color.rgb(0xFF, 0xD7, 0x00), true))
+            sound.play("levelup", 0.7f); saveGear()
+        }
+    }
+    private fun element917(w: Weapon) = WeaponMastery917.elementFor(w)
+    private fun legendary917Obj() = WeaponMastery917.LEGENDARIES.firstOrNull { it.name == legendary917 }
+    private fun ensureOffhand917() {
+        val w = weapon ?: return
+        if (w.heavy || w.kind == WeaponKind.SHIELD) return
+        if (offhand917 == null || offhand917 == w) {
+            offhand917 = Weapon.values().firstOrNull { it.name in ownedWeapons && it != w && !it.ranged && !it.heavy && it.kind != WeaponKind.SHIELD }
+            if (offhand917 != null) addChat("Dual wield: off-hand " + offhand917!!.label + " (half damage, no stat). Equip a new weapon to swap it in.", Color.rgb(0xC0, 0xE0, 0xFF))
+        }
+    }
 
     /** How many potions you can carry in total. */
     private fun potionCapacity() = 100   // v8.48 (was 6)
@@ -3437,7 +3473,9 @@ class GameView(context: Context) : View(context) {
         var lastHit: Crawler? = null,
         var returning: Boolean = false,
         var dmgScale: Float = 1f,
-        var statScale: Float = 1f
+        var statScale: Float = 1f,
+        var special917: Boolean = false,
+        var combo917: Int = 0
     )
     private val bolts = mutableListOf<Bolt>()
 
@@ -4270,6 +4308,9 @@ class GameView(context: Context) : View(context) {
                 }
             }
             .putString("weapon_enchant", weaponEnchant)
+            .putString("weapon_mastery917", mastery917.entries.joinToString(",") { it.key + ":" + it.value })
+            .putString("offhand_weapon917", offhand917?.name)
+            .putString("legendary917", legendary917)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -13868,8 +13909,12 @@ class GameView(context: Context) : View(context) {
         if (g.isWeapon) {
             val w = giWeaponOf(g) ?: return
             if (weaponLocked(w) && w != weapon) { sound.play("error", 0.6f); addChat("Can't equip " + w.label + ": " + weaponLockReason(w), Color.rgb(0xFF, 0x88, 0x66)); return }
+            val prev917 = weapon
             weapon = w
             fistsOnly = false
+            if (prev917 != null && prev917 != w && !prev917.ranged && !prev917.heavy && prev917.kind != WeaponKind.SHIELD) offhand917 = prev917
+            if (offhand917 == w) offhand917 = null
+            addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
             if (w == Weapon.SHIELD) equippedShield = null
             gearEq["W"] = g.id
         } else {
@@ -13914,8 +13959,12 @@ class GameView(context: Context) : View(context) {
             coins -= w.price
             ownedWeapons.add(w.name)
         }
+        val prev917b = weapon
         weapon = w
         fistsOnly = false   // v8.12
+        if (prev917b != null && prev917b != w && !prev917b.ranged && !prev917b.heavy && prev917b.kind != WeaponKind.SHIELD) offhand917 = prev917b
+        if (offhand917 == w) offhand917 = null
+        addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
         // Picking up the Shield weapon means putting down
         // any book shield you were wearing.
         if (w == Weapon.SHIELD) equippedShield = null
@@ -14143,7 +14192,7 @@ class GameView(context: Context) : View(context) {
     private fun weaponEffectiveRange(w: Weapon): Float =
         if (weapon == null) w.range else WeaponUpgradeRules.applyRange(w.range, weaponStatEff(w, WeaponStat.RANGE)) * (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_RANGE) else 0) / 100f)   // v8.38 affix
     private fun weaponEffectiveCooldown(w: Weapon): Float =
-        if (weapon == null) w.cooldown else WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED)) / (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_SPEED) else 0) / 100f)   // v8.38 affix
+        (if (weapon == null) w.cooldown else WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED)) / (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_SPEED) else 0) / 100f)) / WeaponMastery917.speedMult(masteryLv917(w.kind))   // v8.38 affix; v9.17 mastery speed
 
     /** Total equipped weapon rune stat bonus on this weapon across all 6 stats (display summary). */
     private fun weaponRuneBonus(w: Weapon): Int =
@@ -25418,7 +25467,14 @@ class GameView(context: Context) : View(context) {
             val n = elemAdd * runeT.elemPm[RuneForgeRules.E_SHADOW] / max(1, runeT.elemTotalPm) * RuneForgeRules.SHADOW_HEAL_PM / 1000
             if (n > 0) heroHp = min(maxHp(), heroHp + n)
         }
-        val dmg = gearDmg(w, dmg0 + elemAdd + critAdd) + (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + (if (!w.ranged || true) setT().weaponDamage else 0)   // v8.38 affix; v8.45 Vanguard
+        var dmg917 = dmg0 + elemAdd + critAdd
+        if (inSwing917 && (w == weapon || offhandActive917)) {
+            dmg917 += WeaponMastery917.dmgBonus(masteryLv917(w.kind))
+            dmg917 = max(1, (dmg917 * WeaponMastery917.comboMult(swingCombo917)).toInt())
+            if (swingSpecial917 && !offhandActive917) dmg917 = max(1, (dmg917 * WeaponMastery917.specialMult(masteryLv917(w.kind))).toInt())
+            if (offhandActive917) dmg917 = max(1, dmg917 / 2)
+        }
+        val dmg = gearDmg(w, dmg917) + (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + (if (!w.ranged || true) setT().weaponDamage else 0)   // v8.38 affix; v8.45 Vanguard
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
         // v7.37: the damageCrawler call that follows is a
@@ -25517,6 +25573,7 @@ class GameView(context: Context) : View(context) {
         // v7.47 Wither: more damage from everything.
         totalDmg = witherMult(c, totalDmg)
         totalDmg = bossTaken(c, totalDmg)   // v7.65 wyrm in the air / landed, colossus kneeling
+        if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit)   // v9.17 element + legendary crit
         c.hp -= totalDmg
         c.flash = time
         if (envenom && c.hp > 0) applyPoison(c)
@@ -25536,7 +25593,7 @@ class GameView(context: Context) : View(context) {
         val dx = c.x - fromX
         val dy = c.y - fromY
         val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
-        val knock = (if (crit) 36f else 24f) * knockMult
+        val knock = (if (crit) 36f else 24f) * knockMult * (if (inSwing917 && swingCombo917 % 3 == 0 && swingCombo917 > 0) 1.8f else 1f)   // v9.17 combo knockback
         c.x += dx / d * knock
         c.y += dy / d * knock
         // A knockback never shoves a monster through a wall.
@@ -25565,6 +25622,7 @@ class GameView(context: Context) : View(context) {
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
             if (!netHost() || state == GameState.ARENA) kills++
             sound.play("death", 0.8f)
+            if (!ally) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.17
             // v9.12: PvM/Invasion XP shared by everyone; FFA XP only to the killer
             if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || netHitFrom.isEmpty() || netHitFrom == online.myId) addXp(killXp(c))
             // Lifedrinker: when you kill with this weapon,
@@ -25755,7 +25813,8 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun meleeHit(w: Weapon) {
-        val wRange = weaponEffectiveRange(w)
+        val combo917Hit = inSwing917 && swingCombo917 % 3 == 0 && swingCombo917 > 0
+        val wRange = weaponEffectiveRange(w) * (if (combo917Hit) 1.3f else 1f)   // v9.17 combo reach
         val inArc = mutableListOf<Crawler>()
         for (c in crawlers) {
             if (c.hiddenT > 0f) continue
@@ -25766,7 +25825,7 @@ class GameView(context: Context) : View(context) {
             // No swinging through a wall.
             if (!hasLineOfSight(hx, hz, c.x, c.y)) continue
             // v7.94: every monster in reach and in the frontal sweep (220 degrees, 110 each side of the facing) is struck, each with its own roll.
-            if (CasterRules.inMeleeSweep(dx, dy, facing, wRange + CRAWLER_R, w.sweepDeg)) {
+            if (CasterRules.inMeleeSweep(dx, dy, facing, wRange + CRAWLER_R, w.sweepDeg + (if (combo917Hit) 70f else 0f))) {   // v9.17 combo arc
                 inArc.add(c)
             }
         }
@@ -25868,6 +25927,18 @@ class GameView(context: Context) : View(context) {
         // on the same targets the main swing struck.
         if (w.double) {
             for (c in struck) damageCrawler(c, 1, false, hx, hz)   // v8.32: second strike 2 -> 1
+        }
+        // v9.17 dual wield: off-hand auto-hit, half damage, no stat modifier
+        val off917 = offhand917
+        if (off917 != null && off917 != w && !w.heavy && w.kind != WeaponKind.SHIELD && struck.isNotEmpty()) {
+            offhandActive917 = true
+            for (c in struck.toList()) if (c.hp > 0) {
+                rollAttack(off917, crawlerAc(c), blindedT > 0f, 0.5f, 0f)?.let { (dmg, crit) ->
+                    floatTexts.add(FloatText(c.x, c.y - 84f, "OFF-HAND", 0.7f, Color.rgb(0xC0, 0xE0, 0xFF), false))
+                    damageCrawler(c, dmg, crit, hx, hz)
+                }
+            }
+            offhandActive917 = false
         }
     }
 
@@ -26000,12 +26071,108 @@ class GameView(context: Context) : View(context) {
         }
     }
 
+
+    // ================= v9.17 weapon overhaul =================
+    /** Elemental on-hit + legendary crit effect. Returns bonus damage. */
+    private fun elementHit917(c: Crawler, dmg: Int, crit: Boolean): Int {
+        val w = heldWeapon(); val el = element917(w)
+        var bonus = max(1, dmg / 5)
+        spawnBurst(c.x, c.y - 20f, el.color, 8, 200f)
+        when (el.name) {
+            "Ember" -> { c.bleedT = max(c.bleedT, 2f); c.bleedLv = max(c.bleedLv, 2) }
+            "Frost", "Time" -> c.slowT = max(c.slowT, if (el.name == "Time") 3f else 2f)
+            "Storm" -> {
+                val other = crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 260f }.minByOrNull { WeaponMastery917.dist(c.x, c.y, it.x, it.y) }
+                if (other != null) { other.hp = max(1, other.hp - bonus); spawnBurst(other.x, other.y - 20f, el.color, 10, 260f); floatTexts.add(FloatText(other.x, other.y - 60f, "CHAIN " + bonus, 0.9f, el.color, false)) }
+            }
+            "Venom" -> poisonMonster(c, level)
+            "Radiant" -> { if (isUndead(c)) bonus *= 2; if (!dead) heroHp = min(maxHp(), heroHp + 1) }
+            "Void" -> c.nextAttackDisadv = true
+            "Thunder", "Tide" -> { if (el.name == "Tide") c.slowT = max(c.slowT, 1.5f) }
+            "Necrotic", "Blood" -> { if (!dead) heroHp = min(maxHp(), heroHp + max(1, bonus / 2)); if (el.name == "Blood") { c.bleedT = max(c.bleedT, 3f); c.bleedLv = max(c.bleedLv, 3) } }
+            "Glass" -> if (crit) bonus *= 2
+            "Ash" -> c.nextAttackDisadv = true
+            "Thorn" -> c.rootT = max(c.rootT, 1.2f)
+            "Shadow" -> c.stunT = max(c.stunT, 0.6f)
+            "Luck" -> if (Random.nextFloat() < 0.15f) { bonus += dmg / 2; floatTexts.add(FloatText(c.x, c.y - 70f, "LUCKY STRIKE!", 1f, el.color, true)) }
+        }
+        floatTexts.add(FloatText(c.x, c.y - 62f, el.name + " +" + bonus, 0.8f, el.color, false))
+        val leg = legendary917Obj()
+        if (crit && leg != null) {
+            bonus += WeaponMastery917.legendaryDmg(dmg)
+            floatTexts.add(FloatText(c.x, c.y - 92f, leg.name.uppercase() + "!", 1.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
+            spawnRing(c.x, c.y, Color.rgb(0xFF, 0xD7, 0x00), 170f)
+            when (leg.name) {
+                "Stormcaller" -> for (o in crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 320f }) { o.hp = max(1, o.hp - bonus / 2); spawnBurst(o.x, o.y - 30f, Color.rgb(0xFF,0xE0,0x4A), 12, 300f) }
+                "Soulreaper" -> if (!dead) heroHp = min(maxHp(), heroHp + 8 + level)
+                "Dawnbreaker" -> for (o in crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 240f }) o.hp = max(1, o.hp - bonus / 2)
+                "Voidmaw" -> for (o in crawlers.filter { it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 380f }) { val d = WeaponMastery917.dist(c.x, c.y, o.x, o.y).coerceAtLeast(1f); o.x += (c.x - o.x) / d * 70f; o.y += (c.y - o.y) / d * 70f; val (wx, wy) = pushOutWalls(o.x, o.y, CRAWLER_R); o.x = wx; o.y = wy }
+                "Kingsbane" -> if (isBoss765(c.type) || anyBossUp()) bonus += dmg
+                "Winterheart" -> { c.slowT = max(c.slowT, 4f); c.stunT = max(c.stunT, 1.2f) }
+                "Emberlord" -> for (o in crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 220f }) { o.bleedT = max(o.bleedT, 3f); o.bleedLv = max(o.bleedLv, 3) }
+                "Luckbringer" -> { coins += 5 + level; floatTexts.add(FloatText(hx, hz - 80f, "+" + (5 + level) + "c", 1f, Color.rgb(0xFF,0xD7,0x00), false)) }
+            }
+        }
+        return bonus
+    }
+
+    private fun maybeLegendary917(c: Crawler) {
+        if (Random.nextFloat() >= WeaponMastery917.LEGENDARY_CHANCE) return
+        val leg = WeaponMastery917.LEGENDARIES[Random.nextInt(WeaponMastery917.LEGENDARIES.size)]
+        legendary917 = leg.name
+        addChat("LEGENDARY! Your weapon becomes " + leg.name + ", " + leg.title + " — " + leg.critDesc + ".", Color.rgb(0xFF, 0xD7, 0x00))
+        floatTexts.add(FloatText(hx, hz - 140f, "LEGENDARY " + leg.name.uppercase(), 2.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
+        spawnRing(hx, hz, Color.rgb(0xFF, 0xD7, 0x00), 260f)
+        sound.play("levelup", 1f); saveGear()
+    }
+
+    /** Every 5th attack: the weapon kind's special move. */
+    private fun special917(w: Weapon) {
+        val name = WeaponMastery917.specialName(w.kind)
+        floatTexts.add(FloatText(hx, hz - 110f, name + "!", 1.3f, element917(w).color, true))
+        spawnRing(hx, hz, element917(w).color, 220f)
+        val base = max(2, w.dmg + masteryLv917(w.kind))
+        fun aoe(r: Float, mult: Float, knock: Float = 1f) {
+            for (c in crawlers.toList()) if (c.hp > 0 && c.hiddenT <= 0f && WeaponMastery917.dist(hx, hz, c.x, c.y) <= r && hasLineOfSight(hx, hz, c.x, c.y))
+                damageCrawler(c, max(1, (base * mult).toInt()), false, hx, hz, knockMult = knock, area = true)
+        }
+        fun dash(dist: Float) {
+            hx += cos(facing) * dist; hz += sin(facing) * dist
+            val (wx, wy) = pushOutWalls(hx, hz, HERO_R); hx = wx; hz = wy
+        }
+        when (w.kind) {
+            WeaponKind.BLADE -> aoe(230f, 1.2f, 1.6f)                       // spin cleave all around
+            WeaponKind.DAGGER -> { dash(150f); aoe(150f, 1.6f) }            // dash-stab
+            WeaponKind.AXE -> aoe(200f, 1.8f, 2.4f)                         // executioner chop
+            WeaponKind.BLUNT -> { aoe(240f, 1.1f, 2.2f); for (c in crawlers) if (WeaponMastery917.dist(hx, hz, c.x, c.y) <= 240f) c.stunT = max(c.stunT, 0.8f) } // quake
+            WeaponKind.POLEARM -> { dash(110f); aoe(210f, 1.5f, 1.8f) }     // impaling lunge
+            WeaponKind.BOW -> for (off in listOf(-0.22f, -0.11f, 0f, 0.11f, 0.22f)) { val a = facing + off; bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * BOLT_SPEED, sin(a) * BOLT_SPEED, 0f, w, pierce = 2, special917 = true, combo917 = swingCombo917)) } // piercing volley
+            WeaponKind.CROSSBOW -> bolts.add(Bolt(hx + cos(facing) * 40f, hz + sin(facing) * 40f, cos(facing) * BOLT_SPEED * 1.3f, sin(facing) * BOLT_SPEED * 1.3f, 0f, w, speed = BOLT_SPEED * 1.3f, pierce = 5, dmgScale = 1.8f, special917 = true, combo917 = swingCombo917)) // siege bolt
+            WeaponKind.STAFF -> aoe(300f, 1.3f, 1.8f)                       // arcane nova
+            WeaponKind.SHIELD -> { dash(190f); aoe(190f, 1.2f, 3f) }         // shield charge
+            WeaponKind.WHIP -> { for (c in crawlers) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 340f) { val d = WeaponMastery917.dist(hx, hz, c.x, c.y).coerceAtLeast(1f); c.x += (hx - c.x) / d * 110f; c.y += (hz - c.y) / d * 110f; val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy }; aoe(220f, 1.1f) } // whip vortex pull
+            WeaponKind.SLING -> aoe(280f, 1.0f, 1.4f)                       // stone rain
+            WeaponKind.BLOWGUN -> { aoe(260f, 0.7f); for (c in crawlers) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 260f) poisonMonster(c, level + 2) } // venom burst
+            WeaponKind.RING -> for (i in 0 until 8) { val a = facing + i * (PI.toFloat() / 4f); bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * BOLT_SPEED, sin(a) * BOLT_SPEED, 0f, w, pierce = 1, special917 = true, combo917 = swingCombo917)) } // chakram storm
+        }
+    }
+
     private fun tryAttack() {
         pbInvisT = 0f   // v8.02: attacking breaks invisibility
         if (heldT > 0f) return
         val w = heldWeapon()
         if (time - lastAttack < ArmorRules.attackCooldown(weaponEffectiveCooldown(w), attackSpeedCut()) / (hasteAttack() * kitAtkMult() * (if (pbAtkT > 0f) PotionBarRules.atkSpdMult(pbAtkTier) else 1f))) return
         lastAttack = time
+        // v9.17: mastery, combo, every-5th special
+        ensureOffhand917()
+        attackCount917++
+        combo917 = if (time - lastSwing917 <= WeaponMastery917.COMBO_WINDOW) combo917 + 1 else 1
+        lastSwing917 = time
+        swingCombo917 = combo917
+        swingSpecial917 = attackCount917 % WeaponMastery917.SPECIAL_EVERY == 0
+        inSwing917 = true
+        gainMastery917(w.kind, 1)
+        if (combo917 % 3 == 0) floatTexts.add(FloatText(hx, hz - 90f, "COMBO x" + combo917 + "!", 1f, Color.rgb(0xFF, 0x99, 0x33), true))
         sound.play("swing")
         netSwing(w)
         if (w.ranged) {
@@ -26016,19 +26183,22 @@ class GameView(context: Context) : View(context) {
                 // slight angles, half damage each.
                 for (off in listOf(-0.14f, 0.14f)) {
                     val a = facing + off
-                    bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * speed, sin(a) * speed, 0f, w, speed = speed, dmgScale = 0.5f, statScale = 0.5f))
+                    bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * speed, sin(a) * speed, 0f, w, speed = speed, dmgScale = 0.5f, statScale = 0.5f, special917 = swingSpecial917, combo917 = swingCombo917))
                 }
             } else {
                 // Crossbow bolts and chakrams pierce one
                 // extra target.
                 val pierce = if (w.kind == WeaponKind.CROSSBOW || w.kind == WeaponKind.RING) 1 else 0
-                bolts.add(Bolt(hx + cos(facing) * 40f, hz + sin(facing) * 40f, cos(facing) * speed, sin(facing) * speed, 0f, w, speed = speed, pierce = pierce))
+                bolts.add(Bolt(hx + cos(facing) * 40f, hz + sin(facing) * 40f, cos(facing) * speed, sin(facing) * speed, 0f, w, speed = speed, pierce = if (swingSpecial917) pierce + 3 else pierce, special917 = swingSpecial917, combo917 = swingCombo917))
             }
         } else {
             swingT = 0f
             swingWeapon = w
             meleeHit(w)
         }
+        if (swingSpecial917) special917(w)   // v9.17
+        inSwing917 = false
+        swingSpecial917 = false
     }
 
     private fun update(dt: Float) {
@@ -26285,9 +26455,11 @@ class GameView(context: Context) : View(context) {
                 val dis = hit.type == MonsterType.SHARD || hit.nextAttackDisadv || blindedT > 0f
                 hit.nextAttackDisadv = false
                 val hitTarget: Crawler = hit
+                inSwing917 = true; swingSpecial917 = b.special917; swingCombo917 = b.combo917   // v9.17
                 rollAttack(b.weapon, crawlerAc(hit), dis, b.dmgScale, b.statScale)?.let { (dmg, crit) ->
                     damageCrawler(hitTarget, dmg, crit, b.x - b.vx * 0.05f, b.y - b.vy * 0.05f)
                 }
+                inSwing917 = false; swingSpecial917 = false
                 b.lastHit = hit
                 if (b.pierce > 0) {
                     b.pierce--

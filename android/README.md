@@ -1271,3 +1271,11 @@ PvM/FFA monsters spawn from 5 below to 5 above the median player level in the ro
 
 ## v9.16 — XP scales harder with monster level
 Higher-level monsters give much more XP (+25% per level above you, up to 3x), lower-level monsters give less.
+
+## v9.17 — Weapon system overhaul
+- Weapon mastery per weapon kind (13 kinds), persisted: +1 XP per attack, +5 per kill, levels to 20 give +1 damage per 2 levels and +1.5% attack speed per level, with level-up announcements.
+- Special attack every 5th attack, unique per kind: Spin Cleave (Blade), Dash-Stab (Dagger), Executioner Chop (Axe), Quake Smash (Blunt), Impaling Lunge (Polearm), Piercing Volley (Bow), Siege Bolt (Crossbow), Arcane Nova (Staff), Shield Charge (Shield), Whip Vortex pull (Whip), Stone Rain (Sling), Venom Burst (Blowgun), Chakram Storm (Ring). Special hits deal bonus damage scaling with mastery.
+- Combo: consecutive attacks within 1.4s build a combo; every 3rd hit deals 1.5x damage with +30% reach, wider arc and 1.8x knockback.
+- Elemental weapons: every weapon carries a shard-affinity element (Ember/Frost/Storm/Venom/Radiant/Void/Thunder/Necrotic/Blood/Glass/Ash/Tide/Thorn/Shadow/Time/Luck) shown on equip, with colored on-hit effects (burn, slow, chain lightning, poison, radiant vs undead + heal, weaken, drain, bleed, root, stun, lucky double-strike, etc.) and floating text.
+- Dual wield: an off-hand one-handed melee weapon auto-hits struck targets at half damage with no stat modifier. It auto-picks an owned weapon, and equipping a new main weapon moves the old one to the off-hand. Heavy weapons and shields can't dual wield. Persisted.
+- Named legendary weapons: rare (0.4% per weapon kill) chance your weapon becomes a named legendary (Stormcaller, Soulreaper, Dawnbreaker, Voidmaw, Kingsbane, Winterheart, Emberlord, Luckbringer) with a unique crit effect. Persisted and announced in chat.
