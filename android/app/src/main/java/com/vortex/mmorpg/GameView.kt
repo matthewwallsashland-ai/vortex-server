@@ -7323,7 +7323,12 @@ class GameView(context: Context) : View(context) {
         }
         val crawler = Crawler(x, y, type, type.maxHp, 0f, -10f)
         // v7.58: its own level, rolled around the nearest hero's (or given).
-        applyMonLevel(crawler, if (lvl > 0) lvl else MonsterLevelRules.rollLevel(nearestHeroLevel(x, y), type.level))
+        // v9.15: PvM/FFA monsters spawn median player level -5..+5; new players (median 1-5) get easy 1..median
+        val spawnLv915 = if (lvl > 0) lvl else if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) {
+            val med = medianHeroLevel()
+            if (med <= 5) 1 + Random.nextInt(med) else (med - 5 + Random.nextInt(11)).coerceAtLeast(1)
+        } else MonsterLevelRules.rollLevel(nearestHeroLevel(x, y), type.level)
+        applyMonLevel(crawler, spawnLv915)
         // Home is where it spawned. It starts calm,
         // hanging around here until you come close.
         crawler.spawnX = x
