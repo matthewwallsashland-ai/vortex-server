@@ -1209,7 +1209,20 @@ enum class MonsterType(
     ANGLER_HORROR("Angler Horror", 3, 80, 14, 7, 10, 680, Color.rgb(0x2A,0x6A,0x7A), Color.rgb(0x08,0x1E,0x28), 170f),
     HAUNTED_ARMOR("Haunted Armor", 2, 66, 16, 6, 8, 500, Color.rgb(0x8A,0x8A,0x9A), Color.rgb(0x2A,0x2A,0x36), 135f, undead = true),
     PORCELAIN_DOLL("Porcelain Doll", 1, 24, 14, 5, 5, 320, Color.rgb(0xF0,0xE4,0xE8), Color.rgb(0x5A,0x3A,0x44), 220f, undead = true),
-    HEADLESS_BUTLER("Headless Butler", 3, 72, 14, 7, 9, 660, Color.rgb(0x3A,0x3A,0x4A), Color.rgb(0x10,0x10,0x18), 175f, undead = true)
+    HEADLESS_BUTLER("Headless Butler", 3, 72, 14, 7, 9, 660, Color.rgb(0x3A,0x3A,0x4A), Color.rgb(0x10,0x10,0x18), 175f, undead = true),
+    // v9.06 more map monsters (append-only)
+    GRAVE_WARDEN("Grave Warden", 2, 58, 15, 6, 7, 440, Color.rgb(0x6A,0x7A,0x6A), Color.rgb(0x22,0x2A,0x22), 150f, undead = true),
+    TOMB_BANSHEE("Tomb Banshee", 3, 52, 14, 7, 9, 620, Color.rgb(0xC8,0xD8,0xC8), Color.rgb(0x2A,0x3A,0x2E), 195f, undead = true),
+    THORNBACK_BOAR("Thornback Boar", 1, 36, 13, 5, 6, 300, Color.rgb(0x5A,0x4A,0x2E), Color.rgb(0x24,0x1C,0x10), 215f),
+    SWAMP_LURKER("Swamp Lurker", 2, 54, 13, 6, 7, 430, Color.rgb(0x4A,0x7A,0x3A), Color.rgb(0x18,0x2E,0x14), 160f),
+    CINDER_HOUND("Cinder Hound", 1, 28, 13, 5, 6, 290, Color.rgb(0x3A,0x2A,0x22), Color.rgb(0xE8,0x5A,0x1A), 245f),
+    OBSIDIAN_GOLEM("Obsidian Golem", 3, 110, 16, 7, 10, 720, Color.rgb(0x1E,0x1A,0x24), Color.rgb(0xE8,0x4A,0x1A), 115f),
+    YETI("Yeti", 2, 76, 13, 6, 9, 520, Color.rgb(0xE8,0xEE,0xF4), Color.rgb(0x7A,0x8A,0x9A), 155f),
+    ICE_WRAITH("Ice Wraith", 3, 56, 15, 7, 9, 640, Color.rgb(0xA8,0xDC,0xF4), Color.rgb(0x24,0x44,0x5E), 190f, undead = true),
+    TIDECALLER("Tidecaller", 2, 48, 13, 6, 8, 470, Color.rgb(0x2A,0x7A,0x8A), Color.rgb(0x0E,0x2E,0x3A), 165f),
+    PEARL_SIREN("Pearl Siren", 3, 54, 14, 7, 9, 630, Color.rgb(0xE8,0xD8,0xE4), Color.rgb(0x4A,0x3A,0x5E), 185f),
+    CLOCK_HORROR("Clock Horror", 2, 64, 14, 6, 8, 510, Color.rgb(0x5A,0x42,0x2A), Color.rgb(0x22,0x18,0x0E), 140f, undead = true),
+    MIRROR_GHOST("Mirror Ghost", 3, 50, 15, 7, 9, 650, Color.rgb(0xD8,0xE4,0xEC), Color.rgb(0x36,0x44,0x52), 200f, undead = true)
 }
 
 /** The six spells. Each is one of Veyra's schools,
@@ -7149,14 +7162,14 @@ class GameView(context: Context) : View(context) {
         val home904: ArenaMap? = when (t) {
             MonsterType.EMBER_IMP, MonsterType.ASH_WRAITH, MonsterType.MAGMA_BRUTE,
             MonsterType.ASHHOUND, MonsterType.IMP, MonsterType.GARGOYLE, MonsterType.CULTIST,
-            MonsterType.VOID_SPAWN, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
-            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE,
+            MonsterType.VOID_SPAWN, MonsterType.CINDER_HOUND, MonsterType.OBSIDIAN_GOLEM, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
+            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE, MonsterType.YETI, MonsterType.ICE_WRAITH,
             MonsterType.RIME_QUEEN -> ArenaMap.FROZEN_HOLLOW
             MonsterType.DROWNED_SAILOR, MonsterType.CORAL_CRAB, MonsterType.ANGLER_HORROR,
-            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
+            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.TIDECALLER, MonsterType.PEARL_SIREN, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
             MonsterType.HAUNTED_ARMOR, MonsterType.PORCELAIN_DOLL, MonsterType.HEADLESS_BUTLER,
             MonsterType.GHOST, MonsterType.BANSHEE, MonsterType.WRAITH, MonsterType.VAMPIRE,
-            MonsterType.GREAT_WITCH, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
+            MonsterType.GREAT_WITCH, MonsterType.CLOCK_HORROR, MonsterType.MIRROR_GHOST, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
             MonsterType.BRIAR_SPRITE, MonsterType.SHADOW_PANTHER, MonsterType.GIANT_HORNET,
             MonsterType.SPORE_SHROOM, MonsterType.MOON_WOLF, MonsterType.BOG_HAG,
             MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
@@ -7165,10 +7178,12 @@ class GameView(context: Context) : View(context) {
             MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.SPIDERLING,
             MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN, MonsterType.MIRE_HYDRA,
             MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-            MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
+            MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
             else -> ArenaMap.GRAVEYARD
         }
         if (home904 != currentMap) return 0
+        if (t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING ||
+            t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT) return 0
         if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
             return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
         }

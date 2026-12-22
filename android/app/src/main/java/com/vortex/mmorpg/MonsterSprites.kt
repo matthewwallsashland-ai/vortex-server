@@ -98,6 +98,18 @@ object MonsterSprites {
         "HAUNTED_ARMOR" -> R.drawable.mon_haunted_armor
         "PORCELAIN_DOLL" -> R.drawable.mon_porcelain_doll
         "HEADLESS_BUTLER" -> R.drawable.mon_headless_butler
+        "GRAVE_WARDEN" -> R.drawable.mon_grave_warden
+        "TOMB_BANSHEE" -> R.drawable.mon_tomb_banshee
+        "THORNBACK_BOAR" -> R.drawable.mon_thornback_boar
+        "SWAMP_LURKER" -> R.drawable.mon_swamp_lurker
+        "CINDER_HOUND" -> R.drawable.mon_cinder_hound
+        "OBSIDIAN_GOLEM" -> R.drawable.mon_obsidian_golem
+        "YETI" -> R.drawable.mon_yeti
+        "ICE_WRAITH" -> R.drawable.mon_ice_wraith
+        "TIDECALLER" -> R.drawable.mon_tidecaller
+        "PEARL_SIREN" -> R.drawable.mon_pearl_siren
+        "CLOCK_HORROR" -> R.drawable.mon_clock_horror
+        "MIRROR_GHOST" -> R.drawable.mon_mirror_ghost
         else -> 0
     }
     fun handles(name: String) = drawableId(name) != 0

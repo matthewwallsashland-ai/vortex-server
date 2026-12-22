@@ -1237,3 +1237,6 @@ Painted decor on Ashen Wastes (obsidian thrones, dragon skeletons, forges, charr
 
 ## v9.05 — v9.04 build fix
 Roster code moved into spawnWeight (v9.04 failed to compile).
+
+## v9.06 — 12 more monsters + boss spawn fix
+Grave Warden, Tomb Banshee (Graveyard); Thornback Boar, Swamp Lurker (Dark Forest); Cinder Hound, Obsidian Golem (Ashen); Yeti, Ice Wraith (Frozen); Tidecaller, Pearl Siren (Sunken); Clock Horror, Mirror Ghost (Manor). Bosses no longer spawn in the regular roll on the new arenas.
