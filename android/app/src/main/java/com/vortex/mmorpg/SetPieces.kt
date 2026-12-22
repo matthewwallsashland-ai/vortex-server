@@ -62,6 +62,18 @@ object SetPieces {
         "nm_manor_clock" -> R.drawable.nm_manor_clock
         "nm_manor_piano" -> R.drawable.nm_manor_piano
         "nm_manor_bath" -> R.drawable.nm_manor_bath
+        "nm_ashen_throne" -> R.drawable.nm_ashen_throne
+        "nm_ashen_dragon" -> R.drawable.nm_ashen_dragon
+        "nm_ashen_forge" -> R.drawable.nm_ashen_forge
+        "nm_ashen_tree" -> R.drawable.nm_ashen_tree
+        "nm_frozen_throne" -> R.drawable.nm_frozen_throne
+        "nm_frozen_mammoth" -> R.drawable.nm_frozen_mammoth
+        "nm_frozen_crystals" -> R.drawable.nm_frozen_crystals
+        "nm_frozen_pine" -> R.drawable.nm_frozen_pine
+        "nm_sunken_altar" -> R.drawable.nm_sunken_altar
+        "nm_sunken_clam" -> R.drawable.nm_sunken_clam
+        "nm_sunken_statue" -> R.drawable.nm_sunken_statue
+        "nm_sunken_chest" -> R.drawable.nm_sunken_chest
         else -> 0
     }
     fun keyForShowId(id: Int): String = when (id) {
