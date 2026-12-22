@@ -1222,7 +1222,24 @@ enum class MonsterType(
     TIDECALLER("Tidecaller", 2, 48, 13, 6, 8, 470, Color.rgb(0x2A,0x7A,0x8A), Color.rgb(0x0E,0x2E,0x3A), 165f),
     PEARL_SIREN("Pearl Siren", 3, 54, 14, 7, 9, 630, Color.rgb(0xE8,0xD8,0xE4), Color.rgb(0x4A,0x3A,0x5E), 185f),
     CLOCK_HORROR("Clock Horror", 2, 64, 14, 6, 8, 510, Color.rgb(0x5A,0x42,0x2A), Color.rgb(0x22,0x18,0x0E), 140f, undead = true),
-    MIRROR_GHOST("Mirror Ghost", 3, 50, 15, 7, 9, 650, Color.rgb(0xD8,0xE4,0xEC), Color.rgb(0x36,0x44,0x52), 200f, undead = true)
+    MIRROR_GHOST("Mirror Ghost", 3, 50, 15, 7, 9, 650, Color.rgb(0xD8,0xE4,0xEC), Color.rgb(0x36,0x44,0x52), 200f, undead = true),
+    // v9.08 more monsters + bosses (append-only)
+    CRYPT_KEEPER("Crypt Keeper", 2, 52, 14, 6, 7, 450, Color.rgb(0x5A,0x6A,0x52), Color.rgb(0x20,0x28,0x1C), 155f, undead = true),
+    BONE_CHIMERA("Bone Chimera", 3, 88, 14, 7, 10, 700, Color.rgb(0xD8,0xCC,0xB0), Color.rgb(0x4A,0x40,0x2A), 185f, undead = true),
+    SOUL_REAPER("Soul Reaper", 3, 64, 15, 7, 10, 720, Color.rgb(0x2A,0x2A,0x36), Color.rgb(0x88,0xE8,0xFF), 205f, undead = true),
+    DIRE_STAG("Dire Stag", 2, 56, 13, 6, 8, 460, Color.rgb(0x6A,0x52,0x36), Color.rgb(0x2A,0x1E,0x12), 230f),
+    MOSSBACK_TURTLE("Mossback Turtle", 2, 90, 17, 5, 7, 480, Color.rgb(0x4A,0x7A,0x42), Color.rgb(0x1C,0x32,0x18), 105f),
+    NIGHTMARE_UNICORN("Nightmare Unicorn", 3, 70, 15, 7, 10, 710, Color.rgb(0x2E,0x24,0x3E), Color.rgb(0xB8,0x5A,0xFF), 250f),
+    LAVA_SERPENT("Lava Serpent", 2, 58, 13, 6, 9, 500, Color.rgb(0xE8,0x5A,0x1A), Color.rgb(0x3A,0x12,0x06), 195f),
+    FROST_GIANT("Frost Giant", 3, 120, 14, 7, 11, 760, Color.rgb(0xA8,0xCC,0xE4), Color.rgb(0x36,0x52,0x6E), 125f),
+    KRAKEN_HORROR("Kraken Horror", 3, 96, 14, 7, 10, 730, Color.rgb(0x5E,0x3A,0x6E), Color.rgb(0x1E,0x12,0x2A), 150f),
+    HAUNTED_BRIDE("Haunted Bride", 2, 50, 14, 6, 8, 520, Color.rgb(0xEC,0xE4,0xE8), Color.rgb(0x4E,0x3A,0x44), 180f, undead = true),
+    GRAVE_TITAN("Grave Titan", 3, 2600, 15, 8, 12, 2200, Color.rgb(0x8A,0x94,0x7A), Color.rgb(0x26,0x2E,0x20), 120f, undead = true),
+    ANCIENT_TREANT("Ancient Treant", 3, 2500, 15, 8, 11, 2150, Color.rgb(0x5A,0x7A,0x3A), Color.rgb(0x1E,0x32,0x14), 115f),
+    PHOENIX("Phoenix", 3, 2200, 15, 8, 12, 2250, Color.rgb(0xFF,0x8A,0x2A), Color.rgb(0x4A,0x18,0x06), 210f),
+    GLACIER_DRAGON("Glacier Dragon", 3, 2400, 16, 8, 12, 2300, Color.rgb(0xB8,0xEC,0xFF), Color.rgb(0x2A,0x4E,0x6E), 175f),
+    LEVIATHAN("Leviathan", 3, 2550, 15, 8, 12, 2350, Color.rgb(0x2A,0x8A,0x9A), Color.rgb(0x0A,0x2E,0x3A), 160f),
+    VAMPIRE_LORD("Vampire Lord", 3, 2300, 16, 8, 12, 2400, Color.rgb(0x6E,0x1A,0x2A), Color.rgb(0x1E,0x08,0x12), 200f, undead = true)
 }
 
 /** The six spells. Each is one of Veyra's schools,
@@ -7162,14 +7179,14 @@ class GameView(context: Context) : View(context) {
         val home904: ArenaMap? = when (t) {
             MonsterType.EMBER_IMP, MonsterType.ASH_WRAITH, MonsterType.MAGMA_BRUTE,
             MonsterType.ASHHOUND, MonsterType.IMP, MonsterType.GARGOYLE, MonsterType.CULTIST,
-            MonsterType.VOID_SPAWN, MonsterType.CINDER_HOUND, MonsterType.OBSIDIAN_GOLEM, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
-            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE, MonsterType.YETI, MonsterType.ICE_WRAITH,
+            MonsterType.VOID_SPAWN, MonsterType.CINDER_HOUND, MonsterType.OBSIDIAN_GOLEM, MonsterType.LAVA_SERPENT, MonsterType.PYRE_TYRANT, MonsterType.PHOENIX -> ArenaMap.ASHEN_WASTES
+            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE, MonsterType.YETI, MonsterType.ICE_WRAITH, MonsterType.FROST_GIANT, MonsterType.GLACIER_DRAGON,
             MonsterType.RIME_QUEEN -> ArenaMap.FROZEN_HOLLOW
             MonsterType.DROWNED_SAILOR, MonsterType.CORAL_CRAB, MonsterType.ANGLER_HORROR,
-            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.TIDECALLER, MonsterType.PEARL_SIREN, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
+            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.TIDECALLER, MonsterType.PEARL_SIREN, MonsterType.KRAKEN_HORROR, MonsterType.DROWNED_KING, MonsterType.LEVIATHAN -> ArenaMap.SUNKEN_RUINS
             MonsterType.HAUNTED_ARMOR, MonsterType.PORCELAIN_DOLL, MonsterType.HEADLESS_BUTLER,
             MonsterType.GHOST, MonsterType.BANSHEE, MonsterType.WRAITH, MonsterType.VAMPIRE,
-            MonsterType.GREAT_WITCH, MonsterType.CLOCK_HORROR, MonsterType.MIRROR_GHOST, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
+            MonsterType.GREAT_WITCH, MonsterType.CLOCK_HORROR, MonsterType.MIRROR_GHOST, MonsterType.HAUNTED_BRIDE, MonsterType.LADY_HOLLOW, MonsterType.VAMPIRE_LORD -> ArenaMap.HAUNTED_MANOR
             MonsterType.BRIAR_SPRITE, MonsterType.SHADOW_PANTHER, MonsterType.GIANT_HORNET,
             MonsterType.SPORE_SHROOM, MonsterType.MOON_WOLF, MonsterType.BOG_HAG,
             MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
@@ -7178,12 +7195,14 @@ class GameView(context: Context) : View(context) {
             MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.SPIDERLING,
             MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN, MonsterType.MIRE_HYDRA,
             MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-            MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
+            MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.DIRE_STAG, MonsterType.MOSSBACK_TURTLE, MonsterType.NIGHTMARE_UNICORN, MonsterType.ANCIENT_TREANT, MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
             else -> ArenaMap.GRAVEYARD
         }
         if (home904 != currentMap) return 0
         if (t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING ||
-            t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT) return 0
+            t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT ||
+            t == MonsterType.GRAVE_TITAN || t == MonsterType.ANCIENT_TREANT || t == MonsterType.PHOENIX ||
+            t == MonsterType.GLACIER_DRAGON || t == MonsterType.LEVIATHAN || t == MonsterType.VAMPIRE_LORD) return 0
         if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
             return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
         }
@@ -8070,6 +8089,16 @@ class GameView(context: Context) : View(context) {
         MonsterType.TOMB_BANSHEE -> "TOMB WAIL" to 1
         MonsterType.THORNBACK_BOAR -> "THORN CHARGE" to 2
         MonsterType.SWAMP_LURKER -> "SWAMP SPIT" to 3
+        MonsterType.CRYPT_KEEPER -> "KEY RATTLE CURSE" to 1
+        MonsterType.BONE_CHIMERA -> "CHIMERA POUNCE" to 2
+        MonsterType.SOUL_REAPER -> "SOUL HARVEST" to 0
+        MonsterType.DIRE_STAG -> "ANTLER CHARGE" to 2
+        MonsterType.MOSSBACK_TURTLE -> "SHELL SLAM" to 0
+        MonsterType.NIGHTMARE_UNICORN -> "NIGHTMARE DASH" to 2
+        MonsterType.LAVA_SERPENT -> "LAVA SPIT" to 3
+        MonsterType.FROST_GIANT -> "GIANT STOMP" to 0
+        MonsterType.KRAKEN_HORROR -> "TENTACLE SLAM" to 0
+        MonsterType.HAUNTED_BRIDE -> "BRIDE WAIL" to 1
         else -> (c.type.label.uppercase() + " SPECIAL") to (c.type.ordinal % 4)
     }
     private fun genericAbility907(c: Crawler, d: Float) {
@@ -8629,6 +8658,12 @@ class GameView(context: Context) : View(context) {
             BossSpawnRules.RIME_QUEEN -> spawnNewBoss(MonsterType.RIME_QUEEN, "The Rime Queen descends on the Frozen Hollow!", Color.rgb(0xB8, 0xEC, 0xFF))
             BossSpawnRules.DROWNED_KING -> spawnNewBoss(MonsterType.DROWNED_KING, "The Drowned King surfaces in the Sunken Ruins!", Color.rgb(0x55, 0xFF, 0xE0))
             BossSpawnRules.LADY_HOLLOW -> spawnNewBoss(MonsterType.LADY_HOLLOW, "Lady Hollow drifts through the Haunted Manor!", Color.rgb(0xC8, 0xA8, 0xFF))
+            BossSpawnRules.GRAVE_TITAN -> spawnNewBoss(MonsterType.GRAVE_TITAN, "The Grave Titan rises in the Graveyard!", Color.rgb(0xB8, 0xC8, 0x8A))
+            BossSpawnRules.ANCIENT_TREANT -> spawnNewBoss(MonsterType.ANCIENT_TREANT, "The Ancient Treant awakens in the Dark Forest!", Color.rgb(0x8A, 0xEE, 0x66))
+            BossSpawnRules.PHOENIX -> spawnNewBoss(MonsterType.PHOENIX, "The Phoenix descends on the Ashen Wastes!", Color.rgb(0xFF, 0xA8, 0x3A))
+            BossSpawnRules.GLACIER_DRAGON -> spawnNewBoss(MonsterType.GLACIER_DRAGON, "The Glacier Dragon swoops over the Frozen Hollow!", Color.rgb(0xB8, 0xEC, 0xFF))
+            BossSpawnRules.LEVIATHAN -> spawnNewBoss(MonsterType.LEVIATHAN, "The Leviathan surfaces in the Sunken Ruins!", Color.rgb(0x55, 0xE8, 0xD8))
+            BossSpawnRules.VAMPIRE_LORD -> spawnNewBoss(MonsterType.VAMPIRE_LORD, "The Vampire Lord claims the Haunted Manor!", Color.rgb(0xE8, 0x44, 0x66))
         }
     }
 
@@ -8663,6 +8698,12 @@ class GameView(context: Context) : View(context) {
             MonsterType.RIME_QUEEN -> { boss765Loot(c); addChat("The Rime Queen shatters!", Color.rgb(0xB8, 0xEC, 0xFF)) }
             MonsterType.DROWNED_KING -> { boss765Loot(c); addChat("The Drowned King sinks again!", Color.rgb(0x55, 0xFF, 0xE0)) }
             MonsterType.LADY_HOLLOW -> { boss765Loot(c); addChat("Lady Hollow fades from the Manor!", Color.rgb(0xC8, 0xA8, 0xFF)) }
+            MonsterType.GRAVE_TITAN -> { boss765Loot(c); addChat("The Grave Titan crumbles!", Color.rgb(0xB8, 0xC8, 0x8A)) }
+            MonsterType.ANCIENT_TREANT -> { boss765Loot(c); addChat("The Ancient Treant falls!", Color.rgb(0x8A, 0xEE, 0x66)) }
+            MonsterType.PHOENIX -> { boss765Loot(c); addChat("The Phoenix burns out!", Color.rgb(0xFF, 0xA8, 0x3A)) }
+            MonsterType.GLACIER_DRAGON -> { boss765Loot(c); addChat("The Glacier Dragon shatters!", Color.rgb(0xB8, 0xEC, 0xFF)) }
+            MonsterType.LEVIATHAN -> { boss765Loot(c); addChat("The Leviathan sinks!", Color.rgb(0x55, 0xE8, 0xD8)) }
+            MonsterType.VAMPIRE_LORD -> { boss765Loot(c); addChat("The Vampire Lord is destroyed!", Color.rgb(0xE8, 0x44, 0x66)) }
             MonsterType.GREAT_WITCH, MonsterType.NECROMANCER, MonsterType.SPECTRAL_SERPENT -> setBossOnDeath(c)   // v7.79
             MonsterType.GRIM_REAPER, MonsterType.LICH_KING, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> setBossOnDeath(c)   // v7.80
             else -> {}
@@ -10417,7 +10458,9 @@ class GameView(context: Context) : View(context) {
         t == MonsterType.BROODMOTHER || t == MonsterType.ELDER_TREANT ||
         t == MonsterType.FENRIR || t == MonsterType.BRAMBLE_QUEEN || t == MonsterType.MIRE_HYDRA ||
         t == MonsterType.HOLLOW_KNIGHT || t == MonsterType.DUSK_DRAGON || t == MonsterType.FUNGAL_COLOSSUS ||
-        t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING || t == MonsterType.LADY_HOLLOW
+        t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING || t == MonsterType.LADY_HOLLOW ||
+        t == MonsterType.GRAVE_TITAN || t == MonsterType.ANCIENT_TREANT || t == MonsterType.PHOENIX ||
+        t == MonsterType.GLACIER_DRAGON || t == MonsterType.LEVIATHAN || t == MonsterType.VAMPIRE_LORD
     private fun isBoss765Cast(k: Int) = ColossusRules.isCast(k) || WyrmRules.isCast(k) || TwinRules.isCast(k)
     private fun anyBossUp() = crawlers.any { isAnyBoss(it.type.name) && it.hp > 0 }
     private fun b65Phase2(c: Crawler) = when (c.type) {
@@ -11385,7 +11428,9 @@ class GameView(context: Context) : View(context) {
         MonsterType.GRIM_REAPER, MonsterType.LICH_KING, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> b.type.body   // v7.80
         MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
         MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW -> b.type.body   // v8.80
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW,
+        MonsterType.GRAVE_TITAN, MonsterType.ANCIENT_TREANT, MonsterType.PHOENIX,
+        MonsterType.GLACIER_DRAGON, MonsterType.LEVIATHAN, MonsterType.VAMPIRE_LORD -> b.type.body   // v8.80
         else -> FROST_C
     }
     private fun bossFill(b: Crawler, mx: Int) = when (b.type) {
@@ -11400,7 +11445,9 @@ class GameView(context: Context) : View(context) {
         MonsterType.GRIM_REAPER, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON, MonsterType.VOID_HORROR -> b.type.body
         MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
         MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW ->
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW,
+        MonsterType.GRAVE_TITAN, MonsterType.ANCIENT_TREANT, MonsterType.PHOENIX,
+        MonsterType.GLACIER_DRAGON, MonsterType.LEVIATHAN, MonsterType.VAMPIRE_LORD ->
             if (b.hp * 2 <= mx) Color.rgb(0xCC, 0x55, 0x33) else b.type.body   // v8.80
         else -> Color.rgb(0x55, 0x99, 0xDD)
     }
@@ -11417,7 +11464,9 @@ class GameView(context: Context) : View(context) {
         MonsterType.GRIM_REAPER, MonsterType.BAT_QUEEN, MonsterType.BONE_DRAGON -> SetBoss.TITLES[SetBoss.idOf(b.type.name)]
         MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN,
         MonsterType.MIRE_HYDRA, MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW ->
+        MonsterType.PYRE_TYRANT, MonsterType.RIME_QUEEN, MonsterType.DROWNED_KING, MonsterType.LADY_HOLLOW,
+        MonsterType.GRAVE_TITAN, MonsterType.ANCIENT_TREANT, MonsterType.PHOENIX,
+        MonsterType.GLACIER_DRAGON, MonsterType.LEVIATHAN, MonsterType.VAMPIRE_LORD ->
             b.type.label.uppercase() + (if (b.hp * 2 <= mx) " (ENRAGED)" else "")   // v8.80: was falling through to THE WIZARD BOSS
         else -> "THE WIZARD BOSS"
     }

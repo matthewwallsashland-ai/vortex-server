@@ -1243,3 +1243,6 @@ Grave Warden, Tomb Banshee (Graveyard); Thornback Boar, Swamp Lurker (Dark Fores
 
 ## v9.07 — Every monster has a special ability
 Named telegraphed specials for all monsters: slams/quakes, wails/roars/songs (slow+weaken), dashes/charges/blinks, and bolt volleys — Ember Burst, Magma Slam, Blizzard Wail, Yeti Roar, Siren Song, Mirror Blink, Time Stop Chime and more, each on a 6-10s cooldown.
+
+## v9.08 — More monsters and a new boss per map
+New monsters: Crypt Keeper, Bone Chimera, Soul Reaper (Graveyard); Dire Stag, Mossback Turtle, Nightmare Unicorn (Dark Forest); Lava Serpent (Ashen); Frost Giant (Frozen); Kraken Horror (Sunken); Haunted Bride (Manor). New bosses: Grave Titan, Ancient Treant, Phoenix, Glacier Dragon, Leviathan, Vampire Lord — each in its map's boss roll with boss loot.

@@ -41,38 +41,48 @@ object BossSpawnRules {
     const val RIME_QUEEN = 15
     const val DROWNED_KING = 16
     const val LADY_HOLLOW = 17
-    const val COUNT = 17
+    // v9.08: one new boss per map (append-only)
+    const val GRAVE_TITAN = 18
+    const val ANCIENT_TREANT = 19
+    const val PHOENIX = 20
+    const val GLACIER_DRAGON = 21
+    const val LEVIATHAN = 22
+    const val VAMPIRE_LORD = 23
+    const val COUNT = 23
     /** MonsterType names, by boss id (1..13). */
     val NAMES = listOf(
         "", "LICH", "THORNMAW", "GRAVE_COLOSSUS", "STORM_WYRM", "SHADOW_TWIN",
         "BROODMOTHER", "ELDER_TREANT",
         "FENRIR", "BRAMBLE_QUEEN", "MIRE_HYDRA", "HOLLOW_KNIGHT", "DUSK_DRAGON", "FUNGAL_COLOSSUS",
-        "PYRE_TYRANT", "RIME_QUEEN", "DROWNED_KING", "LADY_HOLLOW"
+        "PYRE_TYRANT", "RIME_QUEEN", "DROWNED_KING", "LADY_HOLLOW",
+        "GRAVE_TITAN", "ANCIENT_TREANT", "PHOENIX", "GLACIER_DRAGON", "LEVIATHAN", "VAMPIRE_LORD"
     )
     /** Per-kill chance, by boss id (8 Dark Forest bosses at 1/150 + Thornmaw 1/100 + Wyrm 1/110 ~= 7.2%/kill total). */
     val CHANCES = floatArrayOf(
         0f, 1f / 80f, 1f / 100f, 1f / 90f, 1f / 110f, 1f / 120f,
         1f / 150f, 1f / 150f,
         1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f, 1f / 150f,
-        1f / 90f, 1f / 90f, 1f / 90f, 1f / 90f
+        1f / 90f, 1f / 90f, 1f / 90f, 1f / 90f,
+        1f / 110f, 1f / 130f, 1f / 100f, 1f / 100f, 1f / 100f, 1f / 100f
     )
     /** Highest hero level needed, by boss id. */
     val MIN_LV = intArrayOf(
         0, BossTier.MIN_HERO, PlantBossRules.MIN_HERO_LEVEL, ColossusRules.MIN_HERO_LEVEL, WyrmRules.MIN_HERO_LEVEL, TwinRules.MIN_HERO_LEVEL,
         BossTier.MIN_HERO, BossTier.MIN_HERO,
         BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO,
-        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO
+        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO,
+        BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO, BossTier.MIN_HERO
     )
     /** Monsters that only come with a boss (never rolls). */
     val ADD_NAMES = setOf("SAPLING", "SPIDERLING")
-    val GRAVEYARD_BOSSES = intArrayOf(LICH, THORNMAW, COLOSSUS, WYRM, TWIN)
-    val ASHEN_BOSSES = intArrayOf(PYRE_TYRANT, WYRM)
-    val FROZEN_BOSSES = intArrayOf(RIME_QUEEN, FENRIR)
-    val SUNKEN_BOSSES = intArrayOf(DROWNED_KING, MIRE_HYDRA)
-    val MANOR_BOSSES = intArrayOf(LADY_HOLLOW, LICH, TWIN)
+    val GRAVEYARD_BOSSES = intArrayOf(LICH, THORNMAW, COLOSSUS, WYRM, TWIN, GRAVE_TITAN)
+    val ASHEN_BOSSES = intArrayOf(PYRE_TYRANT, WYRM, PHOENIX)
+    val FROZEN_BOSSES = intArrayOf(RIME_QUEEN, FENRIR, GLACIER_DRAGON)
+    val SUNKEN_BOSSES = intArrayOf(DROWNED_KING, MIRE_HYDRA, LEVIATHAN)
+    val MANOR_BOSSES = intArrayOf(LADY_HOLLOW, LICH, TWIN, VAMPIRE_LORD)
     val DARK_FOREST_BOSSES = intArrayOf(
         BROODMOTHER, ELDER_TREANT, FENRIR, BRAMBLE_QUEEN, MIRE_HYDRA,
-        HOLLOW_KNIGHT, DUSK_DRAGON, FUNGAL_COLOSSUS, THORNMAW, WYRM
+        HOLLOW_KNIGHT, DUSK_DRAGON, FUNGAL_COLOSSUS, THORNMAW, WYRM, ANCIENT_TREANT
     )
 
     fun rollFromPool(pool: IntArray, rolls: FloatArray, tie: Float, anyBossAlive: Boolean, highestHeroLv: Int): Int {
