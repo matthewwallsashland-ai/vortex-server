@@ -80,15 +80,6 @@ object NewMaps {
         for (x in 0 until W) { solid[0][x] = true; solid[H - 1][x] = true }
         for (y in 0 until H) { solid[y][0] = true; solid[y][W - 1] = true }
         for ((tx, ty) in obstacles(m)) if (tx in 1 until W - 1 && ty in 1 until H - 1) block[ty][tx] = true
-        if (m == ArenaMap.HAUNTED_MANOR) {
-            for ((_, txf, tyf) in MANOR_DECOR) {
-                val bx = txf.toInt(); val by = tyf.toInt()
-                for (dy in -1..0) for (dx in -1..0) {
-                    val x = bx + dx; val y = by + dy
-                    if (x in 1 until W - 1 && y in 1 until H - 1) { block[y][x] = true; solid[y][x] = true }
-                }
-            }
-        }
         solid to block
     }
 

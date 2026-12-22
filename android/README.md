@@ -1228,3 +1228,6 @@ Arena obstacle walls are back to the old blocks. The Manor instead gets painted 
 
 ## v9.02 — Manor decor is solid
 Every Manor decoration now blocks movement like a wall (2x2 solid tiles at its base).
+
+## v9.03 — Manor decor no longer solid
+Removed the solid tiles from Manor decorations at Matthew's request; decor is visual only again, walls unchanged.
