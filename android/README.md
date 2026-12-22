@@ -1279,3 +1279,6 @@ Higher-level monsters give much more XP (+25% per level above you, up to 3x), lo
 - Elemental weapons: every weapon carries a shard-affinity element (Ember/Frost/Storm/Venom/Radiant/Void/Thunder/Necrotic/Blood/Glass/Ash/Tide/Thorn/Shadow/Time/Luck) shown on equip, with colored on-hit effects (burn, slow, chain lightning, poison, radiant vs undead + heal, weaken, drain, bleed, root, stun, lucky double-strike, etc.) and floating text.
 - Dual wield: an off-hand one-handed melee weapon auto-hits struck targets at half damage with no stat modifier. It auto-picks an owned weapon, and equipping a new main weapon moves the old one to the off-hand. Heavy weapons and shields can't dual wield. Persisted.
 - Named legendary weapons: rare (0.4% per weapon kill) chance your weapon becomes a named legendary (Stormcaller, Soulreaper, Dawnbreaker, Voidmaw, Kingsbane, Winterheart, Emberlord, Luckbringer) with a unique crit effect. Persisted and announced in chat.
+
+## v9.18 — Weapon fixes
+Off-hand hits deal half damage (was quarter — halved twice). A legendary is bound to the weapon that earned it, only works while that weapon is equipped, and is never overwritten by a later proc. Weapon mastery +5 and the legendary roll now credit only actual weapon kills, not spell or ally kills.

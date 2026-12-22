@@ -2849,6 +2849,9 @@ class GameView(context: Context) : View(context) {
     }
     private var offhand917: Weapon? = prefs.getString("offhand_weapon917", null)?.let { runCatching { Weapon.valueOf(it) }.getOrNull() }
     private var legendary917: String = prefs.getString("legendary917", "") ?: ""
+    // v9.18: legendary is bound to the weapon that earned it; legacy saves bind to the equipped weapon
+    private var legendaryWeapon918: String = prefs.getString("legendary_weapon918", null)
+        ?: if (legendary917.isNotEmpty()) (weapon?.name ?: "") else ""
     private var attackCount917 = 0
     private var combo917 = 0
     private var lastSwing917 = -99f
@@ -2868,7 +2871,9 @@ class GameView(context: Context) : View(context) {
         }
     }
     private fun element917(w: Weapon) = WeaponMastery917.elementFor(w)
-    private fun legendary917Obj() = WeaponMastery917.LEGENDARIES.firstOrNull { it.name == legendary917 }
+    private fun legendary917Obj() =
+        if (legendaryWeapon918.isNotEmpty() && weapon?.name == legendaryWeapon918)
+            WeaponMastery917.LEGENDARIES.firstOrNull { it.name == legendary917 } else null   // v9.18: only on its own weapon
     private fun ensureOffhand917() {
         val w = weapon ?: return
         if (w.heavy || w.kind == WeaponKind.SHIELD) return
@@ -4311,6 +4316,7 @@ class GameView(context: Context) : View(context) {
             .putString("weapon_mastery917", mastery917.entries.joinToString(",") { it.key + ":" + it.value })
             .putString("offhand_weapon917", offhand917?.name)
             .putString("legendary917", legendary917)
+            .putString("legendary_weapon918", legendaryWeapon918)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -25516,6 +25522,7 @@ class GameView(context: Context) : View(context) {
         totalDmg = kitDealt(c, totalDmg, ally)   // v7.67 class power, buffs, songs, Bloodlust, marks; leech
         // v7.55: weapon enchantments ride weapon hits (same flag as Poison Blade).
         val enchHit = poisonPending && !ally
+        val weaponKill918 = enchHit || (inSwing917 && castSchool == null && !ally)   // v9.18: weapon/special hits only, not spells
         // v7.37 Poison Blade: a weapon hit (flagged by
         // rollAttack or Power Shot) envenoms the monster.
         val envenom = poisonPending && !ally && poisonBladeT > 0f
@@ -25622,7 +25629,7 @@ class GameView(context: Context) : View(context) {
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
             if (!netHost() || state == GameState.ARENA) kills++
             sound.play("death", 0.8f)
-            if (!ally) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.17
+            if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
             // v9.12: PvM/Invasion XP shared by everyone; FFA XP only to the killer
             if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || netHitFrom.isEmpty() || netHitFrom == online.myId) addXp(killXp(c))
             // Lifedrinker: when you kill with this weapon,
@@ -25933,7 +25940,7 @@ class GameView(context: Context) : View(context) {
         if (off917 != null && off917 != w && !w.heavy && w.kind != WeaponKind.SHIELD && struck.isNotEmpty()) {
             offhandActive917 = true
             for (c in struck.toList()) if (c.hp > 0) {
-                rollAttack(off917, crawlerAc(c), blindedT > 0f, 0.5f, 0f)?.let { (dmg, crit) ->
+                rollAttack(off917, crawlerAc(c), blindedT > 0f, 1f, 0f)?.let { (dmg, crit) ->   // v9.18: halved once in rollAttack, not twice
                     floatTexts.add(FloatText(c.x, c.y - 84f, "OFF-HAND", 0.7f, Color.rgb(0xC0, 0xE0, 0xFF), false))
                     damageCrawler(c, dmg, crit, hx, hz)
                 }
@@ -26117,10 +26124,12 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun maybeLegendary917(c: Crawler) {
+        if (legendary917.isNotEmpty()) return   // v9.18: never overwritten
         if (Random.nextFloat() >= WeaponMastery917.LEGENDARY_CHANCE) return
         val leg = WeaponMastery917.LEGENDARIES[Random.nextInt(WeaponMastery917.LEGENDARIES.size)]
         legendary917 = leg.name
-        addChat("LEGENDARY! Your weapon becomes " + leg.name + ", " + leg.title + " — " + leg.critDesc + ".", Color.rgb(0xFF, 0xD7, 0x00))
+        legendaryWeapon918 = heldWeapon().name   // v9.18: bound to this weapon
+        addChat("LEGENDARY! Your " + heldWeapon().label + " becomes " + leg.name + ", " + leg.title + " — " + leg.critDesc + ".", Color.rgb(0xFF, 0xD7, 0x00))
         floatTexts.add(FloatText(hx, hz - 140f, "LEGENDARY " + leg.name.uppercase(), 2.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
         spawnRing(hx, hz, Color.rgb(0xFF, 0xD7, 0x00), 260f)
         sound.play("levelup", 1f); saveGear()
