@@ -2860,6 +2860,8 @@ class GameView(context: Context) : View(context) {
     private var inSwing917 = false
     private var offhandActive917 = false
     private fun masteryLv917(kind: WeaponKind) = WeaponMastery917.levelForXp(mastery917[kind.name] ?: 0)
+    /** v9.20: mastery power capped by hero level; XP/levels still accrue, power unlocks as you level. */
+    private fun effMasteryLv917(kind: WeaponKind) = min(masteryLv917(kind), level.coerceAtLeast(1))
     private fun gainMastery917(kind: WeaponKind, amt: Int) {
         val before = masteryLv917(kind)
         mastery917[kind.name] = (mastery917[kind.name] ?: 0) + amt
@@ -2925,6 +2927,8 @@ class GameView(context: Context) : View(context) {
     private var armorTick919 = 0f
     private var armorGuard919 = false   // recursion guard for nova/aura damage
     private fun armorMasteryLv919(w: Int) = if (w in 1..3) ArmorMastery919.levelForXp(armorMastery919[w.toString()] ?: 0) else 0
+    /** v9.20: armor mastery power capped by hero level, same as weapons. */
+    private fun effArmorMasteryLv919(w: Int) = min(armorMasteryLv919(w), level.coerceAtLeast(1))
     /** Dominant worn weight: chest weight if worn, else the most common body-piece weight (heavier wins ties). */
     private fun dominantArmorWeight919(): Int {
         equippedArmor?.takeIf { !it.isNone && it.weight in 1..3 }?.let { return it.weight }
@@ -3033,7 +3037,7 @@ class GameView(context: Context) : View(context) {
         if (overcharge919 >= ArmorMastery919.OVERCHARGE_MAX) {
             overcharge919 = 0f
             val el = armorElement919()
-            armorAoe919(300f, max(4, 6 + level * 2 + armorMasteryLv919(dominantArmorWeight919())), 2.6f,
+            armorAoe919(300f, max(4, 6 + level * 2 + effArmorMasteryLv919(dominantArmorWeight919())), 2.6f,
                 el?.color ?: Color.rgb(0x7F, 0xDB, 0xFF), "ARMOR NOVA!")
             addChat("Overcharge full — Armor Nova!", Color.rgb(0x7F, 0xDB, 0xFF))
             sound.play("levelup", 0.8f, 0.8f)
@@ -7794,10 +7798,10 @@ class GameView(context: Context) : View(context) {
     private fun lvOf(c: Crawler) = if (c.lvl > 0) c.lvl else c.type.level
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
-    private fun mdmg(c: Crawler) = MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c))
+    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c)).toInt())   // v9.20
     private fun mlvDmg(raw: Int, c: Crawler): Int {
         val id = bossTuneId(c.type.name)   // v7.66: the bosses use the tier balance (v7.79: set-piece bosses borrow one)
-        return if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))
+        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c)).toInt())   // v9.20
     }
     /** Your XP for a kill: with your own level (an older host's monster: the type's XP). */
     private fun killXp(c: Crawler) =
@@ -7818,9 +7822,12 @@ class GameView(context: Context) : View(context) {
         if (netHost()) for (r in remotes.values) if (r.area == "arena" && r.placed) b = max(b, r.lv)
         return b.coerceAtLeast(1)
     }
+    /** v9.20: bosses +25% HP/damage once heroes reach Lv15, so maxed mastery still has a fight. */
+    private fun bossScale920(c: Crawler): Float =
+        if ((isBoss765(c.type) || isAnyBoss(c.type.name)) && highestHeroLevel() >= 15) 1.25f else 1f
     private fun applyMonLevel(c: Crawler, lv: Int) {
         c.lvl = lv
-        c.hpMax = MonsterLevelRules.hp(c.type.maxHp, c.type.level, lv)
+        c.hpMax = max(1, (MonsterLevelRules.hp(c.type.maxHp, c.type.level, lv) * bossScale920(c)).toInt())
         c.hp = c.hpMax
     }
     /** Levels for undeadSpawnQ, one per entry. */
@@ -11577,7 +11584,7 @@ class GameView(context: Context) : View(context) {
         if (floatTexts.size < 60) floatTexts.add(FloatText(c.x, c.y - 120f, txt, 2f, col, true))
     }
 
-    private fun bossHpFor(c: Crawler) = BossCommon.hp(BossTier.hp(bossTuneId(c.type.name), c.type.maxHp, c.type.level, c.lvl), if (netHost()) netGuestsInArena() else 0)   // v7.66 tiers
+    private fun bossHpFor(c: Crawler) = max(1, (BossCommon.hp(BossTier.hp(bossTuneId(c.type.name), c.type.maxHp, c.type.level, c.lvl), if (netHost()) netGuestsInArena() else 0) * bossScale920(c)).toInt())   // v7.66 tiers; v9.20 late boss scale
 
     private fun spawnColossus() {
         if (gameMode != GameMode.PVM) return   // v8.13
@@ -12742,7 +12749,7 @@ class GameView(context: Context) : View(context) {
         val pieces = bodyPieces().map { it.weight to armorLevel(it) }
         val setPm = (1..3).sumOf { ArmorRules.setBlockPm(it, setCount(it)) } + setT().blockPm   // v8.45
         return min(750, EnchantRules.blockWithWardingPm(ArmorRules.blockPm(pieces, shieldBlockLv(), setPm), ench("WARDING")) + giArmorAffix(GearLootRules.A_BLOCK) * 10 +
-            (if (dominantArmorWeight919() == 2) ArmorMastery919.mediumBlockPm(armorMasteryLv919(2)) else 0))   // v8.38 affix; v9.19 Medium mastery
+            (if (dominantArmorWeight919() == 2) ArmorMastery919.mediumBlockPm(effArmorMasteryLv919(2)) else 0))   // v8.38 affix; v9.19 Medium mastery
     }
     private fun attackSpeedCut(): Float {
         val g = pieceIn(ArmorSlot.GLOVES)
@@ -12755,7 +12762,7 @@ class GameView(context: Context) : View(context) {
         return (EnchantRules.fleetMult(ench("FLEET")) - 1f) + (if (b == null) 0f else ArmorRules.bootsSpeed(b.weight, armorLevel(b))) +
             runic + ArmorUpgradeRules.agilityMoveBonus(totalEquippedArmorStat(ArmorStat.AGILITY)) +
             (1..3).map { ArmorRules.setMove(it, setCount(it)) }.sum() +
-            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightMove(armorMasteryLv919(1)) else 0f)   // v9.19 Light mastery
+            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightMove(effArmorMasteryLv919(1)) else 0f)   // v9.19 Light mastery
     }   // v8.44 final clamp below
     private fun pctText(f: Float) = ArmorRules.fmtPm(Math.round(f * 1000f))
     /** What a non-chest piece does at a level, for the gear rows. */
@@ -14368,7 +14375,7 @@ class GameView(context: Context) : View(context) {
     private fun weaponEffectiveRange(w: Weapon): Float =
         if (weapon == null) w.range else WeaponUpgradeRules.applyRange(w.range, weaponStatEff(w, WeaponStat.RANGE)) * (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_RANGE) else 0) / 100f)   // v8.38 affix
     private fun weaponEffectiveCooldown(w: Weapon): Float =
-        (if (weapon == null) w.cooldown else WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED)) / (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_SPEED) else 0) / 100f)) / WeaponMastery917.speedMult(masteryLv917(w.kind))   // v8.38 affix; v9.17 mastery speed
+        (if (weapon == null) w.cooldown else WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED)) / (1f + (if (w == weapon) giWeaponAffix(GearLootRules.W_SPEED) else 0) / 100f)) / WeaponMastery917.speedMult(effMasteryLv917(w.kind))   // v8.38 affix; v9.17 mastery speed
 
     /** Total equipped weapon rune stat bonus on this weapon across all 6 stats (display summary). */
     private fun weaponRuneBonus(w: Weapon): Int =
@@ -16834,7 +16841,7 @@ class GameView(context: Context) : View(context) {
     private fun evaded(): Boolean {
         var ch = PassiveRules.evasionChance(passiveSkillLv(SkillType.EVASION))
         val agiDodge = ArmorUpgradeRules.agilityDodgeChance(totalEquippedArmorStat(ArmorStat.AGILITY)) + (if (equippedArmor == Armor.SHADOW_TUNIC) 0.04f else 0f) + setT().dodgePct / 100f +
-            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(armorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
+            (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(effArmorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
         if (agiDodge > 0f) ch = 1f - (1f - ch) * (1f - agiDodge.coerceAtMost(0.50f))
         if (pbHasteT > 0f) ch = 1f - (1f - ch) * (1f - PotionBarRules.evadeChance(pbHasteTier))   // v8.04 Evasion potion
         if (ch <= 0f || Random.nextFloat() >= ch) return false
@@ -17828,7 +17835,7 @@ class GameView(context: Context) : View(context) {
         if (armDefPct > 0 && dmg > 1) dmg = max(1, (dmg * (100 - armDefPct) + 50) / 100)
         // v9.19 Heavy mastery damage reduction
         if (dominantArmorWeight919() == 3) {
-            val heavyCut = ArmorMastery919.heavyCutPct(armorMasteryLv919(3))
+            val heavyCut = ArmorMastery919.heavyCutPct(effArmorMasteryLv919(3))
             if (heavyCut > 0 && dmg > 1) dmg = max(1, (dmg * (100 - heavyCut) + 50) / 100)
         }
         // v9.19 elemental armor resist (matching element; Emberlord Plate resists fire)
@@ -25702,9 +25709,9 @@ class GameView(context: Context) : View(context) {
         }
         var dmg917 = dmg0 + elemAdd + critAdd
         if (inSwing917 && (w == weapon || offhandActive917)) {
-            dmg917 += WeaponMastery917.dmgBonus(masteryLv917(w.kind))
+            dmg917 += WeaponMastery917.dmgBonus(effMasteryLv917(w.kind))
             dmg917 = max(1, (dmg917 * WeaponMastery917.comboMult(swingCombo917)).toInt())
-            if (swingSpecial917 && !offhandActive917) dmg917 = max(1, (dmg917 * WeaponMastery917.specialMult(masteryLv917(w.kind))).toInt())
+            if (swingSpecial917 && !offhandActive917) dmg917 = max(1, (dmg917 * WeaponMastery917.specialMult(effMasteryLv917(w.kind))).toInt())
             if (offhandActive917) dmg917 = max(1, dmg917 / 2)
         }
         val dmg = gearDmg(w, dmg917) + (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + (if (!w.ranged || true) setT().weaponDamage else 0)   // v8.38 affix; v8.45 Vanguard
@@ -26370,7 +26377,7 @@ class GameView(context: Context) : View(context) {
         val name = WeaponMastery917.specialName(w.kind)
         floatTexts.add(FloatText(hx, hz - 110f, name + "!", 1.3f, element917(w).color, true))
         spawnRing(hx, hz, element917(w).color, 220f)
-        val base = max(2, w.dmg + masteryLv917(w.kind))
+        val base = max(2, w.dmg + effMasteryLv917(w.kind))
         fun aoe(r: Float, mult: Float, knock: Float = 1f) {
             for (c in crawlers.toList()) if (c.hp > 0 && c.hiddenT <= 0f && WeaponMastery917.dist(hx, hz, c.x, c.y) <= r && hasLineOfSight(hx, hz, c.x, c.y))
                 damageCrawler(c, max(1, (base * mult).toInt()), false, hx, hz, knockMult = knock, area = true)
@@ -26472,7 +26479,7 @@ class GameView(context: Context) : View(context) {
         else if (dead || menuOpen) return
         // v7.41 Resilience: holds, slows and blindness run out faster.
         val resil = resilienceRate() * (1f + if (dominantArmorWeight919() == 3)
-            ArmorMastery919.heavyKnockResist(armorMasteryLv919(3)) else 0f)   // v9.19 Heavy mastery
+            ArmorMastery919.heavyKnockResist(effArmorMasteryLv919(3)) else 0f)   // v9.19 Heavy mastery
         heldT -= dt * resil
         slowedT -= dt * resil
         blindedT -= dt * resil
