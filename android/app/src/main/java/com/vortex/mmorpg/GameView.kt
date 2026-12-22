@@ -7087,33 +7087,6 @@ class GameView(context: Context) : View(context) {
             val (tx, ty) = InvasionMap.baseSpawns.random()
             return Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE)
         }
-        // v9.04: every monster belongs to one map only
-        val home904: ArenaMap? = when (t) {
-            MonsterType.EMBER_IMP, MonsterType.ASH_WRAITH, MonsterType.MAGMA_BRUTE,
-            MonsterType.ASHHOUND, MonsterType.IMP, MonsterType.GARGOYLE, MonsterType.CULTIST,
-            MonsterType.VOID_SPAWN, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
-            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE,
-            MonsterType.RIME_QUEEN -> ArenaMap.FROZEN_HOLLOW
-            MonsterType.DROWNED_SAILOR, MonsterType.CORAL_CRAB, MonsterType.ANGLER_HORROR,
-            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
-            MonsterType.HAUNTED_ARMOR, MonsterType.PORCELAIN_DOLL, MonsterType.HEADLESS_BUTLER,
-            MonsterType.GHOST, MonsterType.BANSHEE, MonsterType.WRAITH, MonsterType.VAMPIRE,
-            MonsterType.GREAT_WITCH, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
-            MonsterType.BRIAR_SPRITE, MonsterType.SHADOW_PANTHER, MonsterType.GIANT_HORNET,
-            MonsterType.SPORE_SHROOM, MonsterType.MOON_WOLF, MonsterType.BOG_HAG,
-            MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
-            MonsterType.MOSS_GOLEM, MonsterType.TIMBER_STAG, MonsterType.THORNHOUND,
-            MonsterType.DIREWOLF, MonsterType.FERALDOG, MonsterType.WILL_O_WISP,
-            MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.SPIDERLING,
-            MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN, MonsterType.MIRE_HYDRA,
-            MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
-            MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
-            else -> ArenaMap.GRAVEYARD
-        }
-        if (home904 != currentMap) return 0
-        if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
-            return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
-        }
         if (currentMap == ArenaMap.DARK_FOREST) {
             val pool = when {
                 gameMode == GameMode.PVP && myTeam() == GameModeRules.TEAM_RED && DarkForestMap.redSpawns.isNotEmpty() -> DarkForestMap.redSpawns
@@ -7172,6 +7145,33 @@ class GameView(context: Context) : View(context) {
         if (t == MonsterType.BROODMOTHER || t == MonsterType.ELDER_TREANT || t == MonsterType.SPIDERLING ||
             t == MonsterType.FENRIR || t == MonsterType.BRAMBLE_QUEEN || t == MonsterType.MIRE_HYDRA ||
             t == MonsterType.HOLLOW_KNIGHT || t == MonsterType.DUSK_DRAGON || t == MonsterType.FUNGAL_COLOSSUS) return 0   // v8.16/v8.17 bosses & adds
+        // v9.04: every monster belongs to one map only
+        val home904: ArenaMap? = when (t) {
+            MonsterType.EMBER_IMP, MonsterType.ASH_WRAITH, MonsterType.MAGMA_BRUTE,
+            MonsterType.ASHHOUND, MonsterType.IMP, MonsterType.GARGOYLE, MonsterType.CULTIST,
+            MonsterType.VOID_SPAWN, MonsterType.PYRE_TYRANT -> ArenaMap.ASHEN_WASTES
+            MonsterType.FROST_WOLF, MonsterType.SNOW_GOLEM, MonsterType.BLIZZARD_BANSHEE,
+            MonsterType.RIME_QUEEN -> ArenaMap.FROZEN_HOLLOW
+            MonsterType.DROWNED_SAILOR, MonsterType.CORAL_CRAB, MonsterType.ANGLER_HORROR,
+            MonsterType.SPECTRAL_SERPENT, MonsterType.BOG_TOAD, MonsterType.DROWNED_KING -> ArenaMap.SUNKEN_RUINS
+            MonsterType.HAUNTED_ARMOR, MonsterType.PORCELAIN_DOLL, MonsterType.HEADLESS_BUTLER,
+            MonsterType.GHOST, MonsterType.BANSHEE, MonsterType.WRAITH, MonsterType.VAMPIRE,
+            MonsterType.GREAT_WITCH, MonsterType.LADY_HOLLOW -> ArenaMap.HAUNTED_MANOR
+            MonsterType.BRIAR_SPRITE, MonsterType.SHADOW_PANTHER, MonsterType.GIANT_HORNET,
+            MonsterType.SPORE_SHROOM, MonsterType.MOON_WOLF, MonsterType.BOG_HAG,
+            MonsterType.MOSSY_TREANT, MonsterType.DIRE_BEAR, MonsterType.FOREST_TROLL,
+            MonsterType.MOSS_GOLEM, MonsterType.TIMBER_STAG, MonsterType.THORNHOUND,
+            MonsterType.DIREWOLF, MonsterType.FERALDOG, MonsterType.WILL_O_WISP,
+            MonsterType.BROODMOTHER, MonsterType.ELDER_TREANT, MonsterType.SPIDERLING,
+            MonsterType.FENRIR, MonsterType.BRAMBLE_QUEEN, MonsterType.MIRE_HYDRA,
+            MonsterType.HOLLOW_KNIGHT, MonsterType.DUSK_DRAGON, MonsterType.FUNGAL_COLOSSUS,
+            MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
+            else -> ArenaMap.GRAVEYARD
+        }
+        if (home904 != currentMap) return 0
+        if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
+            return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
+        }
         if (currentMap == ArenaMap.DARK_FOREST) {   // v8.16/v8.17 Dark Forest PvM monster roster
             return when (t) {
                 MonsterType.BRIAR_SPRITE -> if (level <= 2) 7 else 4

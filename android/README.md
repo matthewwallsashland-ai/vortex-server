@@ -1234,3 +1234,6 @@ Removed the solid tiles from Manor decorations at Matthew's request; decor is vi
 
 ## v9.04 — Map decor + map-exclusive monsters
 Painted decor on Ashen Wastes (obsidian thrones, dragon skeletons, forges, charred trees), Frozen Hollow (ice thrones, mammoth skeletons, crystals, pines) and Sunken Ruins (altars, giant clams, sea-god statues, treasure chests). 12 new monsters: Ember Imp, Ash Wraith, Magma Brute (Ashen); Frost Wolf, Snow Golem, Blizzard Banshee (Frozen); Drowned Sailor, Coral Crab, Angler Horror (Sunken); Haunted Armor, Porcelain Doll, Headless Butler (Manor). Every monster now spawns on one map only — Graveyard undead, Dark Forest beasts, Ashen fire, Frozen ice, Sunken drowned, Manor haunts.
+
+## v9.05 — v9.04 build fix
+Roster code moved into spawnWeight (v9.04 failed to compile).
