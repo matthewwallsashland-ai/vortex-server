@@ -1250,3 +1250,6 @@ New monsters: Crypt Keeper, Bone Chimera, Soul Reaper (Graveyard); Dire Stag, Mo
 
 ## v9.09 — Dark Forest spawn fix
 Thornback Boar, Swamp Lurker, Dire Stag, Mossback Turtle and Nightmare Unicorn added to the Dark Forest spawn table.
+
+## v9.10 — Imp/Void Blob spawn fix
+Imp and Void Blob no longer spawn as regular Ashen monsters; boss summons only.

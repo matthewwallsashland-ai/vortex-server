@@ -7202,7 +7202,8 @@ class GameView(context: Context) : View(context) {
         if (t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING ||
             t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT ||
             t == MonsterType.GRAVE_TITAN || t == MonsterType.ANCIENT_TREANT || t == MonsterType.PHOENIX ||
-            t == MonsterType.GLACIER_DRAGON || t == MonsterType.LEVIATHAN || t == MonsterType.VAMPIRE_LORD) return 0
+            t == MonsterType.GLACIER_DRAGON || t == MonsterType.LEVIATHAN || t == MonsterType.VAMPIRE_LORD ||
+            t == MonsterType.IMP || t == MonsterType.VOID_SPAWN) return 0
         if (currentMap != ArenaMap.GRAVEYARD && currentMap != ArenaMap.DARK_FOREST) {
             return when (t.level) { 1 -> if (level <= 2) 6 else 3; 2 -> 5; else -> if (level <= 2) 2 else 6 }
         }
