@@ -1262,3 +1262,6 @@ PvM and Invasion kill XP is shared by every player in the room (host and guests)
 
 ## v9.13 — PvP XP killer-only
 PvP kill XP goes only to the player who got the kill, like FFA. PvM/Invasion stay shared.
+
+## v9.14 — Early monsters weaker, late monsters stronger
+Monster HP and damage scale by monster level: Lv1 55%, Lv2 65%, Lv3 75%, Lv4 85%, Lv5 92%, Lv6-9 normal, then 105%/110%/115% at higher levels.

@@ -101,8 +101,20 @@ object MonsterLevelRules {
 
     private fun toInt(v: Double) = v.roundToLong().coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 
-    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv))
-    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv))
+    /** v9.14: early monsters weaker, higher levels stronger. */
+    fun easeFactor(lv: Int): Double = when {
+        lv <= 1 -> 0.55
+        lv == 2 -> 0.65
+        lv == 3 -> 0.75
+        lv == 4 -> 0.85
+        lv == 5 -> 0.92
+        lv <= 9 -> 1.0
+        lv <= 14 -> 1.05
+        lv <= 19 -> 1.10
+        else -> 1.15
+    }
+    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv)
+    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * easeFactor(lv)
 
     fun hp(base: Int, typeLv: Int, lv: Int) = toInt(base * hpMult(typeLv, lv))
 
