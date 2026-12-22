@@ -25560,7 +25560,8 @@ class GameView(context: Context) : View(context) {
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
             if (!netHost() || state == GameState.ARENA) kills++
             sound.play("death", 0.8f)
-            if (!netHost() || state == GameState.ARENA) addXp(killXp(c))
+            // v9.12: PvM/Invasion XP shared by everyone; FFA XP only to the killer
+            if (gameMode != GameMode.FFA || netHitFrom.isEmpty() || netHitFrom == online.myId) addXp(killXp(c))
             // Lifedrinker: when you kill with this weapon,
             // regain 1d6+2 HP.
             if (!ally && ench("LIFEDRINKER") > 0 && heroHp < maxHp()) {
@@ -36780,7 +36781,7 @@ class GameView(context: Context) : View(context) {
         sound.play("death", 0.8f)
         onV747Kill(c)
         kills++
-        addXp(killXp(c))
+        if (gameMode != GameMode.FFA || e.optString(3) == online.myId) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
         coinPiles.add(CoinPile(c.x, c.y, drop))
         dropRune(c.x + 36f, c.y + 10f)

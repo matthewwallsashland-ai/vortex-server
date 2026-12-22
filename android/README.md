@@ -1256,3 +1256,6 @@ Imp and Void Blob no longer spawn as regular Ashen monsters; boss summons only.
 
 ## v9.11 — No death penalties
 Dying no longer drops coins (PvM) or applies the 30s Weakness debuff (all modes).
+
+## v9.12 — XP sharing rules
+PvM and Invasion kill XP is shared by every player in the room (host and guests). FFA kill XP goes only to the player who got the kill.
