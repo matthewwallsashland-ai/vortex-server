@@ -1268,3 +1268,6 @@ Monster HP and damage scale by monster level: Lv1 55%, Lv2 65%, Lv3 75%, Lv4 85%
 
 ## v9.15 — Monster levels around the median
 PvM/FFA monsters spawn from 5 below to 5 above the median player level in the room. When the median is level 1-5 (new players), monsters spawn level 1 up to the median only — easy kills while learning.
+
+## v9.16 — XP scales harder with monster level
+Higher-level monsters give much more XP (+25% per level above you, up to 3x), lower-level monsters give less.

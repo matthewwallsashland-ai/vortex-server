@@ -52,12 +52,12 @@ object MonsterLevelRules {
 
     // ---- XP ----
     const val XP_GLOBAL = 0.5f
-    const val XP_PER_LV = 0.15f
+    const val XP_PER_LV = 0.25f
     const val XP_FLOOR = 0.5f
     const val XP_BELOW_STEP = 0.20f
     const val XP_BELOW_FLOOR = 0.10f
-    const val XP_ABOVE_STEP = 0.10f
-    const val XP_ABOVE_CAP = 1.5f
+    const val XP_ABOVE_STEP = 0.25f
+    const val XP_ABOVE_CAP = 3.0f
 
     // ---- coins (v7.60) ----
     const val COIN_KNEE = 18
