@@ -5457,6 +5457,7 @@ class GameView(context: Context) : View(context) {
                 mapVoteBallots[fromId] = mp
                 if (netHost()) checkMapVoteOutcome(false)
             }
+            "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel" -> tradeRecv(fromId, o)
             "map_go" -> {
                 startNextMatch(GameModeRules.mapByOrdinal(o.optInt("map", 0)))
             }
@@ -5474,6 +5475,228 @@ class GameView(context: Context) : View(context) {
         GameMode.PVP -> Color.rgb(0x5A, 0x9A, 0xFF)
         GameMode.FFA -> CARD_AMBER
         GameMode.INVASION -> Color.rgb(0x55, 0xDD, 0xFF)
+    }
+
+    // ================= v9.21 player-to-player trade =================
+    private var tradePartner = ""            // player id, "" = no trade
+    private var tradePendingFrom = ""        // incoming request waiting for accept/decline
+    private var tradeActive = false          // both sides accepted the session
+    private var tradeMine = Trade921.Offer()
+    private var tradeTheirs = Trade921.Offer()
+    private var tradeMyConfirm = false
+    private var tradeTheirConfirm = false
+    private var tradeDone921 = false         // executed; ignore late messages
+    private var tradePickPage = 0
+
+    private fun tradeReset() {
+        tradePartner = ""; tradePendingFrom = ""; tradeActive = false
+        tradeMine = Trade921.Offer(); tradeTheirs = Trade921.Offer()
+        tradeMyConfirm = false; tradeTheirConfirm = false; tradeDone921 = false; tradePickPage = 0
+    }
+    private fun tradeSend(op: String, extra: JSONObject = JSONObject()) {
+        if (tradePartner.isEmpty()) return
+        extra.put("op", op); extra.put("to", tradePartner)
+        gmSend(extra)
+    }
+    private fun tradeSyncMine() {
+        // rebuild gearJson from current bag instances (drop any no longer owned/unequipped)
+        val keep = ArrayList<Int>(); val arr = org.json.JSONArray()
+        for (id in tradeMine.gearIds) {
+            val g = giById(id)
+            if (g != null && !giIsEquipped(g)) { keep.add(id); arr.put(Trade921.gearToJson(g)) }
+        }
+        tradeMine.gearIds.clear(); tradeMine.gearIds.addAll(keep); tradeMine.gearJson = arr
+        tradeMine.coins = tradeMine.coins.coerceIn(0, coins)
+        for (k in tradeMine.potions.keys.toList()) {
+            val v = minOf(tradeMine.potions[k] ?: 0, pbCount(k))
+            if (v <= 0) tradeMine.potions.remove(k) else tradeMine.potions[k] = v
+        }
+    }
+    private fun tradeChanged() {
+        tradeSyncMine()
+        tradeMyConfirm = false; tradeTheirConfirm = false
+        tradeSend("tr_offer", JSONObject().put("offer", Trade921.offerToJson(tradeMine)))
+    }
+    private fun tradeStart(id: String) {
+        tradeReset(); tradePartner = id
+        tradeSend("tr_req", JSONObject().put("by", playerName))
+        addChat("Trade request sent to " + nameOfPlayer(id) + " — waiting for them to accept (MENU > TRADE).", RUNE_GOLD)
+        sound.play("click")
+    }
+    private fun tradeCancel(notify: Boolean, why: String = "") {
+        if (tradePartner.isNotEmpty() && notify) tradeSend("tr_cancel")
+        if (why.isNotEmpty()) addChat(why, Color.rgb(0xAA, 0xAA, 0xB4))
+        tradeReset()
+    }
+    private fun tradeConfirm() {
+        tradeSyncMine()
+        tradeMyConfirm = true
+        tradeSend("tr_confirm", JSONObject().put("offer", Trade921.offerToJson(tradeMine)))
+        sound.play("click")
+        tradeMaybeExecute()
+    }
+    private fun tradeMaybeExecute() {
+        if (!tradeActive || tradeDone921 || !tradeMyConfirm || !tradeTheirConfirm) return
+        // final validation: I still own everything I offered
+        tradeSyncMine()
+        for (id in tradeMine.gearIds) if (giById(id) == null) { tradeCancel(true, "Trade cancelled — an offered item is gone."); return }
+        if (tradeMine.coins > coins) { tradeCancel(true, "Trade cancelled — not enough coins."); return }
+        tradeDone921 = true
+        val partnerName = nameOfPlayer(tradePartner)
+        // give mine
+        val gaveGear = tradeMine.gearIds.mapNotNull { giById(it) }
+        for (g in gaveGear) gearInst.remove(g)
+        coins -= tradeMine.coins
+        for ((k, v) in tradeMine.potions) pbAdd(k, -v)
+        // receive theirs
+        var got = 0
+        for (i in 0 until tradeTheirs.gearJson.length()) {
+            val j = tradeTheirs.gearJson.optJSONObject(i) ?: continue
+            val isW = j.optInt("w", 1) == 1; val name = j.optString("n", "")
+            val valid = if (isW) runCatching { Weapon.valueOf(name) }.isSuccess else runCatching { Armor.valueOf(name) }.isSuccess
+            if (!valid) continue
+            val aff = ArrayList<Pair<Int, Int>>()
+            val af = j.optJSONArray("af"); if (af != null) for (a in 0 until af.length()) af.optJSONArray(a)?.let { aff.add(Pair(it.optInt(0), it.optInt(1))) }
+            val en = ArrayList<String>()
+            val ej = j.optJSONArray("en"); if (ej != null) for (a in 0 until ej.length()) ej.optString(a).takeIf { it.isNotEmpty() }?.let { en.add(it) }
+            val g = giNew(isW, name, j.optInt("r", 0), j.optInt("lv", 0), aff, en)
+            g.setId = j.optString("set", "")
+            if (isW) ownedWeapons.add(name) else ownedArmor.add(name)
+            got++
+        }
+        coins += tradeTheirs.coins
+        for ((k, v) in tradeTheirs.potions) if (PotionAlchemyRules.validAny(k)) pbAdd(k, v)
+        saveGear(); pbSave()
+        addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + tradeMine.coins + "c · Got " + got + " gear, " + tradeTheirs.coins + "c.", CARD_GREEN)
+        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))
+        sound.play("levelup", 0.8f)
+        tradeReset()
+    }
+    private fun tradeRecv(fromId: String, o: JSONObject) {
+        if (o.optString("to") != online.myId) return
+        when (o.optString("op")) {
+            "tr_req" -> {
+                if (tradePartner.isNotEmpty() || tradePendingFrom.isNotEmpty()) {
+                    gmSend(JSONObject().put("op", "tr_cancel").put("to", fromId)); return
+                }
+                tradePendingFrom = fromId
+                val by = o.optString("by", nameOfPlayer(fromId))
+                addChat("🤝 " + by + " wants to trade — open MENU > TRADE to accept or decline.", RUNE_GOLD)
+                if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, by + " wants to trade! MENU > TRADE", 2.6f, RUNE_GOLD, true))
+                sound.play("click")
+            }
+            "tr_acc" -> if (fromId == tradePartner && !tradeActive) {
+                tradeActive = true
+                addChat("🤝 " + nameOfPlayer(fromId) + " accepted — build your offer in MENU > TRADE.", CARD_GREEN)
+                tradeChanged()
+            }
+            "tr_offer" -> if (fromId == tradePartner && tradeActive && !tradeDone921) {
+                tradeTheirs = Trade921.offerFromJson(o.optJSONObject("offer"))
+                tradeMyConfirm = false; tradeTheirConfirm = false   // any change resets confirmations
+            }
+            "tr_confirm" -> if (fromId == tradePartner && tradeActive && !tradeDone921) {
+                tradeTheirs = Trade921.offerFromJson(o.optJSONObject("offer"))
+                tradeTheirConfirm = true
+                addChat(nameOfPlayer(fromId) + " confirmed the trade. Review both offers, then CONFIRM to finish.", RUNE_GOLD)
+                tradeMaybeExecute()
+            }
+            "tr_cancel" -> {
+                if (fromId == tradePendingFrom) tradePendingFrom = ""
+                else if (fromId == tradePartner && !tradeDone921) tradeCancel(false, nameOfPlayer(fromId) + " cancelled the trade.")
+            }
+        }
+    }
+    private fun tradePotionLabel(id: String): String =
+        Potion.values().firstOrNull { it.id == id }?.label ?: PotionBarRules.label(id)
+
+    private fun tradeCard(u: Float): MCard {
+        val body = RuneViewRules.bodyPx(u); val meta = RuneViewRules.metaPx(u)
+        val lines = ArrayList<RdLine>(); val btns = ArrayList<MBtn>()
+        lines.add(RdLine("🤝  Player Trade", RuneViewRules.titlePx(u), RUNE_GOLD, true))
+        if (!netOnline() || remotes.isEmpty()) {
+            lines.add(RdLine("Trading needs another player in your online room. Join or host a room, then come back here.", body, Color.WHITE, false, 8f * u))
+            return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
+        }
+        if (tradePendingFrom.isNotEmpty()) {
+            lines.add(RdLine(nameOfPlayer(tradePendingFrom) + " wants to trade with you.", body, Color.WHITE, true, 8f * u))
+            lines.add(RdLine("Nothing moves until you both confirm the final offers. Either side can cancel anytime.", meta, RUNE_GREY, false, 4f * u))
+            btns.add(MBtn("ACCEPT TRADE", CARD_GREEN) {
+                val from = tradePendingFrom; tradeReset(); tradePartner = from; tradeActive = true
+                tradeSend("tr_acc"); tradeChanged(); sound.play("click")
+            })
+            btns.add(MBtn("DECLINE", RUNE_RED) {
+                gmSend(JSONObject().put("op", "tr_cancel").put("to", tradePendingFrom)); tradePendingFrom = ""
+            })
+            return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
+        }
+        if (tradePartner.isEmpty()) {
+            lines.add(RdLine("Pick a player in room " + online.room + " to trade with. Offer gear, potions and coins; they offer back; both confirm to swap.", body, Color.WHITE, false, 8f * u))
+            for ((id, r) in remotes) btns.add(MBtn("TRADE: " + r.name + " Lv" + r.lv, CARD_GREEN) { tradeStart(id) })
+            return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
+        }
+        val partnerName = nameOfPlayer(tradePartner)
+        if (!tradeActive) {
+            lines.add(RdLine("Waiting for " + partnerName + " to accept your trade request…", body, Color.WHITE, false, 8f * u))
+            btns.add(MBtn("CANCEL REQUEST", RUNE_RED) { tradeCancel(true, "Trade request cancelled.") })
+            return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
+        }
+        tradeSyncMine()
+        lines.add(RdLine("Trading with " + partnerName, meta, CARD_GREEN, true, 6f * u))
+        lines.add(RdLine("YOU GIVE" + if (tradeMyConfirm) "  ✓ CONFIRMED" else "", meta, RUNE_GOLD, true, 8f * u))
+        for (l in Trade921.offerLines(tradeMine) { tradePotionLabel(it) }) lines.add(RdLine(l, body, Color.WHITE, false, 2f * u))
+        lines.add(RdLine("YOU GET" + if (tradeTheirConfirm) "  ✓ THEY CONFIRMED" else "", meta, CARD_GREEN, true, 10f * u))
+        for (l in Trade921.offerLines(tradeTheirs) { tradePotionLabel(it) }) lines.add(RdLine(l, body, Color.WHITE, false, 2f * u))
+        lines.add(RdLine("Any change resets both confirmations. Nothing moves until both confirm.", meta, RUNE_GREY, false, 8f * u))
+        btns.add(MBtn("ADD GEAR", Color.rgb(0x55, 0x99, 0xFF), enabled = tradeMine.gearIds.size < Trade921.MAX_GEAR) { tradePickPage = 0; openCard("TRP:0", 1) })
+        btns.add(MBtn("+100 COINS", RUNE_GOLD, enabled = tradeMine.coins + 100 <= coins) { tradeMine.coins += 100; tradeChanged() })
+        btns.add(MBtn("+10 COINS", RUNE_GOLD, enabled = tradeMine.coins + 10 <= coins) { tradeMine.coins += 10; tradeChanged() })
+        btns.add(MBtn("ADD POTION", Color.rgb(0xC0, 0x6B, 0xFF)) { openCard("TRT:0", 1) })
+        if (!tradeMine.isEmpty()) btns.add(MBtn("CLEAR MY OFFER", CARD_AMBER) { tradeMine.clear(); tradeChanged() })
+        btns.add(MBtn(if (tradeMyConfirm) "CONFIRMED ✓" else "CONFIRM TRADE", CARD_GREEN, enabled = !tradeMyConfirm && (!tradeMine.isEmpty() || !tradeTheirs.isEmpty())) { tradeConfirm() })
+        btns.add(MBtn("CANCEL TRADE", RUNE_RED) { tradeCancel(true, "Trade cancelled.") })
+        return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
+    }
+
+    private fun tradePickGearCard(u: Float): MCard {
+        val body = RuneViewRules.bodyPx(u); val meta = RuneViewRules.metaPx(u)
+        val lines = ArrayList<RdLine>(); val btns = ArrayList<MBtn>()
+        lines.add(RdLine("Add gear to your offer", RuneViewRules.titlePx(u), RUNE_GOLD, true))
+        lines.add(RdLine("Unequipped bag gear only (max " + Trade921.MAX_GEAR + "). Tap to add/remove.", meta, RUNE_GREY, false, 4f * u))
+        val pool = gearInst.filter { !giIsEquipped(it) }
+            .sortedWith(compareByDescending<GearInstance> { it.rarity }.thenByDescending { it.level })
+        if (pool.isEmpty()) lines.add(RdLine("No unequipped gear in your bag.", body, Color.WHITE, false, 8f * u))
+        val per = 6; val pages = max(1, (pool.size + per - 1) / per)
+        tradePickPage = tradePickPage.coerceIn(0, pages - 1)
+        for (g in pool.drop(tradePickPage * per).take(per)) {
+            val inOffer = g.id in tradeMine.gearIds
+            btns.add(MBtn((if (inOffer) "✓ " else "") + giSetLabel(g) + " [" + GearLootRules.rarityName(g.rarity) + "]",
+                if (inOffer) CARD_GREEN else Color.rgb(0x8A, 0x96, 0xA6)) {
+                if (inOffer) tradeMine.gearIds.remove(g.id)
+                else if (tradeMine.gearIds.size < Trade921.MAX_GEAR) tradeMine.gearIds.add(g.id)
+                tradeChanged()
+            })
+        }
+        if (pages > 1) btns.add(MBtn("NEXT PAGE " + (tradePickPage + 1) + "/" + pages, RUNE_GOLD) { tradePickPage = (tradePickPage + 1) % pages })
+        btns.add(MBtn("BACK TO TRADE", CARD_GREEN) { openCard("TR:0", 1) })
+        return MCard("Trade", "ADD GEAR", RUNE_GOLD, lines, btns)
+    }
+
+    private fun tradePickPotionCard(u: Float): MCard {
+        val body = RuneViewRules.bodyPx(u); val meta = RuneViewRules.metaPx(u)
+        val lines = ArrayList<RdLine>(); val btns = ArrayList<MBtn>()
+        lines.add(RdLine("Add potions to your offer", RuneViewRules.titlePx(u), RUNE_GOLD, true))
+        val ids = (Potion.values().map { it.id } + pbCounts.keys).distinct().filter { pbCount(it) > 0 }
+        if (ids.isEmpty()) lines.add(RdLine("You carry no potions.", body, Color.WHITE, false, 8f * u))
+        for (id in ids.take(8)) {
+            val offered = tradeMine.potions[id] ?: 0
+            btns.add(MBtn(tradePotionLabel(id) + " x" + pbCount(id) + if (offered > 0) " (offering " + offered + ")" else "",
+                Color.rgb(0xC0, 0x6B, 0xFF), enabled = offered < pbCount(id)) {
+                tradeMine.potions[id] = offered + 1; tradeChanged()
+            })
+        }
+        lines.add(RdLine("Tap to add one each time. CLEAR MY OFFER removes them.", meta, RUNE_GREY, false, 6f * u))
+        btns.add(MBtn("BACK TO TRADE", CARD_GREEN) { openCard("TR:0", 1) })
+        return MCard("Trade", "ADD POTIONS", RUNE_GOLD, lines, btns)
     }
 
     private fun gmVoteCard(u: Float): MCard {
@@ -14818,6 +15041,9 @@ class GameView(context: Context) : View(context) {
             "CR" -> crateRevealCard849(arg, u)   // v8.49
             "CB" -> cbCard(u)   // v8.04
             "GM" -> gmVoteCard(u)   // v8.13
+            "TR" -> tradeCard(u)   // v9.21
+            "TRP" -> tradePickGearCard(u)
+            "TRT" -> tradePickPotionCard(u)
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)
             "SK" -> skillCard(SkillType.values().getOrNull(n ?: return null) ?: return null, u)
@@ -31076,15 +31302,15 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
         // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
-        for (tab in 0..6) {
+        for (tab in 0..7) {
             val r = menuTabRect(tab)
             val active = tab < 6 && menuTab == tab
-            if (tab == 6 && !voteActive) {
+            if ((tab == 6 && !voteActive) || tab == 7) {
                 MenuUiArt.drawButton(canvas, r, 18f, Color.rgb(0x24, 0x3B, 0x5A), MenuUiArt.CYAN_ARCANE, enabled = true, primary = false)
             } else {
-                MenuUiArt.drawTab(canvas, r, 18f, active, alert = tab == 6 && voteActive)
+                MenuUiArt.drawTab(canvas, r, 18f, active, alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
             }
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else if (tab == 6) Color.WHITE else Color.argb(215, 232, 238, 252)
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else if (tab >= 6) Color.WHITE else Color.argb(215, 232, 238, 252)
             val label = when (tab) {
                 0 -> "STATS"
                 1 -> "ARMORY"
@@ -31092,7 +31318,8 @@ class GameView(context: Context) : View(context) {
                 3 -> "SHOP"
                 4 -> "SPELLS"
                 5 -> "SKILLS"
-                else -> if (voteActive) "VOTE!" else "VOTE"
+                6 -> if (voteActive) "VOTE!" else "VOTE"
+                else -> if (tradePendingFrom.isNotEmpty()) "TRADE!" else "TRADE"
             }
             canvas.drawText(label, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
@@ -34160,7 +34387,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 32f
         val gap = 6f
-        val tabW = (total - gap * 6f) / 7f   // v8.13: 6 tabs + VOTE
+        val tabW = (total - gap * 7f) / 8f   // v9.21: + TRADE
         val left = p.left + 16f + tab * (tabW + gap)
         return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
     }
@@ -37539,6 +37766,11 @@ class GameView(context: Context) : View(context) {
                         if (menuTabRect(6).contains(x, y)) {   // v8.13 VOTE
                             sound.play("click")
                             openCard("GM:0", 1)
+                            return true
+                        }
+                        if (menuTabRect(7).contains(x, y)) {   // v9.21 TRADE
+                            sound.play("click")
+                            openCard("TR:0", 1)
                             return true
                         }
                         if (menuTab == 0) {

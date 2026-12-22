@@ -1288,3 +1288,6 @@ Armor mastery per weight (Light/Medium/Heavy, 0-20, from taking hits and kills):
 
 ## v9.20 — Balance pass: mastery capped by hero level, late monsters stronger
 Weapon and armor mastery still gain XP and levels, but their power (damage/speed/special scaling; dodge/block/damage reduction/move speed) is capped at your hero level and unlocks as you level. Monster HP/damage scaling: Lv1-5 unchanged (55%/65%/75%/85%/92%), Lv6-9 normal, Lv10-14 115%, Lv15-19 130%, Lv20+ 145%. Bosses get +25% HP and damage once heroes reach Lv15.
+
+## v9.21 — Player-to-player trade
+MENU > TRADE (new tab): pick a player in your online room, they accept, both build offers (up to 4 unequipped bag gear pieces with rarity/level/affixes/enchants/set, potions, coins), both must CONFIRM the final offers — any change resets confirmations, cancel anytime, nothing moves until both confirm. Runs over the existing room relay, no server change.
