@@ -1253,3 +1253,6 @@ Thornback Boar, Swamp Lurker, Dire Stag, Mossback Turtle and Nightmare Unicorn a
 
 ## v9.10 — Imp/Void Blob spawn fix
 Imp and Void Blob no longer spawn as regular Ashen monsters; boss summons only.
+
+## v9.11 — No death penalties
+Dying no longer drops coins (PvM) or applies the 30s Weakness debuff (all modes).

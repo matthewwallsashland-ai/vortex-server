@@ -7046,7 +7046,7 @@ class GameView(context: Context) : View(context) {
         dead = true
         clearMoveInput()   // v7.87: the joystick must not survive the death
         respawnT = if (gameMode == GameMode.INVASION) InvasionRules.HERO_RESPAWN_SECONDS else PotionBarRules.respawnWait(level)   // v8.22
-        if (gameMode == GameMode.PVM) deathDropCoins()   // v8.13: PvP/FFA has only the Weakness penalty
+        // v9.11: no death penalties in any mode
         if (pvpStreak >= 3) addChat("Your killing spree of " + pvpStreak + " ended.", Color.rgb(0xCC, 0xAA, 0xAA))   // v8.14
         pvpStreak = 0   // v8.14
         // v7.41: Fortify's extra max HP goes with you.
@@ -7085,7 +7085,7 @@ class GameView(context: Context) : View(context) {
         fxShots.removeAll { it.type == FxType.HEX_BOLT }
         hx = sx
         hz = sy
-        deathWeakT = PotionBarRules.WEAK_TIME
+        deathWeakT = 0f   // v9.11: no weakness penalty
         facing = atan2(ARENA_H / 2f - hz, ARENA_W / 2f - hx)
         camX = hx
         camY = hz
