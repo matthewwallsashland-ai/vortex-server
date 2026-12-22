@@ -8040,12 +8040,77 @@ class GameView(context: Context) : View(context) {
                 spawnRing(c.x, c.y, DIRT_C, 80f)
                 sound.play("hit", 0.6f)
             }
-            else -> {}
+            else -> genericAbility907(c, d)
         }
+    }
+
+    // v9.07: a named special ability for every monster
+    private fun ability907(c: Crawler): Pair<String, Int> = when (c.type) {
+        MonsterType.EMBER_IMP -> "EMBER BURST" to 0
+        MonsterType.ASH_WRAITH -> "ASHEN WAIL" to 1
+        MonsterType.MAGMA_BRUTE -> "MAGMA SLAM" to 0
+        MonsterType.CINDER_HOUND -> "CINDER DASH" to 2
+        MonsterType.OBSIDIAN_GOLEM -> "OBSIDIAN QUAKE" to 0
+        MonsterType.FROST_WOLF -> "FROST FANG DASH" to 2
+        MonsterType.SNOW_GOLEM -> "AVALANCHE SLAM" to 0
+        MonsterType.BLIZZARD_BANSHEE -> "BLIZZARD WAIL" to 1
+        MonsterType.YETI -> "YETI ROAR" to 1
+        MonsterType.ICE_WRAITH -> "ICE SHARD VOLLEY" to 3
+        MonsterType.DROWNED_SAILOR -> "DROWNING GRASP" to 2
+        MonsterType.CORAL_CRAB -> "CORAL SNAP" to 0
+        MonsterType.ANGLER_HORROR -> "LURE LIGHT" to 3
+        MonsterType.TIDECALLER -> "TIDAL BOLT" to 3
+        MonsterType.PEARL_SIREN -> "SIREN SONG" to 1
+        MonsterType.HAUNTED_ARMOR -> "PHANTOM CLEAVE" to 0
+        MonsterType.PORCELAIN_DOLL -> "DOLL DASH" to 2
+        MonsterType.HEADLESS_BUTLER -> "HEADLESS CHARGE" to 2
+        MonsterType.CLOCK_HORROR -> "TIME STOP CHIME" to 1
+        MonsterType.MIRROR_GHOST -> "MIRROR BLINK" to 2
+        MonsterType.GRAVE_WARDEN -> "LANTERN FLARE" to 3
+        MonsterType.TOMB_BANSHEE -> "TOMB WAIL" to 1
+        MonsterType.THORNBACK_BOAR -> "THORN CHARGE" to 2
+        MonsterType.SWAMP_LURKER -> "SWAMP SPIT" to 3
+        else -> (c.type.label.uppercase() + " SPECIAL") to (c.type.ordinal % 4)
+    }
+    private fun genericAbility907(c: Crawler, d: Float) {
+        if (c.abilCd > 0f || d > 620f || !c.aggroed) return
+        val (name, kind) = ability907(c)
+        if (kind == 0 && d > 240f) return
+        if (kind == 2 && (d < 160f || d > 560f)) return
+        c.abilCd = 6f + Random.nextFloat() * 4f
+        c.aimX = hx; c.aimY = hz
+        netText(FloatText(c.x, c.y - 78f, name, 0.95f, c.type.body, true))
+        startCast(c, 900 + kind, 0.55f)
+        sound.play("cast", 0.7f, 0.9f)
     }
 
     private fun undeadCastLands(c: Crawler) {
         when (c.castKind) {
+            in 900..903 -> {
+                val kind = c.castKind - 900
+                val dmg = mdmg(c) + 4 + lvOf(c)
+                spawnRing(c.x, c.y, c.type.body, 190f)
+                spawnBurst(c.x, c.y, c.type.body, 22, 340f)
+                sound.play("hit", 0.9f)
+                when (kind) {
+                    0 -> undeadAoe(c, c.x, c.y, 210f, dmg, 0, 0f, 0.6f, 0f)
+                    1 -> undeadAoe(c, c.x, c.y, 300f, dmg - 2, 0, 2.2f, 0f, 3f)
+                    2 -> {
+                        val a2 = atan2(c.aimY - c.y, c.aimX - c.x)
+                        val (wx, wy) = pushOutWalls(c.aimX - cos(a2) * 70f, c.aimY - sin(a2) * 70f, CRAWLER_R)
+                        spawnBurst(c.x, c.y, c.type.dark, 16, 260f)
+                        c.x = wx; c.y = wy
+                        spawnBurst(c.x, c.y, c.type.body, 20, 320f)
+                        undeadAoe(c, c.x, c.y, 170f, dmg, 0, 0f, 0f, 0f)
+                    }
+                    else -> {
+                        spawnRing(c.aimX, c.aimY, c.type.body, 160f)
+                        spawnBurst(c.aimX, c.aimY, c.type.body, 24, 360f)
+                        undeadAoe(c, c.aimX, c.aimY, 165f, dmg, 0, 1.4f, 0f, 0f)
+                    }
+                }
+                c.castKind = 0; return
+            }
             in PlantBossRules.K_CHOMP..PlantBossRules.K_SPORES -> plantLands(c)   // v7.63
             in TwinRules.K_CLEAVE..ColossusRules.K_CALL -> { boss765Lands(c); return }   // v7.65
             in 81..140 -> { set779Lands(c); c.castKind = 0; return }   // v7.79, v7.80

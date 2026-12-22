@@ -1240,3 +1240,6 @@ Roster code moved into spawnWeight (v9.04 failed to compile).
 
 ## v9.06 — 12 more monsters + boss spawn fix
 Grave Warden, Tomb Banshee (Graveyard); Thornback Boar, Swamp Lurker (Dark Forest); Cinder Hound, Obsidian Golem (Ashen); Yeti, Ice Wraith (Frozen); Tidecaller, Pearl Siren (Sunken); Clock Horror, Mirror Ghost (Manor). Bosses no longer spawn in the regular roll on the new arenas.
+
+## v9.07 — Every monster has a special ability
+Named telegraphed specials for all monsters: slams/quakes, wails/roars/songs (slow+weaken), dashes/charges/blinks, and bolt volleys — Ember Burst, Magma Slam, Blizzard Wail, Yeti Roar, Siren Song, Mirror Blink, Time Stop Chime and more, each on a 6-10s cooldown.
