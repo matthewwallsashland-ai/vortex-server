@@ -1291,3 +1291,6 @@ Weapon and armor mastery still gain XP and levels, but their power (damage/speed
 
 ## v9.21 — Player-to-player trade
 MENU > TRADE (new tab): pick a player in your online room, they accept, both build offers (up to 4 unequipped bag gear pieces with rarity/level/affixes/enchants/set, potions, coins), both must CONFIRM the final offers — any change resets confirmations, cancel anytime, nothing moves until both confirm. Runs over the existing room relay, no server change.
+
+## v9.22 — Runes and scrolls tradable
+Trade offers can now include up to 4 unequipped runes (full slots/tier/mythic/class transfer; received runes get a fresh id on collision) and up to 20 enchant scrolls (id + rank, tap to add copies). Shown in YOU GIVE / YOU GET, re-validated at execution, any change resets confirmations like the rest of the offer.

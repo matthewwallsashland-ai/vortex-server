@@ -7,14 +7,20 @@ import org.json.JSONObject
 object Trade921 {
     const val MAX_GEAR = 4
     const val MAX_POTIONS = 20
+    const val MAX_RUNES = 4          // v9.22
+    const val MAX_SCROLLS = 20       // v9.22 total scrolls per offer
 
     class Offer {
         val gearIds = ArrayList<Int>()          // own bag instance ids (local only)
         var gearJson = JSONArray()              // full instances, for the partner / execution
         var coins = 0
         val potions = LinkedHashMap<String, Int>()
-        fun isEmpty() = gearIds.isEmpty() && gearJson.length() == 0 && coins <= 0 && potions.values.all { it <= 0 }
-        fun clear() { gearIds.clear(); gearJson = JSONArray(); coins = 0; potions.clear() }
+        val runeIds = ArrayList<Long>()              // v9.22 own rune ids (local only)
+        var runeJson = JSONArray()                   // v9.22 serialized runes, for partner / execution
+        val scrolls = LinkedHashMap<String, Int>()   // v9.22 "ENCHANT:rank" -> count
+        fun isEmpty() = gearIds.isEmpty() && gearJson.length() == 0 && coins <= 0 && potions.values.all { it <= 0 } &&
+            runeIds.isEmpty() && runeJson.length() == 0 && scrolls.values.all { it <= 0 }
+        fun clear() { gearIds.clear(); gearJson = JSONArray(); coins = 0; potions.clear(); runeIds.clear(); runeJson = JSONArray(); scrolls.clear() }
     }
 
     fun gearToJson(g: GearInstance): JSONObject = JSONObject()
@@ -26,6 +32,8 @@ object Trade921 {
     fun offerToJson(o: Offer): JSONObject = JSONObject()
         .put("gear", o.gearJson).put("coins", o.coins)
         .put("pot", JSONObject().also { p -> for ((k, v) in o.potions) if (v > 0) p.put(k, v) })
+        .put("runes", o.runeJson)
+        .put("scrolls", JSONObject().also { p -> for ((k, v) in o.scrolls) if (v > 0) p.put(k, v) })
 
     fun offerFromJson(j: JSONObject?): Offer {
         val o = Offer(); if (j == null) return o
@@ -33,6 +41,10 @@ object Trade921 {
         o.coins = j.optInt("coins", 0).coerceAtLeast(0)
         val p = j.optJSONObject("pot")
         if (p != null) { val ks = p.keys(); while (ks.hasNext()) { val k = ks.next(); val v = p.optInt(k, 0); if (v > 0) o.potions[k] = minOf(v, MAX_POTIONS) } }
+        val rn = j.optJSONArray("runes")
+        if (rn != null) for (i in 0 until minOf(rn.length(), MAX_RUNES)) rn.optString(i).takeIf { it.isNotEmpty() && Rune.parse(it) != null }?.let { o.runeJson.put(it) }
+        val sc = j.optJSONObject("scrolls")
+        if (sc != null) { var total = 0; val ks = sc.keys(); while (ks.hasNext() && total < MAX_SCROLLS) { val k = ks.next(); val v = sc.optInt(k, 0); if (v > 0 && EnchantRules.parse(k) != null) { val take = minOf(v, MAX_SCROLLS - total); o.scrolls[k] = take; total += take } } }
         return o
     }
 
@@ -44,9 +56,11 @@ object Trade921 {
         return (label ?: name) + (if (lv > 0) " +" + lv else "") + " [" + GearLootRules.rarityName(j.optInt("r", 0)) + "]"
     }
 
-    fun offerLines(o: Offer, potionLabel: (String) -> String): List<String> {
+    fun offerLines(o: Offer, potionLabel: (String) -> String, scrollLabel: (String, Int) -> String = { id, r -> id + " " + r }): List<String> {
         val out = ArrayList<String>()
         for (i in 0 until o.gearJson.length()) o.gearJson.optJSONObject(i)?.let { out.add("• " + gearLabel(it)) }
+        for (i in 0 until o.runeJson.length()) Rune.parse(o.runeJson.optString(i))?.let { out.add("• " + it.name + " [" + it.tier.label + " rune]") }
+        for ((k, v) in o.scrolls) if (v > 0) EnchantRules.parse(k)?.let { out.add("• " + scrollLabel(it.first, it.second) + " scroll x" + v) }
         if (o.coins > 0) out.add("• " + o.coins + " coins")
         for ((k, v) in o.potions) if (v > 0) out.add("• " + potionLabel(k) + " x" + v)
         if (out.isEmpty()) out.add("• (nothing yet)")
