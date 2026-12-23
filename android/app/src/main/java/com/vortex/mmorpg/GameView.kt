@@ -9205,6 +9205,8 @@ class GameView(context: Context) : View(context) {
 
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
+    /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
+    private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927 / 5 else 0
     private var bossPity924 = 0   // v9.24 kills since last boss
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
@@ -13400,9 +13402,14 @@ class GameView(context: Context) : View(context) {
     }
     /** A monster's enchant scroll drop (2.5% a kill; 15% of them rank II). */
     private fun dropScroll(x: Float, y: Float, force: Boolean = false) {
-        if (!force && Random.nextFloat() >= EnchantRules.SCROLL_DROP_CHANCE) return
+        val steps928 = spreeSteps928()   // v9.28 spree loot scaling
+        if (!force && Random.nextFloat() >= min(0.12f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928)) return
         val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
-        val r = if (Random.nextFloat() < EnchantRules.SCROLL_RANK2_CHANCE) 2 else 1
+        val r = when {
+            Random.nextFloat() < min(0.20f, 0.01f * steps928) -> 3
+            Random.nextFloat() < min(0.60f, EnchantRules.SCROLL_RANK2_CHANCE + 0.03f * steps928) -> 2
+            else -> 1
+        }
         groundScrolls.add(GroundScroll(x, y, EnchantRules.GROUND_LIFE, EnchantRules.encode(d.id, r), Random.nextFloat() * 6.28f))
         while (groundScrolls.size > EnchantRules.GROUND_MAX) groundScrolls.removeAt(0)
     }
@@ -13947,13 +13954,14 @@ class GameView(context: Context) : View(context) {
 
     /** A monster's gear drop, at the kill spot (3% a kill). */
     private fun dropGear(x: Float, y: Float, force: Boolean = false, bonus: Int = 0, baseLv: Int = level, tier: Int = if (bonus > 0) 2 else 0) {
-        if (!force && Random.nextFloat() >= GearRules.DROP_CHANCE) return
-        val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus)   // v7.63 boss bonus (still capped)
+        val steps928 = spreeSteps928()   // v9.28 spree loot scaling
+        if (!force && Random.nextFloat() >= min(0.15f, GearRules.DROP_CHANCE + 0.005f * steps928)) return
+        val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus + min(5, steps928 / 2))   // v7.63 boss bonus + v9.28 spree level bonus (still capped)
         val ws = Weapon.values()
         val armors = Armor.values().filter { !it.isNone }
         val k = Random.nextInt(ws.size + armors.size)
         groundGear.add(
-            giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier)
+            giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier + (if (steps928 >= 25) 2 else if (steps928 >= 10) 1 else 0))   // v9.28 spree rarity tier
         )
         while (groundGear.size > GearRules.GROUND_MAX) groundGear.removeAt(0)
     }
@@ -14887,8 +14895,14 @@ class GameView(context: Context) : View(context) {
 
     /** A monster's rune drop, at the kill spot. */
     private fun dropRune(x: Float, y: Float) {
-        if (Random.nextFloat() >= RuneRules.DROP_CHANCE) return
-        val rune = RuneRules.roll(RuneRules.rollKind(), level, own = heroClass?.name) ?: return
+        val steps928 = spreeSteps928()   // v9.28 spree loot scaling
+        if (Random.nextFloat() >= min(0.25f, RuneRules.DROP_CHANCE + 0.0075f * steps928)) return
+        // v9.28: higher effective level (bigger bonuses) and extra rolls, keep the best total
+        var rune = RuneRules.roll(RuneRules.rollKind(), level + steps928 * 2, own = heroClass?.name) ?: return
+        repeat(min(3, steps928 / 10)) {
+            val alt = RuneRules.roll(rune.kind, level + steps928 * 2, own = heroClass?.name)
+            if (alt != null && alt.slots.sumOf { it.bonus } > rune.slots.sumOf { it.bonus }) rune = alt
+        }
         groundRunes.add(GroundRune(x, y, RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
         while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
     }
@@ -26242,7 +26256,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (!netHost() || state == GameState.ARENA) { kills++; spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters grow stronger (+1 level).", Color.rgb(0xFF,0x8A,0x3A)) }
+            if (!netHost() || state == GameState.ARENA) { kills++; spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
             sound.play("death", 0.8f)
             if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
@@ -26790,7 +26804,8 @@ class GameView(context: Context) : View(context) {
     /** Raw shard drop: ~1% ordinary, ~35% boss. */
     private fun maybeDropShard925(c: Crawler) {
         val boss = isAnyBoss(c.type.name)
-        val chance = if (boss) Shards925.BOSS_DROP_CHANCE else Shards925.DROP_CHANCE
+        val steps928 = spreeSteps928()   // v9.28 spree loot scaling
+        val chance = if (boss) min(0.75f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.10f, Shards925.DROP_CHANCE + 0.002f * steps928)
         if (Random.nextFloat() >= chance) return
         val aff = Shards925.roll()
         groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f))

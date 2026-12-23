@@ -1309,3 +1309,6 @@ Endgame crater arena (PvM/PvP/FFA, in map vote): dark violet crater floor, shard
 
 ## v9.27 — Killing spree monster scaling
 In PvM and FFA, every 5 monster kills on a spree raises newly spawned monster levels by +1. Dying resets the spree.
+
+## v9.28 — Spree loot scaling
+As your killing spree rises in PvM/FFA (every 5 kills = 1 step, uncapped): gear drop chance 3% +0.5%/step (cap 15%), gear level bonus up to +5, rarity tier +1 at 50 kills and +2 at 125; rune chance 6.66% +0.75%/step (cap 25%) with bigger bonuses and best-of rerolls; scroll chance 2.5% +0.5%/step (cap 12%), rank II up to 60%, rank III chance up to 20%; shard chance 1% +0.2%/step (cap 10%), boss shards 35% +2%/step (cap 75%).
