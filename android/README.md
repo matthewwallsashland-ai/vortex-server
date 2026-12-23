@@ -1315,3 +1315,6 @@ As your killing spree rises in PvM/FFA (every 5 kills = 1 step, uncapped): gear 
 
 ## v9.29 — Shards tradable
 Raw shards can be offered in player trade: ADD SHARD picker by affinity with owned counts, up to 20 shards per offer, shown in YOU GIVE / YOU GET, counts re-validated before execution, transferred on both-confirm. Any change resets confirmations, same as other items.
+
+## v9.30 — Guest spree fix
+Online guests now build killing sprees too, so spree monster levels and loot scaling apply for everyone in the room.
