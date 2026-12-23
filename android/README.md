@@ -1306,3 +1306,6 @@ Raw shards drop ~1% from monsters and ~35% from bosses, each with one of the 20 
 
 ## v9.26 — New map: The Scar
 Endgame crater arena (PvM/PvP/FFA, in map vote): dark violet crater floor, shard-crystal decor, crater pillar obstacles. Shard-twisted roster (Crystal Crawlers, Cultists, Gargoyles, Ash Wraiths, Obsidian Golems, Magma Brutes, Soul Reapers, Bone Chimeras and more). Monsters and bosses spawn 5-10 levels above the median player level. Boss pool: Grave Titan, Storm Wyrm, Stone Colossus, Mirror Twin (Void Horror can also arrive via the set-boss timer).
+
+## v9.27 — Killing spree monster scaling
+In PvM and FFA, every 5 monster kills on a spree raises newly spawned monster levels by +1. Dying resets the spree.

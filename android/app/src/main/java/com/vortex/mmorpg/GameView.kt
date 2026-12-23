@@ -7611,6 +7611,7 @@ class GameView(context: Context) : View(context) {
         // v9.11: no death penalties in any mode
         if (pvpStreak >= 3) addChat("Your killing spree of " + pvpStreak + " ended.", Color.rgb(0xCC, 0xAA, 0xAA))   // v8.14
         pvpStreak = 0   // v8.14
+        spreeKills927 = 0   // v9.27 death ends the spree
         // v7.41: Fortify's extra max HP goes with you.
         fortifyT = 0f
         fortifyBonus = 0
@@ -7902,7 +7903,7 @@ class GameView(context: Context) : View(context) {
             val med = medianHeroLevel()
             if (med <= 5) 1 + Random.nextInt(med) else (med - 5 + Random.nextInt(11)).coerceAtLeast(1)
         } else MonsterLevelRules.rollLevel(nearestHeroLevel(x, y), type.level)
-        applyMonLevel(crawler, spawnLv915)
+        applyMonLevel(crawler, spawnLv915 + if (lvl <= 0 && (gameMode == GameMode.PVM || gameMode == GameMode.FFA)) spreeKills927 / 5 else 0)   // v9.27 spree scaling
         // Home is where it spawned. It starts calm,
         // hanging around here until you come close.
         crawler.spawnX = x
@@ -9203,6 +9204,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
+    private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
     private var bossPity924 = 0   // v9.24 kills since last boss
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
@@ -26240,7 +26242,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (!netHost() || state == GameState.ARENA) kills++
+            if (!netHost() || state == GameState.ARENA) { kills++; spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters grow stronger (+1 level).", Color.rgb(0xFF,0x8A,0x3A)) }
             sound.play("death", 0.8f)
             if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
