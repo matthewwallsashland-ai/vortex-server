@@ -80,6 +80,8 @@ object BossSpawnRules {
     val FROZEN_BOSSES = intArrayOf(RIME_QUEEN, FENRIR, GLACIER_DRAGON)
     val SUNKEN_BOSSES = intArrayOf(DROWNED_KING, MIRE_HYDRA, LEVIATHAN)
     val MANOR_BOSSES = intArrayOf(LADY_HOLLOW, LICH, TWIN, VAMPIRE_LORD)
+    // v9.26: The Scar boss pool (existing spawnable bosses; Void Horror also arrives via set-boss timer)
+    val SCAR_BOSSES = intArrayOf(GRAVE_TITAN, WYRM, COLOSSUS, TWIN)
     val DARK_FOREST_BOSSES = intArrayOf(
         BROODMOTHER, ELDER_TREANT, FENRIR, BRAMBLE_QUEEN, MIRE_HYDRA,
         HOLLOW_KNIGHT, DUSK_DRAGON, FUNGAL_COLOSSUS, THORNMAW, WYRM, ANCIENT_TREANT

@@ -22,7 +22,9 @@ enum class ArenaMap(val label: String, val desc: String, val modes: Set<GameMode
     ASHEN_WASTES("Ashen Wastes", "Volcanic crater & obsidian pillars", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
     FROZEN_HOLLOW("Frozen Hollow", "Ice spires & frozen lanes", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
     SUNKEN_RUINS("Sunken Ruins", "Drowned colonnades & teal shallows", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
-    HAUNTED_MANOR("Haunted Manor", "Creaking halls, ghost-lit rooms", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA));
+    HAUNTED_MANOR("Haunted Manor", "Creaking halls, ghost-lit rooms", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    // v9.26: endgame crater (append-only)
+    THE_SCAR("The Scar", "The crater — shard-twisted horrors, monsters +5 to +10 levels", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA));
 
     fun isInvasionMap(): Boolean = GameMode.INVASION in modes
 }

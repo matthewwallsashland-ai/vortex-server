@@ -26,10 +26,11 @@ object NewMaps {
         ArenaMap.ASHEN_WASTES -> Theme(Color.rgb(0x2A,0x1E,0x1A), Color.rgb(0x24,0x18,0x14), Color.rgb(0xFF,0x6A,0x2A), Color.rgb(0x3A,0x2C,0x28), Color.rgb(0x55,0x40,0x38), Color.rgb(0xFF,0x8A,0x3A))
         ArenaMap.FROZEN_HOLLOW -> Theme(Color.rgb(0x2C,0x3E,0x52), Color.rgb(0x24,0x34,0x46), Color.rgb(0x9A,0xE6,0xFF), Color.rgb(0x7A,0xB8,0xD8), Color.rgb(0xD8,0xF2,0xFF), Color.rgb(0xB8,0xEC,0xFF))
         ArenaMap.HAUNTED_MANOR -> Theme(Color.rgb(0x2E,0x22,0x30), Color.rgb(0x26,0x1C,0x28), Color.rgb(0xB8,0x8A,0xFF), Color.rgb(0x4A,0x36,0x2A), Color.rgb(0x6A,0x50,0x3A), Color.rgb(0x9A,0xFF,0xC8))
+        ArenaMap.THE_SCAR -> Theme(Color.rgb(0x1C,0x14,0x2A), Color.rgb(0x16,0x10,0x22), Color.rgb(0xB0,0x6B,0xFF), Color.rgb(0x2E,0x24,0x40), Color.rgb(0x4A,0x3A,0x66), Color.rgb(0xD0,0x9A,0xFF))
         else -> Theme(Color.rgb(0x1E,0x3A,0x3A), Color.rgb(0x18,0x30,0x32), Color.rgb(0x3A,0xD8,0xC8), Color.rgb(0x8A,0x7A,0x55), Color.rgb(0xB8,0xA8,0x78), Color.rgb(0x55,0xFF,0xE0))
     }
 
-    fun isNew(m: ArenaMap) = m == ArenaMap.ASHEN_WASTES || m == ArenaMap.FROZEN_HOLLOW || m == ArenaMap.SUNKEN_RUINS || m == ArenaMap.HAUNTED_MANOR
+    fun isNew(m: ArenaMap) = m == ArenaMap.ASHEN_WASTES || m == ArenaMap.FROZEN_HOLLOW || m == ArenaMap.SUNKEN_RUINS || m == ArenaMap.HAUNTED_MANOR || m == ArenaMap.THE_SCAR
 
     /** Obstacle tiles (tx,ty), mirror-symmetric about the vertical centre. */
     private fun obstacles(m: ArenaMap): List<Pair<Int, Int>> {
@@ -62,6 +63,14 @@ object NewMaps {
                 block(16, 22, 4, 1); block(16, 25, 4, 1)         // long dining tables
                 block(30, 10, 2, 2); block(30, 36, 2, 2)         // fireplace blocks
                 block(6, 22, 1, 4)                               // entry pillars
+            }
+            ArenaMap.THE_SCAR -> {
+                // crater rim ring + shard spires, mirror-symmetric
+                block(38, 18, 2, 3); block(38, 27, 2, 3)          // inner crater pillars
+                block(30, 12, 3, 2); block(30, 34, 3, 2)
+                block(18, 8, 2, 4); block(18, 36, 2, 4)
+                block(10, 20, 2, 8); block(24, 22, 2, 4)
+                block(34, 6, 2, 2); block(34, 40, 2, 2); block(14, 14, 2, 2); block(14, 32, 2, 2)
             }
             else -> {   // Sunken Ruins: broken colonnades
                 for (y in intArrayOf(8, 14, 20, 26, 32, 38)) { block(18, y, 1, 1); block(30, y, 1, 1) }
@@ -222,6 +231,13 @@ object NewMaps {
                     Triple("nm_sunken_statue", 24f, 36f), Triple("nm_sunken_statue", 56f, 14f),
                     Triple("nm_sunken_chest", 12f, 12f), Triple("nm_sunken_chest", 68f, 38f),
                     Triple("nm_sunken_chest", 28f, 24f), Triple("nm_sunken_chest", 52f, 26f))
+                ArenaMap.THE_SCAR -> listOf(
+                    Triple("nm_frozen_crystals", 40f, 12f), Triple("nm_frozen_crystals", 40f, 38f),
+                    Triple("nm_frozen_crystals", 16f, 24f), Triple("nm_frozen_crystals", 64f, 24f),
+                    Triple("nm_frozen_crystals", 26f, 16f), Triple("nm_frozen_crystals", 54f, 32f),
+                    Triple("nm_ashen_throne", 40f, 24f),
+                    Triple("nm_ashen_dragon", 12f, 10f), Triple("nm_ashen_dragon", 68f, 38f),
+                    Triple("nm_ashen_tree", 28f, 40f), Triple("nm_ashen_tree", 52f, 8f))
                 else -> emptyList()
             }
             for ((key, txf, tyf) in decor904) {

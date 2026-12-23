@@ -7760,6 +7760,16 @@ class GameView(context: Context) : View(context) {
             MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.DIRE_STAG, MonsterType.MOSSBACK_TURTLE, MonsterType.NIGHTMARE_UNICORN, MonsterType.ANCIENT_TREANT, MonsterType.THORNMAW, MonsterType.SAPLING -> ArenaMap.DARK_FOREST
             else -> ArenaMap.GRAVEYARD
         }
+        // v9.26: The Scar roster — shard-twisted horrors borrowed from other maps
+        if (currentMap == ArenaMap.THE_SCAR) {
+            return when (t) {
+                MonsterType.SHARD, MonsterType.GARGOYLE, MonsterType.OBSIDIAN_GOLEM,
+                MonsterType.MAGMA_BRUTE, MonsterType.SOUL_REAPER, MonsterType.BONE_CHIMERA -> 6
+                MonsterType.CULTIST, MonsterType.ASH_WRAITH, MonsterType.DEMON_SPIDER,
+                MonsterType.BONE_HOUND, MonsterType.ASHHOUND, MonsterType.LAVA_SERPENT -> 5
+                else -> 0
+            }
+        }
         if (home904 != currentMap) return 0
         if (t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING ||
             t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT ||
@@ -7886,7 +7896,9 @@ class GameView(context: Context) : View(context) {
         val crawler = Crawler(x, y, type, type.maxHp, 0f, -10f)
         // v7.58: its own level, rolled around the nearest hero's (or given).
         // v9.15: PvM/FFA monsters spawn median player level -5..+5; new players (median 1-5) get easy 1..median
-        val spawnLv915 = if (lvl > 0) lvl else if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) {
+        val spawnLv915 = if (lvl > 0) lvl else if (currentMap == ArenaMap.THE_SCAR && (gameMode == GameMode.PVM || gameMode == GameMode.FFA)) {
+            medianHeroLevel() + 5 + Random.nextInt(6)   // v9.26: Scar monsters +5..+10 over median player level
+        } else if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) {
             val med = medianHeroLevel()
             if (med <= 5) 1 + Random.nextInt(med) else (med - 5 + Random.nextInt(11)).coerceAtLeast(1)
         } else MonsterLevelRules.rollLevel(nearestHeroLevel(x, y), type.level)
@@ -9202,6 +9214,7 @@ class GameView(context: Context) : View(context) {
             ArenaMap.FROZEN_HOLLOW -> BossSpawnRules.FROZEN_BOSSES
             ArenaMap.SUNKEN_RUINS -> BossSpawnRules.SUNKEN_BOSSES
             ArenaMap.HAUNTED_MANOR -> BossSpawnRules.MANOR_BOSSES
+            ArenaMap.THE_SCAR -> BossSpawnRules.SCAR_BOSSES
             else -> BossSpawnRules.GRAVEYARD_BOSSES
         }
         bossPity924++
@@ -11089,7 +11102,8 @@ class GameView(context: Context) : View(context) {
     /** v8.76: spawn a new-map boss at the arena centre. */
     private fun spawnNewBoss(t: MonsterType, chatMsg: String, col: Int) {
         if (gameMode != GameMode.PVM) return
-        val lv = BossTier.level(highestHeroLevel())
+        val lv = if (currentMap == ArenaMap.THE_SCAR) medianHeroLevel() + 5 + Random.nextInt(6)
+                 else BossTier.level(highestHeroLevel())   // v9.26 Scar bosses +5..+10 too
         val (sx, sy) = pushOutWalls(MAP_W * TILE / 2f, MAP_H * TILE / 2f - 240f, CRAWLER_R)
         val c = spawnCrawler(t, sx, sy, lv)
         c.x = sx; c.y = sy; c.spawnX = sx; c.spawnY = sy; c.wanderX = sx; c.wanderY = sy

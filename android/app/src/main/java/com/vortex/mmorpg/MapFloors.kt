@@ -13,6 +13,11 @@ import android.graphics.RectF
 object MapFloors {
     private val cache = HashMap<String, Bitmap?>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    // v9.26: The Scar reuses the Ashen floor under a dark violet crater tint
+    private val scarPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            0.55f, 0f, 0.25f, 0f, 8f, 0f, 0.38f, 0.12f, 0f, 0f, 0.35f, 0f, 0.85f, 0f, 22f, 0f, 0f, 0f, 1f, 0f)))
+    }
     init { paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
         1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))) }
     private fun drawableId(m: ArenaMap): Int = when (m) {
@@ -22,6 +27,7 @@ object MapFloors {
         ArenaMap.FROZEN_HOLLOW -> R.drawable.floor_frozen_hollow
         ArenaMap.SUNKEN_RUINS -> R.drawable.floor_sunken_ruins
         ArenaMap.HAUNTED_MANOR -> R.drawable.floor_haunted_manor
+        ArenaMap.THE_SCAR -> R.drawable.floor_ashen_wastes   // v9.26 reused, dark violet tint below
         ArenaMap.BASTION_SIEGE -> R.drawable.floor_bastion_siege
         ArenaMap.CROSSROADS_CITADEL -> R.drawable.floor_crossroads_citadel
         ArenaMap.FROSTPEAK_PASS -> R.drawable.floor_frostpeak_pass
@@ -49,7 +55,7 @@ object MapFloors {
             cv.clipRect(maxOf(l, 0f), maxOf(tp, 0f), minOf(l + period, arenaW), minOf(tp + period, arenaH))
             cv.translate(l + period / 2f, tp + period / 2f)
             cv.scale(if (tx % 2 == 0) 1f else -1f, if (ty % 2 == 0) 1f else -1f)
-            cv.drawBitmap(bmp, null, RectF(-period / 2f, -period / 2f, period / 2f, period / 2f), paint)
+            cv.drawBitmap(bmp, null, RectF(-period / 2f, -period / 2f, period / 2f, period / 2f), if (m == ArenaMap.THE_SCAR) scarPaint else paint)
             cv.restore()
         }
         return true
