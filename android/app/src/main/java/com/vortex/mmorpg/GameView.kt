@@ -5545,6 +5545,14 @@ class GameView(context: Context) : View(context) {
             val v = minOf(tradeMine.scrolls[k] ?: 0, enchScrolls.count { it == k })
             if (v <= 0) tradeMine.scrolls.remove(k) else tradeMine.scrolls[k] = v
         }
+        // v9.29: shards clamped to owned counts and the offer cap
+        var shardTotal929 = 0
+        for (k in tradeMine.shards.keys.toList()) {
+            var v = minOf(tradeMine.shards[k] ?: 0, shardCount925(k))
+            if (Shards925.byName(k) == null) v = 0
+            v = minOf(v, (Trade921.MAX_SHARDS - shardTotal929).coerceAtLeast(0))
+            if (v <= 0) tradeMine.shards.remove(k) else { tradeMine.shards[k] = v; shardTotal929 += v }
+        }
         tradeMine.coins = tradeMine.coins.coerceIn(0, coins)
         for (k in tradeMine.potions.keys.toList()) {
             val v = minOf(tradeMine.potions[k] ?: 0, pbCount(k))
@@ -5591,6 +5599,7 @@ class GameView(context: Context) : View(context) {
         for (id in tradeMine.gearIds) if (giById(id) == null) { tradeCancel(true, "Trade cancelled — an offered item is gone."); return }
         for (id in tradeMine.runeIds) { val r = runes.firstOrNull { it.id == id }; if (r == null || isRuneEquipped(r)) { tradeCancel(true, "Trade cancelled — an offered rune is gone or equipped."); return } }
         for ((k, v) in tradeMine.scrolls) if (enchScrolls.count { it == k } < v) { tradeCancel(true, "Trade cancelled — an offered scroll is gone."); return }
+        for ((k, v) in tradeMine.shards) if (Shards925.byName(k) == null || shardCount925(k) < v) { tradeCancel(true, "Trade cancelled — an offered shard is gone."); return }
         if (tradeMine.coins > coins) { tradeCancel(true, "Trade cancelled — not enough coins."); return }
         if (tradeRuneOverflow923()) { tradeCancel(true, "Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded."); return }
         tradeDone921 = true
@@ -5602,6 +5611,8 @@ class GameView(context: Context) : View(context) {
         runes.removeAll { it.id in tradeMine.runeIds }
         var gaveScrolls = 0
         for ((k, v) in tradeMine.scrolls) repeat(v) { if (enchScrolls.remove(k)) gaveScrolls++ }
+        var gaveShards = 0
+        for ((k, v) in tradeMine.shards) { shardCounts925[k] = (shardCount925(k) - v).coerceAtLeast(0); gaveShards += v }
         coins -= tradeMine.coins
         for ((k, v) in tradeMine.potions) pbAdd(k, -v)
         // receive theirs
@@ -5629,6 +5640,8 @@ class GameView(context: Context) : View(context) {
         }
         var gotScrolls = 0
         for ((k, v) in tradeTheirs.scrolls) if (EnchantRules.parse(k) != null) repeat(v) { enchScrolls.add(k); gotScrolls++ }
+        var gotShards = 0
+        for ((k, v) in tradeTheirs.shards) if (Shards925.byName(k) != null && v > 0) { shardCounts925[k] = shardCount925(k) + v; gotShards += v }
         coins += tradeTheirs.coins
         for ((k, v) in tradeTheirs.potions) if (PotionAlchemyRules.validAny(k)) pbAdd(k, v)
         // v9.23: trading away your last copy removes it from owned (mirrors giSell),
@@ -5645,7 +5658,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         saveGear(); pbSave()
-        addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + tradeTheirs.coins + "c.", CARD_GREEN)
+        addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + gaveShards + " shards, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + gotShards + " shards, " + tradeTheirs.coins + "c.", CARD_GREEN)
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))
         sound.play("levelup", 0.8f)
         tradeReset()
@@ -5708,7 +5721,7 @@ class GameView(context: Context) : View(context) {
             return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
         }
         if (tradePartner.isEmpty()) {
-            lines.add(RdLine("Pick a player in room " + online.room + " to trade with. Offer gear, runes, scrolls, potions and coins; they offer back; both confirm to swap.", body, Color.WHITE, false, 8f * u))
+            lines.add(RdLine("Pick a player in room " + online.room + " to trade with. Offer gear, runes, scrolls, shards, potions and coins; they offer back; both confirm to swap.", body, Color.WHITE, false, 8f * u))
             for ((id, r) in remotes) btns.add(MBtn("TRADE: " + r.name + " Lv" + r.lv, CARD_GREEN) { tradeStart(id) })
             return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
         }
@@ -5731,6 +5744,7 @@ class GameView(context: Context) : View(context) {
         btns.add(MBtn("ADD POTION", Color.rgb(0xC0, 0x6B, 0xFF)) { openCard("TRT:0", 1) })
         btns.add(MBtn("ADD RUNE", Color.rgb(0x3A, 0x7A, 0xFF), enabled = tradeMine.runeIds.size < Trade921.MAX_RUNES) { tradePickPage = 0; openCard("TRR:0", 1) })
         btns.add(MBtn("ADD SCROLL", Color.rgb(0xE8, 0xC2, 0x3A)) { openCard("TRS:0", 1) })
+        btns.add(MBtn("ADD SHARD", Color.rgb(0xB0, 0x6B, 0xFF), enabled = tradeMine.shards.values.sum() < Trade921.MAX_SHARDS) { tradePickPage = 0; openCard("TRH:0", 1) })
         if (!tradeMine.isEmpty()) btns.add(MBtn("CLEAR MY OFFER", CARD_AMBER) { tradeMine.clear(); tradeChanged() })
         btns.add(MBtn(if (tradeMyConfirm) "CONFIRMED ✓" else "CONFIRM TRADE", CARD_GREEN, enabled = !tradeMyConfirm && (!tradeMine.isEmpty() || !tradeTheirs.isEmpty())) { tradeConfirm() })
         btns.add(MBtn("CANCEL TRADE", RUNE_RED) { tradeCancel(true, "Trade cancelled.") })
@@ -5819,6 +5833,28 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine("Tap to add one each time (max " + Trade921.MAX_SCROLLS + "). CLEAR MY OFFER removes them.", meta, RUNE_GREY, false, 6f * u))
         btns.add(MBtn("BACK TO TRADE", CARD_GREEN) { openCard("TR:0", 1) })
         return MCard("Trade", "ADD SCROLLS", RUNE_GOLD, lines, btns)
+    }
+
+    private fun tradePickShardCard(u: Float): MCard {
+        val body = RuneViewRules.bodyPx(u); val meta = RuneViewRules.metaPx(u)
+        val lines = ArrayList<RdLine>(); val btns = ArrayList<MBtn>()
+        lines.add(RdLine("Add shards to your offer", RuneViewRules.titlePx(u), RUNE_GOLD, true))
+        lines.add(RdLine("Raw shards by affinity (max " + Trade921.MAX_SHARDS + " total). Tap to add one each time.", meta, RUNE_GREY, false, 4f * u))
+        val pool = Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }
+        if (pool.isEmpty()) lines.add(RdLine("You carry no raw shards. They drop rarely from monsters, often from bosses.", body, Color.WHITE, false, 8f * u))
+        val per = 8; val pages = max(1, (pool.size + per - 1) / per)
+        tradePickPage = tradePickPage.coerceIn(0, pages - 1)
+        for (aff in pool.drop(tradePickPage * per).take(per)) {
+            val owned = shardCount925(aff.name); val offered = tradeMine.shards[aff.name] ?: 0
+            btns.add(MBtn("◆ " + aff.name + " shard x" + owned + if (offered > 0) " (offering " + offered + ")" else "",
+                aff.color, enabled = offered < owned && tradeMine.shards.values.sum() < Trade921.MAX_SHARDS) {
+                tradeMine.shards[aff.name] = offered + 1; tradeChanged()
+            })
+        }
+        lines.add(RdLine("CLEAR MY OFFER removes them. Any change resets both confirmations.", meta, RUNE_GREY, false, 6f * u))
+        if (pages > 1) btns.add(MBtn("NEXT PAGE " + (tradePickPage + 1) + "/" + pages, RUNE_GOLD) { tradePickPage = (tradePickPage + 1) % pages })
+        btns.add(MBtn("BACK TO TRADE", CARD_GREEN) { openCard("TR:0", 1) })
+        return MCard("Trade", "ADD SHARDS", RUNE_GOLD, lines, btns)
     }
 
     private fun gmVoteCard(u: Float): MCard {
@@ -15210,6 +15246,7 @@ class GameView(context: Context) : View(context) {
             "TRT" -> tradePickPotionCard(u)
             "TRR" -> tradePickRuneCard(u)   // v9.22
             "TRS" -> tradePickScrollCard(u) // v9.22
+            "TRH" -> tradePickShardCard(u)  // v9.29
             "SH" -> shardCard925(n ?: return null, u)   // v9.25
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)

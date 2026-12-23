@@ -1312,3 +1312,6 @@ In PvM and FFA, every 5 monster kills on a spree raises newly spawned monster le
 
 ## v9.28 — Spree loot scaling
 As your killing spree rises in PvM/FFA (every 5 kills = 1 step, uncapped): gear drop chance 3% +0.5%/step (cap 15%), gear level bonus up to +5, rarity tier +1 at 50 kills and +2 at 125; rune chance 6.66% +0.75%/step (cap 25%) with bigger bonuses and best-of rerolls; scroll chance 2.5% +0.5%/step (cap 12%), rank II up to 60%, rank III chance up to 20%; shard chance 1% +0.2%/step (cap 10%), boss shards 35% +2%/step (cap 75%).
+
+## v9.29 — Shards tradable
+Raw shards can be offered in player trade: ADD SHARD picker by affinity with owned counts, up to 20 shards per offer, shown in YOU GIVE / YOU GET, counts re-validated before execution, transferred on both-confirm. Any change resets confirmations, same as other items.
