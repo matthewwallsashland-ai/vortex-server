@@ -9163,6 +9163,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
+    private var bossPity924 = 0   // v9.24 kills since last boss
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
         if (!BossSpawnRules.countsKill(c.type.name, c.b65Add)) return   // v7.65: no rolls from bosses or raised adds
@@ -9175,7 +9176,18 @@ class GameView(context: Context) : View(context) {
             ArenaMap.HAUNTED_MANOR -> BossSpawnRules.MANOR_BOSSES
             else -> BossSpawnRules.GRAVEYARD_BOSSES
         }
-        when (BossSpawnRules.rollFromPool(pool, rolls, Random.nextFloat(), anyBossUp(), highestHeroLevel())) {
+        bossPity924++
+        var bossId924 = BossSpawnRules.rollFromPool(pool, rolls, Random.nextFloat(), anyBossUp(), highestHeroLevel())
+        // v9.24 pity: chance grows after 40 kills, guaranteed by 75
+        if (bossId924 == BossSpawnRules.NONE && !anyBossUp() && highestHeroLevel() >= 5) {
+            val pityChance = when { bossPity924 >= 75 -> 1f; bossPity924 > 40 -> (bossPity924 - 40) / 35f * 0.25f; else -> 0f }
+            if (Random.nextFloat() < pityChance) {
+                val eligible = pool.filter { BossSpawnRules.allowed(it, highestHeroLevel()) }
+                if (eligible.isNotEmpty()) bossId924 = eligible.random()
+            }
+        }
+        if (bossId924 != BossSpawnRules.NONE) bossPity924 = 0
+        when (bossId924) {
             BossSpawnRules.LICH -> spawnLich()
             BossSpawnRules.THORNMAW -> if (currentMap == ArenaMap.DARK_FOREST) {
                 val lm = DarkForestMap.landmarkForBoss("THORNMAW")

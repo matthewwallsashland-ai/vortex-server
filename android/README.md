@@ -1297,3 +1297,6 @@ Trade offers can now include up to 4 unequipped runes (full slots/tier/mythic/cl
 
 ## v9.23 — Trade duplication / rune overflow fixes
 Trading away your last copy of a weapon/armor now removes it from your owned list (same as selling), clears it as your off-hand, and clears a legendary bound to it — no free re-equip or gear duplication. A trade that would put your rune bag over the 100-rune cap is blocked at confirm and at execution with a chat message; nothing moves.
+
+## v9.24 — Boss pity timer
+Boss chance grows after 40 kills without a boss; a boss from the current map's pool is guaranteed by 75 kills.
