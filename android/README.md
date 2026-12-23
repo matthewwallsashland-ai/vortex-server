@@ -1300,3 +1300,6 @@ Trading away your last copy of a weapon/armor now removes it from your owned lis
 
 ## v9.24 — Boss pity timer
 Boss chance grows after 40 kills without a boss; a boss from the current map's pool is guaranteed by 75 kills.
+
+## v9.25 — Shards + infusion
+Raw shards drop ~1% from monsters and ~35% from bosses, each with one of the 20 Veyra affinities (Ember, Frost, Storm, Venom, Radiant, Force, Void, Thunder, Necrotic, Psychic, Shadow, Time, Blood, Glass, Ash, Tide, Thorn, Oath, Luck, Unbound), glowing on the ground in their affinity color. Walk over to collect; counts per affinity are saved. New ARMORY > SHARDS tab: tap a shard to infuse it into your equipped weapon or chest armor for a permanent affinity effect (weapon on-hit / armor on-hit-taken, distinct per affinity; Unbound rolls a random other affinity each hit). One infusion per item — re-infusing replaces it and the old shard is lost. Stripping an infusion costs 250 coins and destroys the shard (rulebook). Infusions are saved per weapon/armor piece.

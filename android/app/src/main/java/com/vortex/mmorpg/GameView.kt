@@ -2920,6 +2920,27 @@ class GameView(context: Context) : View(context) {
     }
     private var legendaryArmor919: String = prefs.getString("legendary_armor919", "") ?: ""
     private var legendaryArmorPiece919: String = prefs.getString("legendary_armor_piece919", "") ?: ""
+    // v9.25 shards + infusion state
+    private val shardCounts925: MutableMap<String, Int> = HashMap<String, Int>().also { m ->
+        prefs.getString("shard_counts925", null)?.split(",")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { if (it > 0) m[e.substring(0, i)] = it }
+        }
+    }
+    private val weaponInfusion925: MutableMap<String, String> = HashMap<String, String>().also { m ->
+        prefs.getString("weapon_infusion925", null)?.split(";")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) m[e.substring(0, i)] = e.substring(i + 1)
+        }
+    }
+    private val armorInfusion925: MutableMap<String, String> = HashMap<String, String>().also { m ->
+        prefs.getString("armor_infusion925", null)?.split(";")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) m[e.substring(0, i)] = e.substring(i + 1)
+        }
+    }
+    private fun shardCount925(name: String) = shardCounts925[name] ?: 0
+    private fun weaponInfusion925Obj(): Shards925.Affinity? =
+        weapon?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) }
+    private fun armorInfusion925Obj(): Shards925.Affinity? =
+        equippedArmor?.takeIf { !it.isNone }?.let { armorInfusion925[it.name] }?.let { Shards925.byName(it) }
     private var overcharge919 = 0f
     private var unbreakableCd919 = 0f
     private var phoenixCd919 = 0f
@@ -4075,6 +4096,9 @@ class GameView(context: Context) : View(context) {
     // Runes lying on the ground, waiting to be picked up.
     private data class GroundRune(var x: Float, var y: Float, var t: Float, val rune: Rune, val phase: Float)
     private val groundRunes = mutableListOf<GroundRune>()
+    // v9.25: raw shards on the ground, glowing in their affinity color.
+    private data class GroundShard(var x: Float, var y: Float, var t: Float, val affinity: String, val phase: Float)
+    private val groundShards = mutableListOf<GroundShard>()
     // v7.54: gear a monster dropped (yours alone online).
     private data class GroundGear(var x: Float, var y: Float, var t: Float, val weapon: Weapon?, val armor: Armor?, val lv: Int, val phase: Float, val rarity: Int = 0, val affixes: List<Pair<Int, Int>> = emptyList(), val setId: String = "")   // v8.38; v8.45 setId
     private val groundGear = mutableListOf<GroundGear>()
@@ -4487,6 +4511,9 @@ class GameView(context: Context) : View(context) {
             .putString("armor_mastery919", armorMastery919.entries.joinToString(",") { it.key + ":" + it.value })
             .putString("legendary_armor919", legendaryArmor919)
             .putString("legendary_armor_piece919", legendaryArmorPiece919)
+            .putString("shard_counts925", shardCounts925.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
+            .putString("weapon_infusion925", weaponInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
+            .putString("armor_infusion925", armorInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -4573,6 +4600,7 @@ class GameView(context: Context) : View(context) {
         groundRunes.clear()
         groundGear.clear()
         groundScrolls.clear()
+        groundShards.clear()   // v9.25
         windCd = 0f
         windShieldT = 0f
         heldT = 0f
@@ -15152,6 +15180,7 @@ class GameView(context: Context) : View(context) {
             "TRT" -> tradePickPotionCard(u)
             "TRR" -> tradePickRuneCard(u)   // v9.22
             "TRS" -> tradePickScrollCard(u) // v9.22
+            "SH" -> shardCard925(n ?: return null, u)   // v9.25
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)
             "SK" -> skillCard(SkillType.values().getOrNull(n ?: return null) ?: return null, u)
@@ -18292,6 +18321,7 @@ class GameView(context: Context) : View(context) {
         if (dmg > 0 && !dead) {
             gainArmorMastery919(1 + dmg / 10)
             armorOnHit919(src, dmg)
+            shardArmorHit925(src, dmg)   // v9.25 armor infusion
             armorReactive919(dmg)
         }
         return dmg
@@ -26149,6 +26179,7 @@ class GameView(context: Context) : View(context) {
         totalDmg = witherMult(c, totalDmg)
         totalDmg = bossTaken(c, totalDmg)   // v7.65 wyrm in the air / landed, colossus kneeling
         if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit)   // v9.17 element + legendary crit
+        if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit)   // v9.25 weapon infusion
         c.hp -= totalDmg
         c.flash = time
         if (envenom && c.hp > 0) applyPoison(c)
@@ -26225,6 +26256,7 @@ class GameView(context: Context) : View(context) {
             // v7.54: and now and then a piece of gear.
             dropGear(c.x - 36f, c.y + 10f)
             dropScroll(c.x, c.y + 40f)   // v7.55
+            maybeDropShard925(c)   // v9.25 raw shard
             pb847MonsterDrop(c)   // v8.47 potion drops
             medLoot(c)   // v7.83
             // Salvage Sniff (Scrap Hound, when a creature
@@ -26735,6 +26767,219 @@ class GameView(context: Context) : View(context) {
             WeaponKind.BLOWGUN -> { aoe(260f, 0.7f); for (c in crawlers) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 260f) poisonMonster(c, level + 2) } // venom burst
             WeaponKind.RING -> for (i in 0 until 8) { val a = facing + i * (PI.toFloat() / 4f); bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * BOLT_SPEED, sin(a) * BOLT_SPEED, 0f, w, pierce = 1, special917 = true, combo917 = swingCombo917)) } // chakram storm
         }
+    }
+
+
+    // ================= v9.25 shards + infusion =================
+    /** Raw shard drop: ~1% ordinary, ~35% boss. */
+    private fun maybeDropShard925(c: Crawler) {
+        val boss = isAnyBoss(c.type.name)
+        val chance = if (boss) Shards925.BOSS_DROP_CHANCE else Shards925.DROP_CHANCE
+        if (Random.nextFloat() >= chance) return
+        val aff = Shards925.roll()
+        groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f))
+        while (groundShards.size > Shards925.GROUND_MAX) groundShards.removeAt(0)
+        netText(FloatText(c.x, c.y - 96f, aff.name.uppercase() + " SHARD!", 1.5f, aff.color, true))
+        spawnBurst(c.x, c.y - 30f, aff.color, 18, 300f)
+        spawnRing(c.x, c.y, aff.color, 150f)
+    }
+
+    private fun pushCrawler925(c: Crawler, fromX: Float, fromY: Float, dist: Float) {
+        val d = WeaponMastery917.dist(fromX, fromY, c.x, c.y).coerceAtLeast(1f)
+        c.x += (c.x - fromX) / d * dist; c.y += (c.y - fromY) / d * dist
+        val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy
+    }
+
+    /** Weapon infusion on-hit effect. Returns bonus damage. */
+    private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean): Int {
+        val aff0 = weaponInfusion925Obj() ?: return 0
+        val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
+        var bonus = max(1, dmg / 4) + level / 4
+        spawnBurst(c.x, c.y - 20f, aff.color, 10, 240f)
+        when (aff.name) {
+            "Ember" -> { c.bleedT = max(c.bleedT, 3f); c.bleedLv = max(c.bleedLv, 3) }
+            "Frost" -> c.slowT = max(c.slowT, 2.5f)
+            "Storm" -> {
+                val other = crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 280f }
+                    .minByOrNull { WeaponMastery917.dist(c.x, c.y, it.x, it.y) }
+                if (other != null) { other.hp = max(1, other.hp - bonus); spawnBurst(other.x, other.y - 20f, aff.color, 12, 300f)
+                    floatTexts.add(FloatText(other.x, other.y - 60f, "SHARD CHAIN " + bonus, 0.9f, aff.color, false)) }
+            }
+            "Venom" -> poisonMonster(c, level + 1)
+            "Radiant" -> { if (isUndead(c)) bonus *= 2; if (!dead) heroHp = min(maxHp(), heroHp + 2) }
+            "Force" -> { bonus += max(1, dmg / 4); pushCrawler925(c, hx, hz, 90f) }
+            "Void" -> { c.nextAttackDisadv = true; c.weakT = max(c.weakT, 3f); c.weakCut = max(c.weakCut, 0.25f) }
+            "Thunder" -> { pushCrawler925(c, hx, hz, 70f); c.stunT = max(c.stunT, 0.5f) }
+            "Necrotic" -> if (!dead) heroHp = min(maxHp(), heroHp + max(1, bonus / 2))
+            "Psychic" -> { c.nextAttackDisadv = true; if (Random.nextFloat() < 0.35f) c.stunT = max(c.stunT, 0.9f) }
+            "Shadow" -> c.stunT = max(c.stunT, 0.8f)
+            "Time" -> c.slowT = max(c.slowT, 4f)
+            "Blood" -> { c.bleedT = max(c.bleedT, 3.5f); c.bleedLv = max(c.bleedLv, 3)
+                if (!dead) heroHp = min(maxHp(), heroHp + max(1, bonus / 2)) }
+            "Glass" -> if (crit) bonus *= 2
+            "Ash" -> { c.nextAttackDisadv = true; c.weakT = max(c.weakT, 2f); c.weakCut = max(c.weakCut, 0.15f) }
+            "Tide" -> { pushCrawler925(c, hx, hz, 60f); c.slowT = max(c.slowT, 2f) }
+            "Thorn" -> c.rootT = max(c.rootT, 1.6f)
+            "Oath" -> { if (isAnyBoss(c.type.name) || isUndead(c)) bonus *= 2
+                if (!dead) heroHp = min(maxHp(), heroHp + 1) }
+            "Luck" -> if (Random.nextFloat() < 0.2f) { bonus += dmg / 2
+                floatTexts.add(FloatText(c.x, c.y - 78f, "LUCK SHARD!", 1f, aff.color, true)) }
+        }
+        floatTexts.add(FloatText(c.x, c.y - 62f, aff.name + " shard +" + bonus, 0.8f, aff.color, false))
+        return bonus
+    }
+
+    /** Armor infusion effect when a hit lands on you. */
+    private fun shardArmorHit925(src: Crawler?, dmg: Int) {
+        val aff0 = armorInfusion925Obj() ?: return
+        if (src == null || !aliveMonster(src)) {
+            if (aff0.name == "Radiant" || aff0.name == "Oath") { if (!dead) heroHp = min(maxHp(), heroHp + 2) }
+            return
+        }
+        val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
+        val refl = max(1, dmg / 3 + level / 2)
+        spawnBurst(src.x, src.y - 20f, aff.color, 10, 240f)
+        fun reflect(amt: Int) { if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, amt)) }
+        when (aff.name) {
+            "Ember" -> { src.bleedT = max(src.bleedT, 3f); src.bleedLv = max(src.bleedLv, 3) }
+            "Frost" -> src.slowT = max(src.slowT, 2.5f)
+            "Storm" -> reflect(refl + 2)
+            "Venom" -> poisonMonster(src, level + 1)
+            "Radiant" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2); if (isUndead(src)) reflect(refl * 2) }
+            "Force" -> { pushCrawler925(src, hx, hz, 110f); reflect(refl) }
+            "Void" -> { src.nextAttackDisadv = true; src.weakT = max(src.weakT, 3f); src.weakCut = max(src.weakCut, 0.25f) }
+            "Thunder" -> { pushCrawler925(src, hx, hz, 80f); src.stunT = max(src.stunT, 0.5f) }
+            "Necrotic" -> { reflect(refl); if (!dead) heroHp = min(maxHp(), heroHp + max(1, refl / 2)) }
+            "Psychic" -> { src.nextAttackDisadv = true; if (Random.nextFloat() < 0.35f) src.stunT = max(src.stunT, 0.9f) }
+            "Shadow" -> src.stunT = max(src.stunT, 0.8f)
+            "Time" -> src.slowT = max(src.slowT, 4f)
+            "Blood" -> { src.bleedT = max(src.bleedT, 3.5f); src.bleedLv = max(src.bleedLv, 3)
+                if (!dead) heroHp = min(maxHp(), heroHp + max(1, refl / 2)) }
+            "Glass" -> reflect(refl + 2)
+            "Ash" -> { src.nextAttackDisadv = true; src.weakT = max(src.weakT, 2f); src.weakCut = max(src.weakCut, 0.15f) }
+            "Tide" -> { pushCrawler925(src, hx, hz, 70f); src.slowT = max(src.slowT, 2f) }
+            "Thorn" -> src.rootT = max(src.rootT, 1.6f)
+            "Oath" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2)
+                if (isAnyBoss(src.type.name) || isUndead(src)) reflect(refl * 2) }
+            "Luck" -> if (Random.nextFloat() < 0.2f) { coins += 5 + level
+                floatTexts.add(FloatText(hx, hz - 80f, "+" + (5 + level) + "c", 1f, aff.color, false)) }
+        }
+        floatTexts.add(FloatText(src.x, src.y - 62f, aff.name.uppercase() + " SHARD ARMOR", 0.8f, aff.color, false))
+    }
+
+    /** Infuse a raw shard into the equipped weapon (toArmor=false) or chest armor. */
+    private fun infuseShard925(aff: Shards925.Affinity, toArmor: Boolean) {
+        if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
+        if (toArmor) {
+            val a = equippedArmor?.takeIf { !it.isNone }
+            if (a == null) { addChat("Equip chest armor first, then infuse a shard into it.", RUNE_RED); sound.play("error", 0.6f); return }
+            val old = armorInfusion925[a.name]
+            shardCounts925[aff.name] = shardCount925(aff.name) - 1
+            armorInfusion925[a.name] = aff.name
+            addChat("Infused a " + aff.name + " shard into your " + a.label + (if (old != null) " (the old " + old + " infusion is lost)" else "") + ": " + aff.armorDesc + ".", aff.color)
+        } else {
+            val w = weapon
+            if (w == null) { addChat("Equip a weapon first, then infuse a shard into it.", RUNE_RED); sound.play("error", 0.6f); return }
+            val old = weaponInfusion925[w.name]
+            shardCounts925[aff.name] = shardCount925(aff.name) - 1
+            weaponInfusion925[w.name] = aff.name
+            addChat("Infused a " + aff.name + " shard into your " + w.label + (if (old != null) " (the old " + old + " infusion is lost)" else "") + ": " + aff.weaponDesc + ".", aff.color)
+        }
+        floatTexts.add(FloatText(hx, hz - 120f, aff.name.uppercase() + " INFUSED!", 1.8f, aff.color, true))
+        spawnRing(hx, hz, aff.color, 220f)
+        sound.play("levelup", 0.9f)
+        saveGear()
+    }
+
+    /** Strip the infusion from the equipped weapon/chest: 250 coins, shard destroyed. */
+    private fun stripInfusion925(toArmor: Boolean) {
+        val name: String?; val affName: String?
+        if (toArmor) {
+            val a = equippedArmor?.takeIf { !it.isNone }; name = a?.name; affName = name?.let { armorInfusion925[it] }
+            if (a == null || affName == null) return
+        } else {
+            name = weapon?.name; affName = name?.let { weaponInfusion925[it] }
+            if (name == null || affName == null) return
+        }
+        if (coins < Shards925.STRIP_COST) {
+            addChat("Stripping an infusion costs " + Shards925.STRIP_COST + " coins — you have " + coins + ".", RUNE_RED)
+            sound.play("error", 0.6f); return
+        }
+        coins -= Shards925.STRIP_COST
+        if (toArmor) armorInfusion925.remove(name) else weaponInfusion925.remove(name)
+        val aff = Shards925.byName(affName)
+        addChat("Stripped the " + affName + " infusion for " + Shards925.STRIP_COST + " coins. The shard is destroyed.", aff?.color ?: Color.WHITE)
+        sound.play("buy")
+        saveGear()
+    }
+
+    /** SHARDS armory rows: one per affinity with count + current infusions. */
+    private fun drawShardRows925(canvas: Canvas) {
+        for (i in Shards925.AFFINITIES.indices) {
+            val aff = Shards925.AFFINITIES[i]
+            val r = armoryRowRect(i)
+            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+            val count = shardCount925(aff.name)
+            val inW = weaponInfusion925Obj()?.name == aff.name
+            val inA = armorInfusion925Obj()?.name == aff.name
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = aff.color, highlighted = inW || inA)
+            // crystal glyph
+            paint.style = Paint.Style.FILL
+            paint.color = aff.color
+            val gx = r.left + 56f; val gy = r.centerY()
+            paint.alpha = if (count > 0 || inW || inA) 70 else 25
+            canvas.drawCircle(gx, gy, 34f, paint)
+            paint.alpha = if (count > 0 || inW || inA) 255 else 110
+            val path925 = android.graphics.Path()
+            path925.moveTo(gx, gy - 28f); path925.lineTo(gx + 14f, gy - 4f)
+            path925.lineTo(gx + 8f, gy + 22f); path925.lineTo(gx - 8f, gy + 22f)
+            path925.lineTo(gx - 14f, gy - 4f); path925.close()
+            canvas.drawPath(path925, paint)
+            paint.alpha = 255
+            val tx = r.left + 112f
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = if (count > 0) Color.WHITE else Color.argb(170, 220, 226, 240)
+            canvas.drawText(aff.name + " Shard  x" + count, tx, r.top + 42f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(215, 205, 214, 232)
+            val tags = (if (inW) "INFUSED: " + (weapon?.label ?: "weapon") + "  " else "") +
+                (if (inA) "INFUSED: " + (equippedArmor?.label ?: "armor") else "")
+            val desc = if (tags.isNotEmpty()) tags else "Weapon: " + aff.weaponDesc
+            canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 150f), tx, r.top + 82f, shopDescPaint)
+            shopStatPaint.textAlign = Paint.Align.RIGHT
+            shopStatPaint.color = aff.color
+            canvas.drawText("OPEN >", r.right - 24f, r.top + 42f, shopStatPaint)
+        }
+    }
+
+    /** Shard detail card: counts, current infusions, infuse/strip buttons. */
+    private fun shardCard925(idx: Int, u: Float): MCard? {
+        val aff = Shards925.AFFINITIES.getOrNull(idx) ?: return null
+        val count = shardCount925(aff.name)
+        val w = weapon; val a = equippedArmor?.takeIf { !it.isNone }
+        val wInf = weaponInfusion925Obj(); val aInf = armorInfusion925Obj()
+        val lines = ArrayList<RdLine>()
+        lines.add(RdLine(aff.name + " Shard", RuneViewRules.titlePx(u), aff.color, true))
+        lines.add(RdLine("Raw shards carried: x" + count + " · drops ~1% monsters, ~35% bosses", RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
+        lines.add(RdLine("Weapon infusion: " + aff.weaponDesc + ".", RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
+        lines.add(RdLine("Armor infusion: " + aff.armorDesc + ".", RuneViewRules.bodyPx(u), Color.WHITE, false, 6f * u))
+        lines.add(RdLine("Equipped weapon: " + (w?.label ?: "none") + " — infusion: " + (wInf?.name ?: "none"),
+            RuneViewRules.metaPx(u), wInf?.color ?: RUNE_GREY, true, 14f * u))
+        lines.add(RdLine("Equipped chest: " + (a?.label ?: "none") + " — infusion: " + (aInf?.name ?: "none"),
+            RuneViewRules.metaPx(u), aInf?.color ?: RUNE_GREY, true, 4f * u))
+        lines.add(RdLine("One infusion per item; re-infusing replaces it and the old shard is lost. Stripping costs " +
+            Shards925.STRIP_COST + " coins and destroys the shard. Coins: " + coins,
+            RuneViewRules.metaPx(u), RUNE_GREY, false, 10f * u))
+        val btns = ArrayList<MBtn>()
+        btns.add(MBtn("INFUSE WEAPON" + (if (w != null) " (" + w.label + ")" else ""), aff.color,
+            enabled = count > 0 && w != null) { infuseShard925(aff, false) })
+        btns.add(MBtn("INFUSE ARMOR" + (if (a != null) " (" + a.label + ")" else ""), aff.color,
+            enabled = count > 0 && a != null) { infuseShard925(aff, true) })
+        if (wInf != null) btns.add(MBtn("STRIP WEAPON (" + Shards925.STRIP_COST + "c)", RUNE_RED,
+            armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(false) })
+        if (aInf != null) btns.add(MBtn("STRIP ARMOR (" + Shards925.STRIP_COST + "c)", RUNE_RED,
+            armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(true) })
+        return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
     }
 
     private fun tryAttack() {
@@ -27828,6 +28073,25 @@ class GameView(context: Context) : View(context) {
                 sound.play("levelup", 0.6f)
                 netText(FloatText(g.x, g.y - 50f, picked.name, 1.6f, picked.tier.color, true))
                 spawnBurst(g.x, g.y, picked.kind.color, 12, 220f)
+                saveGear()
+            }
+        }
+        // v9.25: raw shards on the ground: walk over one to pick it up.
+        val gsit925 = groundShards.iterator()
+        while (gsit925.hasNext()) {
+            val g = gsit925.next()
+            g.t -= dt
+            if (g.t <= 0f) { gsit925.remove(); continue }
+            val gd = sqrt((hx - g.x) * (hx - g.x) + (hz - g.y) * (hz - g.y))
+            if (gd < Shards925.PICKUP_RADIUS && !dead) {
+                gsit925.remove()
+                val aff = Shards925.byName(g.affinity)
+                shardCounts925[g.affinity] = shardCount925(g.affinity) + 1
+                sound.play("levelup", 0.7f)
+                netText(FloatText(g.x, g.y - 56f, g.affinity.uppercase() + " SHARD x" + shardCount925(g.affinity), 1.5f, aff?.color ?: Color.WHITE, true))
+                spawnBurst(g.x, g.y, aff?.color ?: Color.WHITE, 16, 260f)
+                spawnRing(g.x, g.y, aff?.color ?: Color.WHITE, 120f)
+                addChat("Picked up a raw " + g.affinity + " shard (x" + shardCount925(g.affinity) + "). Infuse it in MENU > ARMORY > SHARDS.", aff?.color ?: Color.WHITE)
                 saveGear()
             }
         }
@@ -31443,11 +31707,12 @@ class GameView(context: Context) : View(context) {
                     armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · more slots at +3, +6, +9" else "")
                     armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + "" + setProgressText()   // v8.49
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
+                    armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"
                     armoryTab != 3 -> "$coins coins"
                     smithNote.isNotEmpty() -> "$coins coins · $smithNote"
                     else -> "$coins coins · Blacksmith: tap your gear to read it and upgrade it"
                 }, w / 2f, p.top + 92f, subPaint)
-            for (tab in 0..3) {
+            for (tab in 0..4) {
                 val r = armoryTabRect(tab)
                 val active = armoryTab == tab
                 MenuUiArt.drawTab(canvas, r, 18f, active)
@@ -31457,7 +31722,8 @@ class GameView(context: Context) : View(context) {
                     0 -> "WEAPONS"
                     1 -> "ARMOR"
                     2 -> "ENCHANT"
-                    else -> "SMITH"
+                    3 -> "SMITH"
+                    else -> "SHARDS"
                 }
                 canvas.drawText(subLabel, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
                 }
@@ -31468,6 +31734,8 @@ class GameView(context: Context) : View(context) {
             } else if (armoryTab == 2) {
                 // v7.55 ENCHANT: pick an item, then its slots, scrolls and enchantments.
                 drawEnchantTab(canvas)
+            } else if (armoryTab == 4) {
+                drawShardRows925(canvas)   // v9.25 shards + infusion
             } else {
                 // v7.54 SMITH: the Blacksmith upgrades your gear.
                 drawSmithRows(canvas)
@@ -31482,6 +31750,7 @@ class GameView(context: Context) : View(context) {
                     0 -> Weapon.values().size
                     1 -> armorRowsAll().size
                     2 -> enchRows().size  // v7.55 ENCHANT rows
+                    4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
                     else -> smithItems().size  // v7.54 SMITH
                 }
                 val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())   // v8.49
@@ -32174,6 +32443,31 @@ class GameView(context: Context) : View(context) {
             canvas.drawCircle(p.x, p.y - 6f, 10f, paint)
             paint.color = Color.WHITE
             canvas.drawCircle(p.x - 4f, p.y - 10f, 3f, paint)
+        }
+        // v9.25: raw shards: a glowing crystal in its affinity color, bobbing.
+        for (g in groundShards) {
+            if (g.t < 5f && sin(time * 12f) < 0f) continue
+            val aff = Shards925.byName(g.affinity) ?: continue
+            val gx = g.x
+            val gy = g.y + sin(time * 3f + g.phase) * 5f
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(70, 0, 0, 0)
+            canvas.drawOval(RectF(g.x - 20f, g.y + 16f, g.x + 20f, g.y + 26f), paint)
+            paint.color = aff.color
+            paint.alpha = (80 + 50 * sin(time * 4f + g.phase)).toInt().coerceIn(30, 150)
+            canvas.drawCircle(gx, gy, 34f + sin(time * 4f + g.phase) * 4f, paint)
+            paint.alpha = 255
+            // crystal: tall diamond with a bright core
+            val path925 = android.graphics.Path()
+            path925.moveTo(gx, gy - 26f); path925.lineTo(gx + 13f, gy - 4f)
+            path925.lineTo(gx + 7f, gy + 20f); path925.lineTo(gx - 7f, gy + 20f)
+            path925.lineTo(gx - 13f, gy - 4f); path925.close()
+            canvas.drawPath(path925, paint)
+            paint.color = Color.argb(220, 255, 255, 255)
+            val core925 = android.graphics.Path()
+            core925.moveTo(gx, gy - 16f); core925.lineTo(gx + 6f, gy - 2f)
+            core925.lineTo(gx, gy + 12f); core925.lineTo(gx - 6f, gy - 2f); core925.close()
+            canvas.drawPath(core925, paint)
         }
         // Runes: a glowing disc, colored by kind (spell
         // blue, skill red, combo purple, weapon steel), its rim colored
@@ -34504,7 +34798,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 48f
         val gap = 8f
-        val tabW = (total - gap * 3f) / 4f
+        val tabW = (total - gap * 4f) / 5f   // v9.25: + SHARDS
         val left = p.left + 24f + tab * (tabW + gap)
         return RectF(left, p.top + 108f, left + tabW, p.top + 152f)
     }
@@ -34524,6 +34818,7 @@ class GameView(context: Context) : View(context) {
             0 -> CrateRules.GRADES   // v8.49 crates
             1 -> CrateRules.GRADES   // v8.49 crates
             2 -> enchRows().size  // v7.55 ENCHANT rows
+            4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
             else -> smithItems().size  // v7.54 SMITH
         }
         val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())
@@ -37548,6 +37843,7 @@ class GameView(context: Context) : View(context) {
         // v7.54: and now and then a piece of gear.
         dropGear(c.x - 36f, c.y + 10f)
         dropScroll(c.x, c.y + 40f)   // v7.55
+        maybeDropShard925(c)   // v9.25 raw shard (guest rolls its own)
         medLoot(c)   // v7.83 (a guest rolls its own loot)
         if (c.type == MonsterType.LICH) lichLoot(c)   // v7.57
         if (c.type == MonsterType.THORNMAW) plantLoot(c)   // v7.63
@@ -37927,6 +38223,11 @@ class GameView(context: Context) : View(context) {
                                 smithNote = ""
                                 return true
                             }
+                            if (armoryTabRect(4).contains(x, y) && armoryTab != 4) {
+                                armoryTab = 4
+                                armoryScrollY = 0f
+                                return true
+                            }
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
@@ -38051,6 +38352,8 @@ class GameView(context: Context) : View(context) {
                                     }
                                 } else if (armoryTab == 2) {
                                     if (y >= armoryListTop() && y <= armoryListBottom()) enchantTap(row, x, y)
+                                } else if (armoryTab == 4) {
+                                    if (row in Shards925.AFFINITIES.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("SH:" + row, 1)
                                 } else if (y >= armoryListTop() && y <= armoryListBottom()) {
                                     // v7.54 SMITH: tap an item to raise it a level.
                                     val items = smithItems()
