@@ -1382,3 +1382,6 @@ In PvM/FFA, every +10 killing-spree kills raises the monster cap by 1 (spree kil
 
 ## v9.51 — No weapon glow / move popups
 Removed upgraded/enchanted weapon glow and COMBO/special-move/legendary-proc popup text. Damage numbers and announcements stay.
+
+## v9.52 — Stuck rescue
+Once a second, a player or monster in a wall, outside the walls or outside the map is put back on open floor (nearest valid open spot; shallow clips just slide free). Hero rescued on their own phone, monsters by host/solo. Dash/leap and wall-passing monsters (burrow, faded ghost, bat form, hidden) are not interrupted.

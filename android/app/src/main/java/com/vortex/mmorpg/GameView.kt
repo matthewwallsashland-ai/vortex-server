@@ -3974,6 +3974,7 @@ class GameView(context: Context) : View(context) {
     }
     private val crawlers = mutableListOf<Crawler>()
     private var spawnTimer = 0f
+    private var stuckRescueT952 = 0f   // v9.52 stuck rescue sweep timer
 
     private data class Poof(var x: Float, var y: Float, var t: Float)
 
@@ -26476,6 +26477,84 @@ class GameView(context: Context) : View(context) {
         return Pair(px, py)
     }
 
+    // ======================= v9.52: stuck rescue =======================
+    /** True when a circle of radius [r] at (x, y) sits fully
+     *  on open floor inside the arena: finite, in bounds,
+     *  centre on an open tile, and not overlapping any wall
+     *  tile (touching one is fine — pushOutWalls leaves you
+     *  exactly touching). */
+    private fun posClear952(x: Float, y: Float, r: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite()) return false
+        if (x < r || y < r || x > ARENA_W - r || y > ARENA_H - r) return false
+        if (solidAt(x, y)) return false
+        return !ChaseRules.blocked(x, y, r - 1.5f, { tx, ty -> !isOpenTile(tx, ty) }, MAP_W, MAP_H)
+    }
+
+    /** Where a body at (x, y) should be rescued to, or null
+     *  if it is fine where it is. First try the normal wall
+     *  push-out (a shallow clip just slides free); if that
+     *  still leaves it in a wall or outside the map, take
+     *  the nearest open tile centre that fully fits it. */
+    private fun rescuePos952(x: Float, y: Float, r: Float): Pair<Float, Float>? {
+        if (posClear952(x, y, r)) return null
+        if (x.isFinite() && y.isFinite()) {
+            val (px, py) = pushOutWalls(x, y, r)
+            if (posClear952(px, py, r)) return Pair(px, py)
+        }
+        // Nearest valid open spot to where it ended up
+        // (clamped into the map; arena centre if NaN/infinite).
+        val gx = if (x.isFinite()) x.coerceIn(0f, ARENA_W) else ARENA_W / 2f
+        val gy = if (y.isFinite()) y.coerceIn(0f, ARENA_H) else ARENA_H / 2f
+        var best: Pair<Float, Float>? = null
+        var bestD = Float.MAX_VALUE
+        for (ty in 0 until MAP_H) for (tx in 0 until MAP_W) {
+            if (!isOpenTile(tx, ty)) continue
+            val cx = (tx + 0.5f) * TILE
+            val cy = (ty + 0.5f) * TILE
+            if (!posClear952(cx, cy, r)) continue
+            val d = (cx - gx) * (cx - gx) + (cy - gy) * (cy - gy)
+            if (d < bestD) { bestD = d; best = Pair(cx, cy) }
+        }
+        if (best != null) return best
+        val (rx, ry) = randomSpawn()   // no tile fully fits (should not happen): any open spawn
+        return pushOutWalls(rx, ry, r)
+    }
+
+    /** v9.52: once a second, anyone in a wall, outside the
+     *  walls or outside the map is put back on open floor.
+     *  The hero is rescued on their own phone (guests too);
+     *  monsters only by the host/solo, whose positions the
+     *  guests mirror. Dash/leap/bash are never interrupted,
+     *  and monsters that legitimately pass through walls
+     *  (burrowing, faded ghost, bat form, hidden) are left
+     *  alone until they surface. */
+    private fun stuckRescueTick952(dt: Float) {
+        if (state != GameState.ARENA) return
+        stuckRescueT952 -= dt
+        if (stuckRescueT952 > 0f) return
+        stuckRescueT952 = 1f
+        if (!dead && dashT <= 0f && bashT <= 0f && leapT <= 0f) {
+            val fix = rescuePos952(hx, hz, HERO_R)
+            if (fix != null) {
+                hx = fix.first; hz = fix.second
+                camX = hx; camY = hz
+                floatTexts.add(FloatText(hx, hz - 90f, "BACK IN THE ARENA", 1.6f, Color.rgb(0x8F, 0xE3, 0xFF), true))
+            }
+        }
+        if (netMirror()) return   // guests mirror the host's monsters
+        for (c in crawlers.toList()) {
+            if (c.hp <= 0 || c.hiddenT > 0f || flies(c)) continue
+            val fix = rescuePos952(c.x, c.y, CRAWLER_R) ?: continue
+            c.x = fix.first; c.y = fix.second
+            c.animPrevX = c.x; c.animPrevY = c.y   // no streak across the map
+            c.wanderX = c.x; c.wanderY = c.y; c.wanderT = 0f
+            c.chase.path = null; c.chase.stuckT = 0f; c.chase.noProgressT = 0f
+            // A home/spawn inside a wall would just drag it
+            // back (rooted bosses snap to spawn): re-home it.
+            if (!posClear952(c.spawnX, c.spawnY, CRAWLER_R)) { c.spawnX = c.x; c.spawnY = c.y }
+        }
+    }
+
     /** True if the straight line between two points
      *  crosses no wall. Sampled every 30 units. */
     private fun hasLineOfSight(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
@@ -27659,6 +27738,7 @@ class GameView(context: Context) : View(context) {
         try { onlineTick(dt) } finally { netNoRec-- }
         netVxOn = state == GameState.ARENA && netOnline() && remotes.isNotEmpty()
         bossAnnounceTick()   // v7.83 the boss shout-out and pointer, on every phone
+        stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // Respawn: 2 seconds after you fall, you come back.
         if (dead && respawnT > 0f) {
             respawnT -= dt
