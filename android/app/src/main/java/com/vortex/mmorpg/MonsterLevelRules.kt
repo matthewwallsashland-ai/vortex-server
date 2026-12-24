@@ -92,11 +92,16 @@ object MonsterLevelRules {
         return hpCurve(CURVE_KNEE) * HeroLevelRules.modelHit(l) / HeroLevelRules.modelHit(CURVE_KNEE)
     }
 
-    /** Damage multiplier from Lv1 (1.0). */
+    /** Damage multiplier from Lv1 (1.0). v9.34: past Lv30 the curve soft-caps
+     *  (square-root growth) so extreme spree/Scar levels stay dangerous without
+     *  deleting a full-HP hero in one hit. */
     fun dmgCurve(lv: Int): Double {
         val l = clampLevel(lv)
         if (l <= CURVE_KNEE) return 1.0 + DMG_PER_LV * (l - 1)
-        return dmgCurve(CURVE_KNEE) * HeroLevelRules.modelEhp(l) / HeroLevelRules.modelEhp(CURVE_KNEE)
+        val raw = dmgCurve(CURVE_KNEE) * HeroLevelRules.modelEhp(l) / HeroLevelRules.modelEhp(CURVE_KNEE)
+        if (l <= 30) return raw
+        val at30 = dmgCurve(CURVE_KNEE) * HeroLevelRules.modelEhp(30) / HeroLevelRules.modelEhp(CURVE_KNEE)
+        return at30 * kotlin.math.sqrt(raw / at30)
     }
 
     private fun toInt(v: Double) = v.roundToLong().coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
@@ -114,7 +119,16 @@ object MonsterLevelRules {
         else -> 1.45
     }
     fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv)
-    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * easeFactor(lv)
+    /** v9.34: damage ease is gentler than HP ease late (the EHP curve already
+     *  accounts for hero growth; stacking 1.45 on top made same-level brutes
+     *  hit for a quarter of a hero's HP before armor). Early easing unchanged. */
+    fun dmgEaseFactor(lv: Int): Double = when {
+        lv <= 5 -> easeFactor(lv)
+        lv <= 9 -> 1.0
+        lv <= 14 -> 1.05
+        else -> 1.10
+    }
+    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * dmgEaseFactor(lv)
 
     fun hp(base: Int, typeLv: Int, lv: Int) = toInt(base * hpMult(typeLv, lv))
 

@@ -3686,6 +3686,7 @@ class GameView(context: Context) : View(context) {
         var arrow: Boolean = false,
         // v7.41: who threw it (Spell Reflect sends it back).
         var owner: Crawler? = null,
+        var preScaled: Boolean = false,   // v9.34: dmg already level-scaled (mdmg-based)
         // v7.50: sent to guests yet (host); only a picture of the host's shot (guest).
         var net: Boolean = false,
         var cosmetic: Boolean = false,
@@ -8194,6 +8195,15 @@ class GameView(context: Context) : View(context) {
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
     private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c)).toInt())   // v9.20
+    /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
+     *  scales raw base damage via mlvDmg, so feeding it mdmg() scaled twice —
+     *  quadratically — which is why high-level bosses/specials one-hit heroes. */
+    private fun hurtHeroPre(dmg: Int, src: Crawler?, kind: Int): Int {
+        val was = lvNoScale; lvNoScale = true
+        val r = hurtHero(dmg, src, kind)
+        lvNoScale = was
+        return r
+    }
     private fun mlvDmg(raw: Int, c: Crawler): Int {
         val id = bossTuneId(c.type.name)   // v7.66: the bosses use the tier balance (v7.79: set-piece bosses borrow one)
         return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c)).toInt())   // v9.20
@@ -8741,25 +8751,25 @@ class GameView(context: Context) : View(context) {
         when (c.castKind) {
             in 900..903 -> {
                 val kind = c.castKind - 900
-                val dmg = mdmg(c) + 4 + lvOf(c)
+                val dmg = mdmg(c) * 5 / 4 + 4   // v9.34 was mdmg+4+lv, then scaled AGAIN in hurtHero
                 spawnRing(c.x, c.y, c.type.body, 190f)
                 spawnBurst(c.x, c.y, c.type.body, 22, 340f)
                 sound.play("hit", 0.9f)
                 when (kind) {
-                    0 -> undeadAoe(c, c.x, c.y, 210f, dmg, 0, 0f, 0.6f, 0f)
-                    1 -> undeadAoe(c, c.x, c.y, 300f, dmg - 2, 0, 2.2f, 0f, 3f)
+                    0 -> undeadAoe(c, c.x, c.y, 210f, dmg, 0, 0f, 0.6f, 0f, preScaled = true)
+                    1 -> undeadAoe(c, c.x, c.y, 300f, dmg - 2, 0, 2.2f, 0f, 3f, preScaled = true)
                     2 -> {
                         val a2 = atan2(c.aimY - c.y, c.aimX - c.x)
                         val (wx, wy) = pushOutWalls(c.aimX - cos(a2) * 70f, c.aimY - sin(a2) * 70f, CRAWLER_R)
                         spawnBurst(c.x, c.y, c.type.dark, 16, 260f)
                         c.x = wx; c.y = wy
                         spawnBurst(c.x, c.y, c.type.body, 20, 320f)
-                        undeadAoe(c, c.x, c.y, 170f, dmg, 0, 0f, 0f, 0f)
+                        undeadAoe(c, c.x, c.y, 170f, dmg, 0, 0f, 0f, 0f, preScaled = true)
                     }
                     else -> {
                         spawnRing(c.aimX, c.aimY, c.type.body, 160f)
                         spawnBurst(c.aimX, c.aimY, c.type.body, 24, 360f)
-                        undeadAoe(c, c.aimX, c.aimY, 165f, dmg, 0, 1.4f, 0f, 0f)
+                        undeadAoe(c, c.aimX, c.aimY, 165f, dmg, 0, 1.4f, 0f, 0f, preScaled = true)
                     }
                 }
                 c.castKind = 0; return
@@ -8798,11 +8808,11 @@ class GameView(context: Context) : View(context) {
 
     /** An area blast: the hero this turn is aimed at, every other guest in it
      *  (via "hurt"), and the host's own hero (queued until the turn is over). */
-    private fun undeadAoe(c: Crawler, x: Float, y: Float, r: Float, dmg: Int, elem: Int, slow: Float, held: Float, weak: Float) {
+    private fun undeadAoe(c: Crawler, x: Float, y: Float, r: Float, dmg: Int, elem: Int, slow: Float, held: Float, weak: Float, preScaled: Boolean = false) {   // v9.34 preScaled: dmg already level-scaled
         val r2 = r * r
         val px = netProxy
         if ((px != null || (!dead && state == GameState.ARENA)) && dist2(x, y, hx, hz) < r2) {
-            if (dmg > 0) { nextHitElement = elem; hurtHero(dmg, c, HIT_AREA) }
+            if (dmg > 0) { nextHitElement = elem; if (preScaled) hurtHeroPre(dmg, c, HIT_AREA) else hurtHero(dmg, c, HIT_AREA) }
             heroFlash = time
             if (slow > 0f) slowedT = max(slowedT, slow)
             if (held > 0f) heldT = max(heldT, held)
@@ -8814,13 +8824,13 @@ class GameView(context: Context) : View(context) {
             if (!netTargetable(rp) || rp === px) continue
             if (dist2(x, y, rp.tx, rp.ty) >= r2) continue
             val h = netHurtFor(rp.id)
-            if (dmg > 0) h.getJSONArray("h").put(ja(mlvDmg(dmg, c), HIT_AREA, c.nid, elem))
+            if (dmg > 0) h.getJSONArray("h").put(ja(if (preScaled) dmg else mlvDmg(dmg, c), HIT_AREA, c.nid, elem))
             if (slow > 0f) h.put("slow", r1(max(slow, h.optDouble("slow", 0.0).toFloat())))
             if (held > 0f) h.put("held", r1(max(held, h.optDouble("held", 0.0).toFloat())))
             if (weak > 0f) h.put("weak", r1(max(weak, h.optDouble("weak", 0.0).toFloat())))
         }
         if (px != null && !pxDead && state == GameState.ARENA && dist2(x, y, pxHx, pxHz) < r2)
-            selfAoeQ.add(floatArrayOf(dmg.toFloat(), elem.toFloat(), slow, held, weak, c.nid.toFloat()))
+            selfAoeQ.add(floatArrayOf(dmg.toFloat(), elem.toFloat(), slow, held, weak, c.nid.toFloat(), if (preScaled) 1f else 0f))
     }
 
     /** v7.83: the Graveyard Rat bursts up under where it dug to. */
@@ -9322,7 +9332,7 @@ class GameView(context: Context) : View(context) {
                 spawnRing(c.x, c.y, Color.rgb(0x55, 0xEE, 0xDD), 125f, 0.55f)
                 spawnBurst(c.x, c.y, Color.rgb(0x66, 0xDD, 0x99), 14, 180f)
                 if (!dead && dist2(c.x, c.y, hx, hz) < 125f * 125f) {
-                    hurtHero(max(1, mdmg(c) / 2), c, HIT_AREA)
+                    hurtHeroPre(max(1, mdmg(c) / 2), c, HIT_AREA)
                     poisonHero(lvOf(c))
                 }
             }
@@ -9485,7 +9495,7 @@ class GameView(context: Context) : View(context) {
             selfAoeQ.clear()
             for (a in q) {
                 if (dead || state != GameState.ARENA) break
-                if (a[0] > 0f) { nextHitElement = a[1].toInt(); hurtHero(a[0].toInt(), netFind(a[5].toInt()), HIT_AREA) }
+                if (a[0] > 0f) { nextHitElement = a[1].toInt(); if (a.size > 6 && a[6] > 0f) hurtHeroPre(a[0].toInt(), netFind(a[5].toInt()), HIT_AREA) else hurtHero(a[0].toInt(), netFind(a[5].toInt()), HIT_AREA) }
                 heroFlash = time
                 slowedT = max(slowedT, a[2]); heldT = max(heldT, a[3]); weakenT = max(weakenT, a[4])
                 if (heroHp <= 0) { heroHp = 0; heroDies() }
@@ -11169,7 +11179,7 @@ class GameView(context: Context) : View(context) {
             if (c.telegraphT <= 0f) {
                 spawnRing(c.aimX, c.aimY, col, 175f, 0.65f)
                 spawnBurst(c.aimX, c.aimY, col, 24, 320f)
-                if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 175f * 175f) hurtHero(max(1, (mdmg(c) * 1.35f).toInt()), c, HIT_AREA)
+                if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 175f * 175f) hurtHeroPre(max(1, (mdmg(c) * 1.35f).toInt()), c, HIT_AREA)
             }
             return
         }
@@ -11184,11 +11194,11 @@ class GameView(context: Context) : View(context) {
             val shots = if (phase2) listOf(-0.42f, -0.21f, 0f, 0.21f, 0.42f) else listOf(-0.24f, 0f, 0.24f)
             for (off in shots) {
                 val a = baseA + off
-                fireballs.add(Fireball(c.x + cos(a) * 28f, c.y + sin(a) * 28f, cos(a) * 400f, sin(a) * 400f, life = 2.0f, dmg = max(1, mdmg(c) * 3 / 4)))
+                fireballs.add(Fireball(c.x + cos(a) * 28f, c.y + sin(a) * 28f, cos(a) * 400f, sin(a) * 400f, life = 2.0f, dmg = max(1, mdmg(c) * 3 / 4), preScaled = true))
             }
             spawnBurst(c.x, c.y, col, 10, 200f)
         }
-        if (!dead && d < 95f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; hurtHero(mdmg(c), c, HIT_MELEE) }
+        if (!dead && d < 95f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; hurtHeroPre(mdmg(c), c, HIT_MELEE) }
     }
 
     private fun spawnDfBoss(t: MonsterType, chatMsg: String, col: Int) {
@@ -11241,7 +11251,7 @@ class GameView(context: Context) : View(context) {
                     c.biteCd = if (phase2) 1.5f else 2.0f
                     val hits = if (phase2 && c.abil2Cd <= 0f) { c.abil2Cd = 5.5f; 3 } else 1
                     val dmgEach = if (hits > 1) max(1, mdmg(c) * 55 / 100) else mdmg(c)
-                    repeat(hits) { hurtHero(dmgEach, c, HIT_MELEE) }
+                    repeat(hits) { hurtHeroPre(dmgEach, c, HIT_MELEE) }
                     sound.play("hit", 0.9f, if (hits > 1) 1.2f else 0.8f)
                 }
             }
@@ -11253,7 +11263,7 @@ class GameView(context: Context) : View(context) {
                         spawnRing(c.aimX, c.aimY, Color.rgb(0xEE, 0x44, 0x77), 135f, 0.6f)
                         spawnBurst(c.aimX, c.aimY, Color.rgb(0x44, 0xAA, 0x44), 18, 220f)
                         if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 135f * 135f) {
-                            hurtHero(max(1, mdmg(c)), c, HIT_AREA)
+                            hurtHeroPre(max(1, mdmg(c)), c, HIT_AREA)
                             heldT = max(heldT, 1.1f)
                         }
                     }
@@ -11270,7 +11280,7 @@ class GameView(context: Context) : View(context) {
                     val baseA = atan2(dy, dx)
                     for (off in listOf(-0.22f, 0f, 0.22f)) {
                         val a = baseA + off
-                        fireballs.add(Fireball(c.x + cos(a) * 22f, c.y + sin(a) * 22f, cos(a) * 370f, sin(a) * 370f, life = 2.0f, dmg = max(1, mdmg(c) * 2 / 3)))
+                        fireballs.add(Fireball(c.x + cos(a) * 22f, c.y + sin(a) * 22f, cos(a) * 370f, sin(a) * 370f, life = 2.0f, dmg = max(1, mdmg(c) * 2 / 3), preScaled = true))
                     }
                 }
                 // Summon Briar Sprite adds (cap 4)
@@ -11282,7 +11292,7 @@ class GameView(context: Context) : View(context) {
                         sp.b65Add = true
                     }
                 }
-                if (!dead && d < 80f && c.biteCd <= 1.05f) { c.biteCd = 2.1f; hurtHero(mdmg(c), c, HIT_MELEE) }
+                if (!dead && d < 80f && c.biteCd <= 1.05f) { c.biteCd = 2.1f; hurtHeroPre(mdmg(c), c, HIT_MELEE) }
             }
             MonsterType.MIRE_HYDRA -> {
                 // Phase 2 brief HP regen when not recently hit
@@ -11298,7 +11308,7 @@ class GameView(context: Context) : View(context) {
                         addPlagueCloud(c.aimX, c.aimY, true)
                         spawnRing(c.aimX, c.aimY, Color.rgb(0x66, 0xEE, 0x55), 145f, 0.6f)
                         if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 145f * 145f) {
-                            hurtHero(max(1, mdmg(c)), c, HIT_AREA); poisonHero(lvOf(c))
+                            hurtHeroPre(max(1, mdmg(c)), c, HIT_AREA); poisonHero(lvOf(c))
                         }
                     }
                     return
@@ -11314,10 +11324,10 @@ class GameView(context: Context) : View(context) {
                     val baseA = atan2(dy, dx)
                     for (off in listOf(-0.26f, 0f, 0.26f)) {
                         val a = baseA + off
-                        fireballs.add(Fireball(c.x + cos(a) * 24f, c.y + sin(a) * 24f, cos(a) * 350f, sin(a) * 350f, life = 2.1f, dmg = max(1, mdmg(c) * 2 / 3)))
+                        fireballs.add(Fireball(c.x + cos(a) * 24f, c.y + sin(a) * 24f, cos(a) * 350f, sin(a) * 350f, life = 2.1f, dmg = max(1, mdmg(c) * 2 / 3), preScaled = true))
                     }
                 }
-                if (!dead && d < 88f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; if (hurtHero(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c)) }
+                if (!dead && d < 88f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; if (hurtHeroPre(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c)) }
             }
             MonsterType.HOLLOW_KNIGHT -> {
                 // Telegraphed shield-charge bash with guard DR (b65St == 2 triggers Sunder Sigil!)
@@ -11329,7 +11339,7 @@ class GameView(context: Context) : View(context) {
                         c.x = wx; c.y = wy
                         spawnRing(c.x, c.y, Color.rgb(0x66, 0xFF, 0xDD), 140f, 0.55f)
                         if (!dead && dist2(c.x, c.y, hx, hz) < 140f * 140f) {
-                            hurtHero(max(1, (mdmg(c) * 1.35f).toInt()), c, HIT_MELEE)
+                            hurtHeroPre(max(1, (mdmg(c) * 1.35f).toInt()), c, HIT_MELEE)
                             heldT = max(heldT, 0.8f)
                         }
                     }
@@ -11346,12 +11356,12 @@ class GameView(context: Context) : View(context) {
                     for (step in 1..4) {
                         val sx = c.x + ux * step * 95f; val sy = c.y + uy * step * 95f
                         spawnRing(sx, sy, Color.rgb(0x88, 0xFF, 0xEE), 52f, 0.45f)
-                        if (dist2(sx, sy, hx, hz) < 58f * 58f) hurtHero(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
+                        if (dist2(sx, sy, hx, hz) < 58f * 58f) hurtHeroPre(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
                     }
                 }
                 // Sweeping greatsword cleave
                 if (!dead && d < 96f && c.biteCd <= 1.05f) {
-                    c.biteCd = 1.9f; hurtHero(mdmg(c), c, HIT_MELEE)
+                    c.biteCd = 1.9f; hurtHeroPre(mdmg(c), c, HIT_MELEE)
                     spawnBurst(hx, hz, Color.rgb(0x88, 0xFF, 0xEE), 10, 180f)
                 }
             }
@@ -11365,7 +11375,7 @@ class GameView(context: Context) : View(context) {
                         spawnRing(c.x, c.y, Color.rgb(0xBB, 0x66, 0xFF), 185f, 0.65f)
                         spawnBurst(c.x, c.y, Color.rgb(0x44, 0xEE, 0x99), 24, 280f)
                         if (!dead && dist2(c.x, c.y, hx, hz) < 185f * 185f) {
-                            hurtHero(max(1, (mdmg(c) * 1.45f).toInt()), c, HIT_AREA); poisonHero(lvOf(c))
+                            hurtHeroPre(max(1, (mdmg(c) * 1.45f).toInt()), c, HIT_AREA); poisonHero(lvOf(c))
                         }
                     }
                     return
@@ -11379,7 +11389,7 @@ class GameView(context: Context) : View(context) {
                 if (!dead && c.raiseCd <= 0f && d < 175f) {
                     c.raiseCd = 6.5f
                     spawnRing(c.x, c.y, Color.rgb(0x99, 0xEE, 0xCC), 185f, 0.55f)
-                    hurtHero(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
+                    hurtHeroPre(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
                     val (wx, wy) = pushOutWalls(hx + ux * 120f, hz + uy * 120f, HERO_R)
                     hx = wx; hz = wy
                 }
@@ -11389,10 +11399,10 @@ class GameView(context: Context) : View(context) {
                     val baseA = atan2(dy, dx)
                     for (off in listOf(-0.28f, 0f, 0.28f)) {
                         val a = baseA + off
-                        fireballs.add(Fireball(c.x + cos(a) * 26f, c.y + sin(a) * 26f, cos(a) * 390f, sin(a) * 390f, life = 2.0f, dmg = max(1, mdmg(c) * 3 / 4)))
+                        fireballs.add(Fireball(c.x + cos(a) * 26f, c.y + sin(a) * 26f, cos(a) * 390f, sin(a) * 390f, life = 2.0f, dmg = max(1, mdmg(c) * 3 / 4), preScaled = true))
                     }
                 }
-                if (!dead && d < 92f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; hurtHero(mdmg(c), c, HIT_MELEE) }
+                if (!dead && d < 92f && c.biteCd <= 1.05f) { c.biteCd = 2.0f; hurtHeroPre(mdmg(c), c, HIT_MELEE) }
             }
             MonsterType.FUNGAL_COLOSSUS -> {
                 // Telegraphed ground spore eruptions
@@ -11402,7 +11412,7 @@ class GameView(context: Context) : View(context) {
                         spawnRing(c.aimX, c.aimY, Color.rgb(0x44, 0xEE, 0xEE), 165f, 0.65f)
                         addPlagueCloud(c.aimX, c.aimY, true)
                         if (!dead && dist2(c.aimX, c.aimY, hx, hz) < 165f * 165f) {
-                            hurtHero(max(1, (mdmg(c) * 1.3f).toInt()), c, HIT_AREA); poisonHero(lvOf(c))
+                            hurtHeroPre(max(1, (mdmg(c) * 1.3f).toInt()), c, HIT_AREA); poisonHero(lvOf(c))
                         }
                     }
                     return
@@ -11427,7 +11437,7 @@ class GameView(context: Context) : View(context) {
                         sp.b65Add = true
                     }
                 }
-                if (!dead && d < 94f && c.biteCd <= 1.05f) { c.biteCd = 2.1f; if (hurtHero(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c)) }
+                if (!dead && d < 94f && c.biteCd <= 1.05f) { c.biteCd = 2.1f; if (hurtHeroPre(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c)) }
             }
             else -> {}
         }
@@ -11450,7 +11460,7 @@ class GameView(context: Context) : View(context) {
                 spawnBurst(c.x, c.y, Color.rgb(0x88, 0x44, 0xBB), 22, 260f)
                 sound.play("hit", 1.0f, 0.6f)
                 if (!dead && dist2(c.x, c.y, hx, hz) < 165f * 165f) {
-                    hurtHero(max(1, (mdmg(c) * 1.4f).toInt()), c, HIT_AREA)
+                    hurtHeroPre(max(1, (mdmg(c) * 1.4f).toInt()), c, HIT_AREA)
                     poisonHero(lvOf(c))
                 }
             }
@@ -11468,7 +11478,7 @@ class GameView(context: Context) : View(context) {
         if (c.abilCd <= 0f && d in 110f..480f && hasLineOfSight(c.x, c.y, hx, hz) && !dead) {
             c.abilCd = if (phase2) 3.8f else 4.8f
             val ux = dx / d; val uy = dy / d
-            fireballs.add(Fireball(c.x + ux * 24f, c.y + uy * 24f, ux * 360f, uy * 360f, life = 2.2f, dmg = max(1, mdmg(c) * 3 / 4)))
+            fireballs.add(Fireball(c.x + ux * 24f, c.y + uy * 24f, ux * 360f, uy * 360f, life = 2.2f, dmg = max(1, mdmg(c) * 3 / 4), preScaled = true))
             spawnBurst(c.x, c.y, Color.rgb(0xDD, 0xFF, 0xEE), 8, 160f)
             if (d < 360f && !dexSave(13)) { slowedT = max(slowedT, 2.5f); heldT = max(heldT, 0.8f) }
         }
@@ -11486,7 +11496,7 @@ class GameView(context: Context) : View(context) {
         // Melee venom fang strike
         if (d < 82f && c.biteCd <= 1.05f && !dead) {
             c.biteCd = 2.0f
-            if (hurtHero(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c))
+            if (hurtHeroPre(mdmg(c), c, HIT_MELEE) > 0) poisonHero(lvOf(c))
             sound.play("hit", 0.9f, 0.7f)
         }
     }
@@ -11507,7 +11517,7 @@ class GameView(context: Context) : View(context) {
                 spawnBurst(c.x, c.y, Color.rgb(0x66, 0x99, 0x33), 26, 280f)
                 sound.play("hit", 1.0f, 0.5f)
                 if (!dead && dist2(c.x, c.y, hx, hz) < 210f * 210f) {
-                    hurtHero(max(1, (mdmg(c) * 1.45f).toInt()), c, HIT_AREA)
+                    hurtHeroPre(max(1, (mdmg(c) * 1.45f).toInt()), c, HIT_AREA)
                     slowedT = max(slowedT, 2.2f)
                 }
             }
@@ -11529,7 +11539,7 @@ class GameView(context: Context) : View(context) {
                 val rx = c.x + ux * step * 95f; val ry = c.y + uy * step * 95f
                 spawnRing(rx, ry, Color.rgb(0x88, 0xCC, 0x44), 56f, 0.55f)
                 if (dist2(rx, ry, hx, hz) < 62f * 62f) {
-                    hurtHero(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
+                    hurtHeroPre(max(1, mdmg(c) * 3 / 4), c, HIT_AREA)
                     slowedT = max(slowedT, 2.4f)
                 }
             }
@@ -11549,7 +11559,7 @@ class GameView(context: Context) : View(context) {
         // Heavy branch cleave in melee
         if (d < 92f && c.biteCd <= 1.05f && !dead) {
             c.biteCd = 2.2f
-            hurtHero(mdmg(c), c, HIT_MELEE)
+            hurtHeroPre(mdmg(c), c, HIT_MELEE)
             sound.play("hit", 0.95f, 0.55f)
         }
     }
@@ -11572,7 +11582,7 @@ class GameView(context: Context) : View(context) {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d in 120f..420f && hasLineOfSight(c.x, c.y, hx, hz)) {
                     c.abilCd = 3.2f
                     val ux = dx / d; val uy = dy / d
-                    fireballs.add(Fireball(c.x + ux * 18f, c.y + uy * 18f, ux * 380f, uy * 380f, life = 1.8f, dmg = max(1, mdmg(c))))
+                    fireballs.add(Fireball(c.x + ux * 18f, c.y + uy * 18f, ux * 380f, uy * 380f, life = 1.8f, dmg = max(1, mdmg(c)), preScaled = true))
                     if (d < 300f && Random.nextFloat() < 0.40f && !dexSave(12)) poisonHero(lvOf(c))
                 }
             }
@@ -11580,7 +11590,7 @@ class GameView(context: Context) : View(context) {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d < 120f) {
                     c.abilCd = 4.2f
                     spawnRing(c.x, c.y, Color.rgb(0x55, 0xEE, 0xDD), 115f, 0.5f)
-                    hurtHero(max(1, mdmg(c) * 2 / 3), c, HIT_AREA)
+                    hurtHeroPre(max(1, mdmg(c) * 2 / 3), c, HIT_AREA)
                     poisonHero(lvOf(c))
                 }
             }
@@ -11588,7 +11598,7 @@ class GameView(context: Context) : View(context) {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d < 88f) {
                     c.abilCd = 4.5f
                     spawnRing(c.x, c.y, Color.rgb(0x66, 0xAA, 0x44), 95f, 0.45f)
-                    if (hurtHero(max(1, mdmg(c)), c, HIT_MELEE) > 0) {
+                    if (hurtHeroPre(max(1, mdmg(c)), c, HIT_MELEE) > 0) {
                         slowedT = max(slowedT, 1.8f)
                         heldT = max(heldT, 0.7f)
                     }
@@ -11608,14 +11618,14 @@ class GameView(context: Context) : View(context) {
             MonsterType.BRIAR_SPRITE -> {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d in 110f..440f && hasLineOfSight(c.x, c.y, hx, hz)) {
                     c.abilCd = 3.0f
-                    fireballs.add(Fireball(c.x + dx / d * 18f, c.y + dy / d * 18f, dx / d * 380f, dy / d * 380f, life = 1.9f, dmg = max(1, mdmg(c))))
+                    fireballs.add(Fireball(c.x + dx / d * 18f, c.y + dy / d * 18f, dx / d * 380f, dy / d * 380f, life = 1.9f, dmg = max(1, mdmg(c)), preScaled = true))
                 }
             }
             MonsterType.MOSS_GOLEM -> {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d < 88f) {
                     c.abilCd = 4.2f
                     spawnRing(c.x, c.y, Color.rgb(0x66, 0xCC, 0x99), 95f, 0.45f)
-                    if (hurtHero(max(1, mdmg(c)), c, HIT_MELEE) > 0) {
+                    if (hurtHeroPre(max(1, mdmg(c)), c, HIT_MELEE) > 0) {
                         val (wx, wy) = pushOutWalls(hx + dx / d * 85f, hz + dy / d * 85f, HERO_R)
                         hx = wx; hz = wy
                     }
@@ -11636,7 +11646,7 @@ class GameView(context: Context) : View(context) {
             MonsterType.BOG_HAG -> {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d in 110f..450f && hasLineOfSight(c.x, c.y, hx, hz)) {
                     c.abilCd = 3.8f
-                    fireballs.add(Fireball(c.x + dx / d * 20f, c.y + dy / d * 20f, dx / d * 340f, dy / d * 340f, life = 2.1f, dmg = max(1, mdmg(c))))
+                    fireballs.add(Fireball(c.x + dx / d * 20f, c.y + dy / d * 20f, dx / d * 340f, dy / d * 340f, life = 2.1f, dmg = max(1, mdmg(c)), preScaled = true))
                     if (d < 340f && !dexSave(12)) slowedT = max(slowedT, 2.4f)
                 }
             }
@@ -11650,7 +11660,7 @@ class GameView(context: Context) : View(context) {
                         c.x = wx; c.y = wy
                         spawnBurst(c.x, c.y, Color.rgb(0xCC, 0xAA, 0x77), 12, 200f)
                         if (!dead && dist2(c.x, c.y, hx, hz) < 95f * 95f) {
-                            hurtHero(max(1, (mdmg(c) * 1.3f).toInt()), c, HIT_MELEE)
+                            hurtHeroPre(max(1, (mdmg(c) * 1.3f).toInt()), c, HIT_MELEE)
                             val (kx, ky) = pushOutWalls(hx + cdx / cd * 75f, hz + cdy / cd * 75f, HERO_R)
                             hx = kx; hz = ky
                         }
@@ -27464,7 +27474,7 @@ class GameView(context: Context) : View(context) {
                 spawnBurst(f.x, f.y, f.color, 16, 280f)
                 spawnRing(f.x, f.y, f.color, 100f)
                 nextHitElement = if (f.arrow) 0 else elementOfColor(f.color)   // v7.55 Fire / Frost Ward
-                hurtHero(f.dmg, f.owner, HIT_SHOT)
+                if (f.preScaled) hurtHeroPre(f.dmg, f.owner, HIT_SHOT) else hurtHero(f.dmg, f.owner, HIT_SHOT)
                 if (f.slow > 0f) slowedT = max(slowedT, f.slow)   // v7.84 web
                 heroFlash = time
                 sound.play("hit", 0.8f)
@@ -37713,7 +37723,7 @@ class GameView(context: Context) : View(context) {
             if (dist2(f.x, f.y, r.tx, r.ty) < (HERO_R + 12f) * (HERO_R + 12f)) {
                 spawnBurst(f.x, f.y, f.color, 16, 280f)
                 spawnRing(f.x, f.y, f.color, 100f)
-                netHurtFor(r.id).getJSONArray("h").put(JSONArray().put(f.owner?.let { mlvDmg(f.dmg, it) } ?: f.dmg).put(HIT_SHOT).put(f.owner?.nid ?: 0).put(if (f.arrow) 0 else elementOfColor(f.color)))
+                netHurtFor(r.id).getJSONArray("h").put(JSONArray().put(if (f.preScaled) f.dmg else f.owner?.let { mlvDmg(f.dmg, it) } ?: f.dmg).put(HIT_SHOT).put(f.owner?.nid ?: 0).put(if (f.arrow) 0 else elementOfColor(f.color)))
                 if (f.slow > 0f) netHurtFor(r.id).let { it.put("slow", r1(max(f.slow, it.optDouble("slow", 0.0).toFloat()))) }   // v7.84 web
                 return true
             }
