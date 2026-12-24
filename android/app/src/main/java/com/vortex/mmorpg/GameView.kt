@@ -15728,7 +15728,7 @@ class GameView(context: Context) : View(context) {
         val now = spellCardText(s, if (lv <= 0) "" else if (s.passive) passiveSpellText(s, max(1, eff)) else spellLevelText(s, max(1, eff)), max(1, eff))   // v7.92
         val nextLv = min(max(1, eff) + 1, cap)
         val next = spellCardText(s, if (maxed || nextLv <= max(1, eff)) "" else if (s.passive) passiveSpellText(s, nextLv) else spellLevelText(s, nextLv), nextLv)   // v7.92
-        val info = MenuViewRules.AInfo(s.displayName, true, s.school, clsLine, s.passive, lv > 0, levelLine, eq, costLine, s.desc, now, next,
+        val info = MenuViewRules.AInfo(s.displayName, true, s.school, clsLine, s.passive, lv > 0, levelLine, eq, costLine, s.desc, Scaling941.spell(s), now, next,
             listOf("Spend ability points to learn and upgrade, up to Lv" + spellSpendCap(i) + ". Runes add levels on top (" + abilityPoints + " now)."), s.needsTarget)
         val lines = toRd(MenuViewRules.abilityLines(info, s.name, heldNow(), ownedWeaponList().map { traitsOf(it) }, ownedShieldNames()), s.color, u)
         val btns = ArrayList<MBtn>()
@@ -15753,7 +15753,7 @@ class GameView(context: Context) : View(context) {
         val now = if (lv <= 0) "" else skillLevelText(s, max(1, eff))
         val nextLv = min(max(1, eff) + 1, cap)
         val next = if (maxed || nextLv <= max(1, eff)) "" else skillLevelText(s, nextLv)
-        val info = MenuViewRules.AInfo(s.displayName, false, "", clsLine, s.passive, lv > 0, levelLine, eq, costLine, s.desc, now, next,
+        val info = MenuViewRules.AInfo(s.displayName, false, "", clsLine, s.passive, lv > 0, levelLine, eq, costLine, s.desc, Scaling941.skill(s), now, next,
             listOf("Spend ability points to learn and upgrade, up to Lv" + skillSpendCap(i) + ". Runes add levels on top (" + abilityPoints + " now)."), false)
         val lines = toRd(MenuViewRules.abilityLines(info, s.name, heldNow(), ownedWeaponList().map { traitsOf(it) }, ownedShieldNames()), s.color, u)
         val btns = ArrayList<MBtn>()
@@ -32276,7 +32276,7 @@ class GameView(context: Context) : View(context) {
                 val lvText = if (s.passive) passiveSpellText(s, max(1, eff)) else spellLevelText(s, max(1, eff))
                 val tagS = s.school + (if (isApprentice) " · Apprentice max Lv$cap" else if (!onClass) " · off-class max Lv$cap" else "") + (if (lv > cap) " · Lv $lv held back" else "")
                 drawAbilityRow860(canvas, r, s.displayName,
-                    tagS + (if (s.passive) "" else " · " + costText),
+                    tagS + (if (s.passive) "" else " · " + costText) + " · " + Scaling941.spell(s),
                     MenuViewRules.firstSentence(s.desc),
                     lv, eff, spellSpendCap(s.ordinal), spellRuneSum(s.ordinal), equipped, maxed, cost, afford,
                     if (isApprentice) HeroClass.APPRENTICE.color else if (onClass) heroClass?.color ?: s.color else s.color,
@@ -32318,7 +32318,7 @@ class GameView(context: Context) : View(context) {
                 val fitK = MenuViewRules.fit(s.name, false, heldS)
                 val hintK = (if (fitK.hint.isEmpty()) "" else (if (fitK.level == MenuViewRules.F_BAD) "!" else "~") + fitK.hint)
                 drawAbilityRow860(canvas, r, s.displayName,
-                    (if (tagK.isEmpty()) "" else tagK + " · ") + costText + (if (hintK.length > 1) " · " + hintK.substring(1) else ""),
+                    (if (tagK.isEmpty()) "" else tagK + " · ") + costText + " · " + Scaling941.skill(s) + (if (hintK.length > 1) " · " + hintK.substring(1) else ""),
                     MenuViewRules.firstSentence(s.desc),
                     lv, eff, skillSpendCap(s.ordinal), skillRuneSum(s.ordinal), equipped, maxed, cost, afford,
                     if (isApprentice) HeroClass.APPRENTICE.color else if (onClass) heroClass?.color ?: s.color else s.color,

@@ -257,7 +257,7 @@ object MenuViewRules {
     }
 
     class AInfo(val title: String, val spell: Boolean, val school: String, val clsLine: String, val passive: Boolean, val learned: Boolean, val levelLine: String,
-                val equippedLine: String, val costLine: String, val desc: String, val nowText: String, val nextText: String, val extra: List<String>, val needsTarget: Boolean)
+                val equippedLine: String, val costLine: String, val desc: String, val scaleLine: String = "", val nowText: String, val nextText: String, val extra: List<String>, val needsTarget: Boolean)
 
     fun abilityLines(a: AInfo, name: String, h: Held, ownedWeapons: List<Traits>, ownedShields: List<String>): List<CLine> {
         val out = ArrayList<CLine>()
@@ -267,6 +267,7 @@ object MenuViewRules {
         out.add(CLine(a.levelLine, K_GOLD, 2f))
         if (a.equippedLine.isNotEmpty()) out.add(CLine(a.equippedLine, K_BODY, 2f))
         if (a.costLine.isNotEmpty()) out.add(CLine(a.costLine, K_BODY, 2f))
+        if (a.scaleLine.isNotEmpty()) out.add(CLine(a.scaleLine, K_GOLD, 2f))   // v9.41
         out.add(CLine("What it needs", K_HEAD, 14f))
         val ft = fit(name, a.spell, h)
         out.add(CLine(ft.line, if (ft.level == F_BAD) K_BAD else if (ft.level == F_PLAIN) K_WARN else K_GOOD, 2f))
