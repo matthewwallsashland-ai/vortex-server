@@ -1379,3 +1379,6 @@ Selling a weapon/armor piece also refunds its spent upgrade points free (gear ha
 
 ## v9.50 — Spree spawns more monsters
 In PvM/FFA, every +10 killing-spree kills raises the monster cap by 1 (spree kills / 10, uncapped like spree monster levels, added past the old hard cap). Chat and a float note announce each cap rise with the new total. Online the host's spree drives spawning; guests adopt it and see the same cap. Dying resets the spree and the cap with it (monsters already up stay until killed).
+
+## v9.51 — No weapon glow / move popups
+Removed upgraded/enchanted weapon glow and COMBO/special-move/legendary-proc popup text. Damage numbers and announcements stay.

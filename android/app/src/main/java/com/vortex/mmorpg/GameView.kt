@@ -27317,7 +27317,6 @@ class GameView(context: Context) : View(context) {
             WeaponMastery917.LEGENDARIES.firstOrNull { it.name == legendary917 } else null   // v9.39: legendary only on its bound weapon, even in the off-hand
         if (crit && leg != null) {
             bonus += WeaponMastery917.legendaryDmg(dmg)
-            floatTexts.add(FloatText(c.x, c.y - 92f, leg.name.uppercase() + "!", 1.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
             spawnRing(c.x, c.y, Color.rgb(0xFF, 0xD7, 0x00), 170f)
             when (leg.name) {
                 "Stormcaller" -> for (o in crawlers.filter { it !== c && it.hp > 0 && WeaponMastery917.dist(c.x, c.y, it.x, it.y) < 320f }) { o.hp = max(1, o.hp - bonus / 2); spawnBurst(o.x, o.y - 30f, Color.rgb(0xFF,0xE0,0x4A), 12, 300f) }
@@ -27348,7 +27347,6 @@ class GameView(context: Context) : View(context) {
     /** Every 5th attack: the weapon kind's special move. */
     private fun special917(w: Weapon) {
         val name = WeaponMastery917.specialName(w.kind)
-        floatTexts.add(FloatText(hx, hz - 110f, name + "!", 1.3f, element917(w).color, true))
         spawnRing(hx, hz, element917(w).color, 220f)
         val base = max(2, w.dmg + effMasteryLv917(w.kind))
         fun aoe(r: Float, mult: Float, knock: Float = 1f) {
@@ -27618,7 +27616,6 @@ class GameView(context: Context) : View(context) {
         swingSpecial917 = attackCount917 % WeaponMastery917.SPECIAL_EVERY == 0
         inSwing917 = true
         gainMastery917(w.kind, 1)
-        if (combo917 % 3 == 0) floatTexts.add(FloatText(hx, hz - 90f, "COMBO x" + combo917 + "!", 1f, Color.rgb(0xFF, 0x99, 0x33), true))
         sound.play("swing")
         netSwing(w)
         if (w.ranged) {
@@ -35035,24 +35032,8 @@ class GameView(context: Context) : View(context) {
         val fy = sin(facing)
         val px = -fy   // left side
         val py = fx
-        // v7.54: an upgraded weapon glows, brighter each level.
-        val glowLv = (if (netSwapped) netGlowW else weaponLevel(weapon)).coerceAtMost(GearRules.MAX_LEVEL)
-        if (glowLv > 0 && weapon != null) drawGearGlow(canvas, hx + fx * 40f, hz + fy * 40f, glowLv, 16f)
-        // v7.55: an enchanted weapon is tinted with its first enchantment's color.
-        val tintW = if (netSwapped) netTintW else myWeaponTint()
-        if (tintW != 0 && weapon != null) {
-            val pulse = 0.8f + 0.2f * sin(time * 5f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = tintW
-            paint.alpha = (90 * pulse).toInt()
-            paint.strokeWidth = 14f
-            canvas.drawLine(hx + fx * 18f, hz + fy * 18f, hx + fx * 56f, hz + fy * 56f, paint)
-            paint.style = Paint.Style.FILL
-            paint.alpha = (150 * pulse).toInt()
-            canvas.drawCircle(hx + fx * 56f, hz + fy * 56f, 7f * pulse + 3f, paint)
-            paint.alpha = 255
-        }
+        // v9.51: weapon glow removed (Matthew)
+        // v9.51: weapon enchant tint glow removed
         when (w.kind) {
             WeaponKind.BLADE -> {
                 val len = when (w) {
