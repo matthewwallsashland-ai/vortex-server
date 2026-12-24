@@ -1336,3 +1336,6 @@ Found it: boss/special damage was level-scaled TWICE (mdmg() into hurtHero(), wh
 
 ## v9.36 — WIS Magic regen, CHA spell cooldowns
 Wisdom regens +0.1 Magic/s per point. Charisma reduces spell cooldowns 1.5% per point, capped at -30% (skills unchanged).
+
+## v9.37 — Stat gap fixes
+STR +0.05 Power regen/s/pt; DEX +0.4% dodge/pt (cap +8%); Grace -1.5% skill cooldown/pt (cap -30%) and move-speed cap raised; INT -1% spell Magic cost/pt (cap -20%); Luck +0.5% gear/rune/scroll/shard drop chance/pt; stat card text corrected.

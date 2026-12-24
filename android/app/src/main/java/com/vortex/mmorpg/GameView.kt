@@ -3573,8 +3573,8 @@ class GameView(context: Context) : View(context) {
 
     private val statNames = arrayOf("STR", "DEX", "CON", "INT", "WIS", "CHA", "Luck", "Grace")
     private val statDescs = arrayOf(
-        "heavy melee, bows & Power", "AC in all armor & Power", "+5 max HP & +0.15 HP regen/s per pt, Power", "spell damage & Magic",
-        "+0.5 Magic AC per pt, +0.1 Magic regen/s per pt, saves & heals", "magic weapons, Cleric & Magic, -1.5% spell cooldown per pt (cap -30%)", "+1.5% crit per pt (35% at 20), accuracy & AC", "+2.5 ft speed per Grace mod, finesse dmg"
+        "heavy melee, bows, Power & +0.05 Power regen/s per pt", "AC in all armor, +0.4% dodge per pt (cap +8%) & Power", "+5 max HP & +0.15 HP regen/s per pt, AC unarmored only, Power", "spell damage (shared with CHA), -1% Magic cost per pt (cap -20%) & Magic",
+        "+0.5 Magic AC per pt, +0.1 Magic regen/s per pt, saves & heals", "magic weapons, Cleric & Magic, -1.5% spell cooldown per pt (cap -30%)", "+1.5% crit per pt (35% at 20), accuracy, AC & +0.5% loot per pt", "+2.5 ft speed per Grace mod, finesse dmg, -1.5% skill cooldown per pt (cap -30%)"
     )
 
     // Room 1's centre, on open floor (resetRun overwrites
@@ -9253,6 +9253,8 @@ class GameView(context: Context) : View(context) {
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
     private var conRegenAcc935 = 0f
     private var wisRegenAcc936 = 0f
+    private var strRegenAcc937 = 0f
+    private fun luckLoot937() = 1f + 0.005f * statLuck   // v9.37 Luck +0.5% drop chance/pt
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
     /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
     private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927 / 5 else 0
@@ -13452,7 +13454,7 @@ class GameView(context: Context) : View(context) {
     /** A monster's enchant scroll drop (2.5% a kill; 15% of them rank II). */
     private fun dropScroll(x: Float, y: Float, force: Boolean = false) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (!force && Random.nextFloat() >= min(0.12f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928)) return
+        if (!force && Random.nextFloat() >= min(0.12f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928) * luckLoot937()) return   // v9.37 Luck loot
         val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
         val r = when {
             Random.nextFloat() < min(0.20f, 0.01f * steps928) -> 3
@@ -13562,6 +13564,11 @@ class GameView(context: Context) : View(context) {
             wisRegenAcc936 += dt * 0.1f * statWis
             if (wisRegenAcc936 >= 1f) { val m = wisRegenAcc936.toInt(); wisRegenAcc936 -= m; curMagic = min(magicPool(), curMagic + m) }
         } else wisRegenAcc936 = 0f
+        // v9.37 STR regen: +0.05 Power/s per STR point
+        if (!dead && heroHp > 0 && curPower < powerPool() && statStr > 0) {
+            strRegenAcc937 += dt * 0.05f * statStr
+            if (strRegenAcc937 >= 1f) { val pw = strRegenAcc937.toInt(); strRegenAcc937 -= pw; curPower = min(powerPool(), curPower + pw) }
+        } else strRegenAcc937 = 0f
         // A spark off the enchanted weapon now and then (shared with friends).
         val tint = myWeaponTint()
         if (tint != 0 && !dead) {
@@ -14014,7 +14021,7 @@ class GameView(context: Context) : View(context) {
     /** A monster's gear drop, at the kill spot (3% a kill). */
     private fun dropGear(x: Float, y: Float, force: Boolean = false, bonus: Int = 0, baseLv: Int = level, tier: Int = if (bonus > 0) 2 else 0) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (!force && Random.nextFloat() >= min(0.15f, GearRules.DROP_CHANCE + 0.005f * steps928)) return
+        if (!force && Random.nextFloat() >= min(0.15f, GearRules.DROP_CHANCE + 0.005f * steps928) * luckLoot937()) return   // v9.37 Luck loot
         val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus + min(5, steps928 / 2))   // v7.63 boss bonus + v9.28 spree level bonus (still capped)
         val ws = Weapon.values()
         val armors = Armor.values().filter { !it.isNone }
@@ -14955,7 +14962,7 @@ class GameView(context: Context) : View(context) {
     /** A monster's rune drop, at the kill spot. */
     private fun dropRune(x: Float, y: Float) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (Random.nextFloat() >= min(0.25f, RuneRules.DROP_CHANCE + 0.0075f * steps928)) return
+        if (Random.nextFloat() >= min(0.25f, RuneRules.DROP_CHANCE + 0.0075f * steps928) * luckLoot937()) return   // v9.37 Luck loot
         // v9.28: higher effective level (bigger bonuses) and extra rolls, keep the best total
         var rune = RuneRules.roll(RuneRules.rollKind(), level + steps928 * 2, own = heroClass?.name) ?: return
         repeat(min(3, steps928 / 10)) {
@@ -17297,6 +17304,8 @@ class GameView(context: Context) : View(context) {
             (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(effArmorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
         if (agiDodge > 0f) ch = 1f - (1f - ch) * (1f - agiDodge.coerceAtMost(0.50f))
         if (pbHasteT > 0f) ch = 1f - (1f - ch) * (1f - PotionBarRules.evadeChance(pbHasteTier))   // v8.04 Evasion potion
+        val dexDodge937 = min(0.08f, 0.004f * statDex)   // v9.37 DEX dodge +0.4%/pt cap +8%
+        if (dexDodge937 > 0f) ch = 1f - (1f - ch) * (1f - dexDodge937)
         if (ch <= 0f || Random.nextFloat() >= ch) return false
         netText(FloatText(hx, hz - 58f, "DODGE", 0.8f, Color.rgb(0xAA, 0xFF, 0xDD), false))
         // A quick sidestep: an afterimage and a swish.
@@ -25493,7 +25502,7 @@ class GameView(context: Context) : View(context) {
         val rounded = Math.round(raw * 2f) / 2f
         return if (pool > 0f && rounded > pool) max(base.toFloat(), pool).let { if (it > rounded) rounded else it } else rounded
     }
-    private fun spellCostNow(s: SpellType): Float = scaledAbilityCost(s.magicCost, effSpellLevel(s.ordinal), magicPool())
+    private fun spellCostNow(s: SpellType): Float = scaledAbilityCost(s.magicCost, effSpellLevel(s.ordinal), magicPool()) * (1f - min(0.20f, 0.01f * statInt))   // v9.37 INT -1% Magic cost/pt cap -20%
     private fun skillCostNow(s: SkillType): Float = scaledAbilityCost(s.powerCost, effSkillLevel(s.ordinal), powerPool())
     private fun fmtCost(v: Float): String { val t = Math.round(v * 2f) / 2f; return if (t == t.toInt().toFloat()) t.toInt().toString() else t.toString() }
 
@@ -25785,7 +25794,7 @@ class GameView(context: Context) : View(context) {
         // v7.37 actives both). Nothing is spent if the skill
         // can't go off right now (held, no target, ...).
         if (skillBlocked(s)) { sound.play("error", 0.5f); return }
-        val cd = skillCooldown(s, lv)
+        val cd = skillCooldown(s, lv) * (1f - min(0.30f, 0.015f * statGrace))   // v9.37 Grace -1.5% skill cooldown/pt cap -30%
         val useCost = skillCostNow(s)   // v8.40
         if (useCost > 0f && curPower < useCost) return
         if (cd > 0f && skillCd[s.ordinal] > 0f) return
@@ -26866,7 +26875,7 @@ class GameView(context: Context) : View(context) {
     private fun maybeDropShard925(c: Crawler) {
         val boss = isAnyBoss(c.type.name)
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        val chance = if (boss) min(0.75f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.10f, Shards925.DROP_CHANCE + 0.002f * steps928)
+        val chance = (if (boss) min(0.75f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.10f, Shards925.DROP_CHANCE + 0.002f * steps928)) * luckLoot937()   // v9.37 Luck loot
         if (Random.nextFloat() >= chance) return
         val aff = Shards925.roll()
         groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f))
@@ -27249,7 +27258,7 @@ class GameView(context: Context) : View(context) {
         blocking = weapon == Weapon.SHIELD && attackPointer != -1 && time - attackPressStart > 0.2f && heldT <= 0f
         // Speed: 30 ft + 2.5 ft × Grace modifier (v8.44, was 5 ft). Held means
         // prone or restrained: no movement at all.
-        val speed = min(HERO_SPEED * 1.55f, (HERO_SPEED + SPEED_PER_FT * 2.5f * statModF(statGrace)) *
+        val speed = min(HERO_SPEED * 1.85f,   // v9.37 cap raised so Grace 14-20 counts (HERO_SPEED + SPEED_PER_FT * 2.5f * statModF(statGrace)) *
             (if (blocking) 0.5f else 1f) * (if (slowedT > 0f) 0.5f else 1f) *
             (if (swiftT > 0f) 1.18f else 1f) *
             (if (secondWindT > 0f) PassiveRules.WIND_SPEED else 1f) *
@@ -35057,14 +35066,14 @@ class GameView(context: Context) : View(context) {
         val m = statModF(sv)
         val inv = (sv - STAT_BASE).coerceAtLeast(0)
         return when (i) {
-            0 -> "Melee dmg & saves " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f)
-            1 -> "AC " + signedHalf(m) + " (less in heavy) \u00b7 Power +" + fmtPool(inv / 3f)
-            2 -> "+" + (inv * CON_HP_PER_POINT) + " max HP \u00b7 AC " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f)
-            3 -> "Spell dmg " + signedHalf(m) + " \u00b7 Magic +" + fmtPool(inv / 3f)
-            4 -> "Magic AC " + signedHalf(m) + " \u00b7 Magic +" + fmtPool(inv / 3f)
-            5 -> "Magic weapons & Cleric " + signedHalf(m) + " \u00b7 Magic +" + fmtPool(inv / 3f)
-            6 -> "Crit " + Math.round(luckCritChance() * 1000f) / 10f + "% \u00b7 AC " + signedHalf(m * 0.6f) + " \u00b7 accuracy " + signedHalf(m)
-            else -> "Speed " + fmtHalf(30f + 2.5f * m) + " ft \u00b7 finesse " + signedHalf(m)
+            0 -> "Melee dmg & saves " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 +" + fmtPool(0.05f * inv) + " Power regen/s"
+            1 -> "AC " + signedHalf(m) + " (less in heavy) \u00b7 dodge +" + fmtPool(min(8f, 0.4f * inv)) + "% \u00b7 Power +" + fmtPool(inv / 3f)
+            2 -> "+" + (inv * CON_HP_PER_POINT) + " max HP \u00b7 +" + fmtPool(0.15f * inv) + " HP regen/s \u00b7 AC " + signedHalf(m) + " unarmored only"
+            3 -> "Spell dmg (shared w/ CHA) " + signedHalf(m) + " \u00b7 -" + min(20, inv) + "% Magic cost \u00b7 Magic +" + fmtPool(inv / 3f)
+            4 -> "Magic AC " + signedHalf(m) + " \u00b7 +" + fmtPool(0.1f * inv) + " Magic regen/s \u00b7 heals " + signedHalf(m)
+            5 -> "Magic weapons & Cleric " + signedHalf(m) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% spell cooldown"
+            6 -> "Crit " + Math.round(luckCritChance() * 1000f) / 10f + "% \u00b7 AC " + signedHalf(m * 0.6f) + " \u00b7 +" + fmtPool(0.5f * inv) + "% loot"
+            else -> "Speed " + fmtHalf(30f + 2.5f * m) + " ft \u00b7 finesse " + signedHalf(m) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% skill cooldown"
         }
     }
 
