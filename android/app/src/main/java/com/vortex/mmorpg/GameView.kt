@@ -3377,7 +3377,7 @@ class GameView(context: Context) : View(context) {
         else btns.add(MBtn("EQUIP", CARD_GREEN) { giEquip(g); sound.play("click") })
         if (w != null) btns.add(MBtn("UPGRADE (" + weaponPointsAvail() + " pts)", Color.rgb(0x55, 0x99, 0xFF)) { openCard("WU:" + w.ordinal, cardCtx) })
         if (a != null) btns.add(MBtn("UPGRADE (" + armorPointsAvail() + " pts)", Color.rgb(0x55, 0x99, 0xFF)) { openCard("AU:" + a.ordinal, cardCtx) })
-        btns.add(MBtn("SMITH", RUNE_GOLD) { openCard("SM:I:" + g.id, cardCtx) })
+        btns.add(MBtn("FORGE", RUNE_GOLD) { openCard("SM:I:" + g.id, cardCtx) })
         if (eq) btns.add(MBtn("SELL (unequip first)", RUNE_RED, enabled = false) {})
         else btns.add(MBtn("SELL " + giSellValue(g) + "c", RUNE_RED, armLabel = "SELL FOR " + giSellValue(g) + "c?", closes = true) { giSell(g) })
         return MCard(giSetLabel(g), GearLootRules.rarityName(g.rarity).uppercase() + (if (giIsSet(g)) " · SET" else "") + " GEAR", GearLootRules.rarityColor(g.rarity), lines, btns)
@@ -5224,7 +5224,7 @@ class GameView(context: Context) : View(context) {
             mapVoteActive = true
             mapVoteT = GameModeRules.VOTE_SECONDS
             mapVoteBallots.clear()
-            addChat("Map vote started for " + m.label + " (20s) — open MENU > VOTE > MAP VOTE", Color.rgb(0xF2, 0xCC, 0x33))
+            addChat("Map vote started for " + m.label + " (20s) — open MENU > COUNCIL > MAP VOTE", Color.rgb(0xF2, 0xCC, 0x33))
         }
         mapVoteBallots[online.myId] = m
         gmSend(JSONObject().put("op", "mv").put("map", m.ordinal).put("by", playerName))
@@ -5414,7 +5414,7 @@ class GameView(context: Context) : View(context) {
             voteBallots.clear()
             voteBallots[online.myId] = m
             gmSend(JSONObject().put("op", "vs").put("m", m.ordinal).put("by", playerName))
-            addChat(playerName + " started a vote for " + m.label + " — MENU > VOTE", Color.rgb(0xF2, 0xCC, 0x33))
+            addChat(playerName + " started a vote for " + m.label + " — MENU > COUNCIL", Color.rgb(0xF2, 0xCC, 0x33))
         } else {
             voteBallots[online.myId] = m
             gmSend(JSONObject().put("op", "vb").put("m", m.ordinal))
@@ -5475,8 +5475,8 @@ class GameView(context: Context) : View(context) {
                     voteStarter = by
                     voteTarget = m
                     voteBallots.clear()
-                    addChat(by + " started a vote for " + m.label + " — open MENU > VOTE", Color.rgb(0xF2, 0xCC, 0x33))
-                    if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 80f, "VOTE: " + m.label + " (MENU > VOTE)", 2.2f, Color.rgb(0xF2, 0xCC, 0x33), true))
+                    addChat(by + " started a vote for " + m.label + " — open MENU > COUNCIL", Color.rgb(0xF2, 0xCC, 0x33))
+                    if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 80f, "VOTE: " + m.label + " (MENU > COUNCIL)", 2.2f, Color.rgb(0xF2, 0xCC, 0x33), true))
                 }
                 voteBallots[fromId] = m
                 checkVoteOutcome(false)
@@ -5554,7 +5554,7 @@ class GameView(context: Context) : View(context) {
                     mapVoteT = GameModeRules.VOTE_SECONDS
                     mapVoteBallots.clear()
                     val by = o.optString("by", remotes[fromId]?.name ?: "Player")
-                    addChat(by + " started a map vote for " + mp.label + " — MENU > VOTE > MAP VOTE", Color.rgb(0xF2, 0xCC, 0x33))
+                    addChat(by + " started a map vote for " + mp.label + " — MENU > COUNCIL > MAP VOTE", Color.rgb(0xF2, 0xCC, 0x33))
                     if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 80f, "MAP VOTE: " + mp.label, 2.2f, Color.rgb(0xF2, 0xCC, 0x33), true))
                 }
                 mapVoteBallots[fromId] = mp
@@ -5651,7 +5651,7 @@ class GameView(context: Context) : View(context) {
     private fun tradeStart(id: String) {
         tradeReset(); tradePartner = id
         tradeSend("tr_req", JSONObject().put("by", playerName))
-        addChat("Trade request sent to " + nameOfPlayer(id) + " — waiting for them to accept (MENU > TRADE).", RUNE_GOLD)
+        addChat("Trade request sent to " + nameOfPlayer(id) + " — waiting for them to accept (MENU > BARTER).", RUNE_GOLD)
         sound.play("click")
     }
     private fun tradeCancel(notify: Boolean, why: String = "", force939: Boolean = false) {
@@ -5831,13 +5831,13 @@ class GameView(context: Context) : View(context) {
                 }
                 tradePendingFrom = fromId
                 val by = o.optString("by", nameOfPlayer(fromId))
-                addChat("🤝 " + by + " wants to trade — open MENU > TRADE to accept or decline.", RUNE_GOLD)
-                if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, by + " wants to trade! MENU > TRADE", 2.6f, RUNE_GOLD, true))
+                addChat("🤝 " + by + " wants to trade — open MENU > BARTER to accept or decline.", RUNE_GOLD)
+                if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, by + " wants to trade! MENU > BARTER", 2.6f, RUNE_GOLD, true))
                 sound.play("click")
             }
             "tr_acc" -> if (fromId == tradePartner && !tradeActive) {
                 tradeActive = true
-                addChat("🤝 " + nameOfPlayer(fromId) + " accepted — build your offer in MENU > TRADE.", CARD_GREEN)
+                addChat("🤝 " + nameOfPlayer(fromId) + " accepted — build your offer in MENU > BARTER.", CARD_GREEN)
                 tradeChanged()
             }
             "tr_offer" -> if (fromId == tradePartner && tradeActive && !tradeDone921) {
@@ -6268,7 +6268,7 @@ class GameView(context: Context) : View(context) {
             HudUiArt.drawMinimapFrame(canvas, mmL, mmT, mmW, mmH)   // v8.33 ornate bezel (outside the map bounds)
         }
         if (mapVoteActive && !menuOpen) {
-            val mvt = "MAP VOTE (" + (mapVoteT.toInt() + 1) + "s) — MENU > VOTE > MAP VOTE"
+            val mvt = "MAP VOTE (" + (mapVoteT.toInt() + 1) + "s) — MENU > COUNCIL > MAP VOTE"
             val mvw = tagPaint.measureText(mvt)
             val mby = top + 64f
             paint.color = Color.argb(200, 0x26, 0x1C, 0x3E)
@@ -6281,7 +6281,7 @@ class GameView(context: Context) : View(context) {
             val c1 = voteBallots.values.count { it == GameMode.PVP }
             val c2 = voteBallots.values.count { it == GameMode.FFA }
             val c3 = voteBallots.values.count { it == GameMode.INVASION }
-            val vt = "VOTE (" + (voteT.toInt() + 1) + "s): PvM " + c0 + " · PvP " + c1 + " · FFA " + c2 + " · Inv " + c3 + " — MENU > VOTE"
+            val vt = "VOTE (" + (voteT.toInt() + 1) + "s): PvM " + c0 + " · PvP " + c1 + " · FFA " + c2 + " · Inv " + c3 + " — MENU > COUNCIL"
             val vw = tagPaint.measureText(vt)
             val by = top + 36f
             paint.color = Color.argb(200, 0x38, 0x2A, 0x10)
@@ -6785,7 +6785,7 @@ class GameView(context: Context) : View(context) {
         canvas.save()
         canvas.clipRect(statsPanelRect().left, listTop, statsPanelRect().right, armoryListBottom())
         if (rows.isEmpty()) {
-            canvas.drawText(if (pb847Cat == PotionAlchemyRules.ALL) "No potions yet — buy some in the Magic Shop." else "No " + PotionAlchemyRules.CAT_LABELS[pb847Cat] + " potions carried.", width / 2f, listTop + 50f, subPaint)
+            canvas.drawText(if (pb847Cat == PotionAlchemyRules.ALL) "No potions yet — buy some in the Bazaar." else "No " + PotionAlchemyRules.CAT_LABELS[pb847Cat] + " potions carried.", width / 2f, listTop + 50f, subPaint)
         }
         for (i in rows.indices) {
             val r = pb847PotionRowRect(i)
@@ -14097,7 +14097,7 @@ class GameView(context: Context) : View(context) {
                     enchSlotPips855(canvas, tx + 8f, r.top + 74f, itemEnchants(row.key).size, keySlots(row.key))
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(220, 220, 226, 240)
-                    val note = kindTxt + " · more slots at +3, +6, +9 (SMITH)" +
+                    val note = kindTxt + " · more slots at +3, +6, +9 (FORGE)" +
                         (if (keyKind(row.key) == EnchantKind.ARMOR) " · same enchant on several pieces adds up, max III" else "") +
                         (if (keyEquipped(row.key)) "" else " · not equipped: no effect")
                     canvas.drawText(ellipsize(shopDescPaint, note, r.width() - 112f - 40f - keySlots(row.key) * 26f),
@@ -14338,7 +14338,7 @@ class GameView(context: Context) : View(context) {
         val label = (w?.label ?: a?.label ?: "") + lvTag(g.lv)
         val col = GearLootRules.rarityColor(g.rarity)
         if (giBagFull(isW)) {
-            val msg = if (isW) "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Backpack" else "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Backpack"
+            val msg = if (isW) "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Satchel" else "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Satchel"
             netText(FloatText(g.x, g.y - 50f, msg, 1.8f, Color.rgb(0xFF, 0x80, 0x60), true))
             sound.play("error", 0.6f)
             // leave it on the ground a little longer so it can be picked up after selling
@@ -14522,7 +14522,7 @@ class GameView(context: Context) : View(context) {
     /** v8.38 shop: always buy a fresh Common copy (duplicates allowed). */
     private fun giBuyWeapon(w: Weapon): Boolean {
         if (coins < w.price) return false
-        if (giBagFull(true)) { shopNote838 = "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Backpack"; sound.play("error", 0.6f); return false }
+        if (giBagFull(true)) { shopNote838 = "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
         coins -= w.price
         val g863 = giNew(true, w.name, 0, 0, ArrayList())
         ownedWeapons.add(w.name)
@@ -14533,7 +14533,7 @@ class GameView(context: Context) : View(context) {
     }
     private fun giBuyArmor(a: Armor): Boolean {
         if (a.isNone || coins < a.price) return false
-        if (giBagFull(false)) { shopNote838 = "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Backpack"; sound.play("error", 0.6f); return false }
+        if (giBagFull(false)) { shopNote838 = "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
         coins -= a.price
         val g863 = giNew(false, a.name, 0, 0, ArrayList())
         ownedArmor.add(a.name)
@@ -14563,7 +14563,7 @@ class GameView(context: Context) : View(context) {
     /** Buy and open a crate. Returns the new gear, or null if it couldn't be bought. */
     private fun crateOpen849(grade: Int, armor: Boolean): GearInstance? {
         if (coins < CrateRules.price(grade)) { sound.play("error"); crateNote849 = "Not enough coins for a " + CrateRules.name(grade) + " (" + CrateRules.price(grade) + "c)."; return null }
-        if (giBagFull(!armor)) { sound.play("error"); crateNote849 = (if (armor) "Armor" else "Weapon") + " bag full — sell extras in Backpack."; return null }
+        if (giBagFull(!armor)) { sound.play("error"); crateNote849 = (if (armor) "Armor" else "Weapon") + " bag full — sell extras in Satchel."; return null }
         coins -= CrateRules.price(grade)
         val rar = CrateRules.rollRarity(grade, Random)
         val lv = CrateRules.rollPreForgeLevel(grade, Random)
@@ -15470,7 +15470,7 @@ class GameView(context: Context) : View(context) {
             else {
                 val onClass = if (it.isSpell) spellOnClass(it.ordinal) else skillOnClass(it.ordinal)
                 val what = if (it.isSpell) "spell" else "skill"
-                if (isApprentice) "• ${it.abilityName} +${it.bonus}$now: adds +$eb to the $what level, on top of the ${ClassRules.APPRENTICE_MAX_LEVEL} points you can spend (Apprentice)"
+                if (isApprentice) "• ${it.abilityName} +${it.bonus}$now: adds +$eb to the $what level, on top of the ${ClassRules.APPRENTICE_MAX_LEVEL} points you can spend (Shardling)"
                 else if (onClass) "• ${it.abilityName} +${it.bonus}$now: adds +$eb to the $what level, on top of the $MAX_ABILITY_LEVEL points you can spend"
                 else "• ${it.abilityName} +${it.bonus}$now: adds +$eb to the $what level, on top of the ${ClassRules.OFF_CLASS_MAX_LEVEL} points you can spend (off-class)"
             }
@@ -15846,7 +15846,7 @@ class GameView(context: Context) : View(context) {
         val notes = ArrayList<Pair<String, Int>>()
         if (sp.maxed) notes.add("At the max for hero Lv" + level + ": +" + GearRules.maxLevel(level) + " (it grows by 1 every 2 levels past Lv20)." to MenuViewRules.K_WARN)
         val lines = toRd(MenuViewRules.plainLines(sp.name, (if (sp.equipped) "EQUIPPED \u00b7 " else "") + "Upgrade level +" + sp.lv + " of +" + GearRules.maxLevel(level), "", body, notes), if (sp.lv > 0) gearGlowColor(sp.lv) else Color.WHITE, u)
-        return MCard(sp.name, "BLACKSMITH", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines,
+        return MCard(sp.name, "FORGE", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines,
             listOf(MBtn(if (sp.maxed) "MAXED" else "UPGRADE " + sp.cost + "c", RUNE_GOLD, enabled = !sp.maxed && coins >= sp.cost) { upgradeGear(item) }))
     }
 
