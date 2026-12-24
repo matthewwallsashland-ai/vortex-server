@@ -1354,3 +1354,6 @@ Spell and skill cards and list rows now show what stat they scale with (e.g. "Sc
 
 ## v9.42 — Healing scales with WIS
 Radiant Mend, Renew and Mend Ally scale with WIS + CHA (higher full, lower half, like INT/CHA spell damage). Labels updated.
+
+## v9.43 — 12 new spells + 12 new skills
+Spells: Void Rift, Shard Storm, Hollow King's Grasp, Starfall, Blood Nova, Time Fracture, Phoenix Rebirth, Glacier Prison, Thorn Maze, Storm Crown, Oathbreaker, Glass Shatter. Skills: Titan Leap, Arrow Rain, Soul Cleave, Shadow Execution, Aegis Charge, Crimson Rush, Storm Dance, Earthshatter, Viper Dance, Phalanx Wall, Hunter's Volley, Void Step Strike. All with scaling labels.

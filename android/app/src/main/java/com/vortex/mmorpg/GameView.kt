@@ -1455,6 +1455,31 @@ enum class SpellType(
     // v8.66 — appended so old saves still line up.
     MEND_ALLY("Mend Ally", "Radiant", 4, "ALLY", Color.rgb(0x99, 0xFF, 0xBB),
         "Heal your most wounded ally nearby. Online it heals them on their phone; alone, it heals you."),
+    // v9.43 — twelve new spells, appended so old saves line up.
+    VOID_RIFT("Void Rift", "Void", 6, "RIFT", Color.rgb(0x88, 0x44, 0xEE),
+        "Tear a rift at the nearest monster: it drags nearby monsters in, crushes and slows them.", needsTarget = true),
+    SHARD_STORM("Shard Storm", "Force", 6, "SHRD", Color.rgb(0xCC, 0x88, 0xFF),
+        "A storm of razor shards shreds every monster around you."),
+    HOLLOW_GRASP("Hollow King's Grasp", "Necrotic", 5, "GRSP", Color.rgb(0x55, 0x22, 0x88),
+        "The Hollow King seizes the nearest monster: heavy damage, rooted, and you drink half.", needsTarget = true),
+    STARFALL("Starfall", "Radiant", 6, "STAR", Color.rgb(0xFF, 0xEE, 0xAA),
+        "Stars rain on the nearest monster and everything near it. Undead burn brighter.", needsTarget = true),
+    BLOOD_NOVA("Blood Nova", "Necrotic", 4, "BNOV", Color.rgb(0xDD, 0x11, 0x33),
+        "Explode your own blood outward. Stronger the more hurt you are; each hit mends you a little."),
+    TIME_FRACTURE("Time Fracture", "Arcane", 5, "FRAC", Color.rgb(0x77, 0xDD, 0xFF),
+        "Shatter time around you: monsters are hurt, stunned and slowed."),
+    PHOENIX_REBIRTH("Phoenix Rebirth", "Ember", 6, "PHNX", Color.rgb(0xFF, 0x77, 0x22),
+        "Burst into phoenix flame: a big heal and a burning nova around you."),
+    GLACIER_PRISON("Glacier Prison", "Frost", 5, "GLAC", Color.rgb(0x99, 0xE6, 0xFF),
+        "Freeze the nearest monster solid and chill everything near it.", needsTarget = true),
+    THORN_MAZE("Thorn Maze", "Thorn", 4, "THRN", Color.rgb(0x33, 0xCC, 0x55),
+        "Thorns erupt around you, rooting and poisoning nearby monsters."),
+    STORM_CROWN("Storm Crown", "Storm", 5, "CRWN", Color.rgb(0x66, 0xCC, 0xFF),
+        "Wear a crown of lightning that zaps and stuns every monster near you."),
+    OATHBREAKER("Oathbreaker", "Radiant", 4, "OATH", Color.rgb(0xFF, 0xD8, 0x66),
+        "Smite the nearest monster. Bosses and undead take double.", needsTarget = true),
+    GLASS_SHATTER("Glass Shatter", "Glass", 4, "GLSS", Color.rgb(0xBB, 0xF4, 0xFF),
+        "Shatter a pane of star-glass on the nearest monster; shards spray its neighbours.", needsTarget = true),
     ;
     constructor(a: KitRules.Ab) : this(a.label, a.school, a.cost, a.short, a.color, a.desc, a.needsTarget, a.passive)
 }
@@ -1523,6 +1548,18 @@ object SpellCooldownRules {
         SpellType.BONE_ARMOR -> 22f
         SpellType.HALO -> 24f
         SpellType.MEND_ALLY -> 8f   // v8.66
+        SpellType.VOID_RIFT -> 18f
+        SpellType.SHARD_STORM -> 16f
+        SpellType.HOLLOW_GRASP -> 14f
+        SpellType.STARFALL -> 18f
+        SpellType.BLOOD_NOVA -> 12f
+        SpellType.TIME_FRACTURE -> 20f
+        SpellType.PHOENIX_REBIRTH -> 30f
+        SpellType.GLACIER_PRISON -> 16f
+        SpellType.THORN_MAZE -> 14f
+        SpellType.STORM_CROWN -> 14f
+        SpellType.OATHBREAKER -> 8f
+        SpellType.GLASS_SHATTER -> 7f
         SpellType.BLESS -> 25f
         SpellType.MANA_SHIELD -> 25f
         SpellType.HASTE -> 25f
@@ -2105,6 +2142,31 @@ enum class SkillType(
         "A poisoned strike on the nearest monster: damage now, then poison every second."),
     TOXIC_BLADES("Toxic Blades", 3, 25f, "TOXB", Color.rgb(0x66, 0xCC, 0x22),
         "Coat your weapons: for a while every hit poisons the monster."),
+    // v9.43 — twelve new skills, appended so old saves line up.
+    TITAN_LEAP("Titan Leap", 4, 14f, "TITN", Color.rgb(0xFF, 0xAA, 0x44),
+        "Leap and land like a titan: big area damage and stun around you."),
+    ARROW_RAIN("Arrow Rain", 4, 12f, "RAIN", Color.rgb(0xFF, 0xD8, 0x77),
+        "Arrows rain on the nearest monster and everything near it."),
+    SOUL_CLEAVE("Soul Cleave", 3, 9f, "SOUL", Color.rgb(0x88, 0xDD, 0xFF),
+        "A cleave that drinks souls: area weapon damage, heal for each monster hit."),
+    SHADOW_EXECUTION("Shadow Execution", 3, 12f, "SEXE", Color.rgb(0x66, 0x44, 0x99),
+        "Strike the nearest monster from shadow. Triple damage under a third health."),
+    AEGIS_CHARGE("Aegis Charge", 3, 16f, "AEGS", Color.rgb(0xFF, 0xDD, 0x77),
+        "Raise your aegis: knock back nearby monsters and gain a damage shield."),
+    CRIMSON_RUSH("Crimson Rush", 3, 10f, "CRMS", Color.rgb(0xEE, 0x22, 0x44),
+        "Rush the nearest monster in a spray of crimson, healing for half the hit."),
+    STORM_DANCE("Storm Dance", 4, 12f, "DANC", Color.rgb(0x99, 0xEE, 0xFF),
+        "Dance between nearby monsters, striking each once."),
+    EARTHSHATTER("Earthshatter", 4, 16f, "ERTH", Color.rgb(0xB0, 0x88, 0x55),
+        "Shatter the earth: heavy area damage and roots around you."),
+    VIPER_DANCE("Viper Dance", 3, 11f, "VIPR", Color.rgb(0x77, 0xEE, 0x33),
+        "A venomous dance that poisons every monster near you."),
+    PHALANX_WALL("Phalanx Wall", 3, 24f, "PHLX", Color.rgb(0xD8, 0xC8, 0x99),
+        "Become a wall: brief invulnerability and a shield."),
+    HUNTERS_VOLLEY("Hunter's Volley", 3, 9f, "VOLL", Color.rgb(0xCC, 0xFF, 0x99),
+        "Loose a volley at the nearest monsters, one arrow each."),
+    VOID_STEP_STRIKE("Void Step Strike", 3, 10f, "VSTP", Color.rgb(0xAA, 0x66, 0xFF),
+        "Step through the void behind the nearest monster and strike hard."),
     ;
     constructor(a: KitRules.Ab) : this(a.label, a.cost, a.cd, a.short, a.color, a.desc, a.passive)
 }
@@ -26023,6 +26085,18 @@ class GameView(context: Context) : View(context) {
             SpellType.VENOM_BOLT -> castVenomBolt(lv)   // v8.02
             SpellType.NOXIOUS_CLOUD -> castNoxiousCloud(lv)
             SpellType.MEND_ALLY -> castMendAlly(lv)   // v8.66
+            SpellType.VOID_RIFT -> cast943VoidRift(lv)
+            SpellType.SHARD_STORM -> cast943ShardStorm(lv)
+            SpellType.HOLLOW_GRASP -> cast943HollowGrasp(lv)
+            SpellType.STARFALL -> cast943Starfall(lv)
+            SpellType.BLOOD_NOVA -> cast943BloodNova(lv)
+            SpellType.TIME_FRACTURE -> cast943TimeFracture(lv)
+            SpellType.PHOENIX_REBIRTH -> cast943Phoenix(lv)
+            SpellType.GLACIER_PRISON -> cast943Glacier(lv)
+            SpellType.THORN_MAZE -> cast943ThornMaze(lv)
+            SpellType.STORM_CROWN -> cast943StormCrown(lv)
+            SpellType.OATHBREAKER -> cast943Oathbreaker(lv)
+            SpellType.GLASS_SHATTER -> cast943Glass(lv)
             else -> {}   // v7.67: kit abilities run above
         }
     }
@@ -26044,6 +26118,107 @@ class GameView(context: Context) : View(context) {
             sound.play("death")
         }
     }
+
+
+    // ---- v9.43 new spells & skills ----
+    private fun area943(cx: Float, cy: Float, r: Float): List<Crawler> =
+        crawlers.toList().filter { it.hp > 0 && dist2(it.x, it.y, cx, cy) <= r * r }
+    private fun fx943(x: Float, y: Float, color: Int, r: Float, label: String) {
+        spawnBurst(x, y, color, 24, 320f); spawnRing(x, y, color, r)
+        netText(FloatText(x, y - 70f, label, 1f, color, true))
+    }
+    private fun cast943VoidRift(lv: Int) { val t = nearestCrawler() ?: return
+        val dmg = 8 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv
+        for (c in area943(t.x, t.y, 340f)) { c.x += (t.x - c.x) * 0.55f; c.y += (t.y - c.y) * 0.55f
+            c.slowT = max(c.slowT, 2.5f); spellDamage(c, dmg, t.x, t.y, area = true) }
+        fx943(t.x, t.y, Color.rgb(0x88,0x44,0xEE), 340f, "VOID RIFT"); sound.play("thunder", 0.8f) }
+    private fun cast943ShardStorm(lv: Int) { val dmg = 6 + statModR(statInt) + lv
+        for (c in area943(hx, hz, 320f)) spellDamage(c, dmg, hx, hz, area = true)
+        fx943(hx, hz, Color.rgb(0xCC,0x88,0xFF), 320f, "SHARD STORM"); sound.play("cast") }
+    private fun cast943HollowGrasp(lv: Int) { val t = nearestCrawler() ?: return
+        val dmg = spellDamage(t, 10 + statModR(statCha) + lv, hx, hz)
+        t.rootT = max(t.rootT, 2.5f + lv / 10f)
+        heroHp = min(maxHp(), heroHp + max(1, dmg / 2))
+        fx943(t.x, t.y, Color.rgb(0x55,0x22,0x88), 180f, "HOLLOW GRASP"); sound.play("howl", 0.7f) }
+    private fun cast943Starfall(lv: Int) { val t = nearestCrawler() ?: return
+        for (c in area943(t.x, t.y, 300f)) { var d = 8 + statModR(statCha) + lv; if (isUndead(c)) d *= 2
+            spellDamage(c, d, t.x, t.y, area = true); spawnBurst(c.x, c.y, Color.rgb(0xFF,0xEE,0xAA), 10, 240f) }
+        fx943(t.x, t.y, Color.rgb(0xFF,0xEE,0xAA), 300f, "STARFALL"); sound.play("thunder", 0.7f) }
+    private fun cast943BloodNova(lv: Int) { val missing = maxHp() - heroHp
+        val dmg = 5 + statModR(statInt) + lv / 2 + missing / 8; var hits = 0
+        for (c in area943(hx, hz, 280f)) { spellDamage(c, dmg, hx, hz, area = true); hits++ }
+        if (hits > 0) heroHp = min(maxHp(), heroHp + hits * (1 + lv / 5))
+        fx943(hx, hz, Color.rgb(0xDD,0x11,0x33), 280f, "BLOOD NOVA"); sound.play("hit", 0.9f) }
+    private fun cast943TimeFracture(lv: Int) { val dmg = 5 + statModR(statInt) + lv / 2
+        for (c in area943(hx, hz, 360f)) { c.stunT = max(c.stunT, 1.2f + lv / 20f); c.slowT = max(c.slowT, 4f)
+            spellDamage(c, dmg, hx, hz, area = true) }
+        fx943(hx, hz, Color.rgb(0x77,0xDD,0xFF), 360f, "TIME FRACTURE"); sound.play("cast") }
+    private fun cast943Phoenix(lv: Int) { val heal = favor(14 + 2 * lv + healStatBonus942())
+        heroHp = min(maxHp(), heroHp + heal)
+        for (c in area943(hx, hz, 300f)) spellDamage(c, 7 + statModR(statCha) + lv, hx, hz, area = true)
+        fx943(hx, hz, Color.rgb(0xFF,0x77,0x22), 300f, "PHOENIX REBIRTH"); sound.play("heal") }
+    private fun cast943Glacier(lv: Int) { val t = nearestCrawler() ?: return
+        spellDamage(t, 9 + statModR(statInt) + lv, hx, hz); t.rootT = max(t.rootT, 3f + lv / 8f); t.stunT = max(t.stunT, 1.5f)
+        for (c in area943(t.x, t.y, 260f)) c.slowT = max(c.slowT, 3.5f)
+        fx943(t.x, t.y, Color.rgb(0x99,0xE6,0xFF), 260f, "GLACIER PRISON"); sound.play("cast") }
+    private fun cast943ThornMaze(lv: Int) { val dmg = 4 + statModR(statWis) + lv / 2
+        for (c in area943(hx, hz, 320f)) { c.rootT = max(c.rootT, 2f + lv / 10f); poisonMonster(c, lv)
+            spellDamage(c, dmg, hx, hz, area = true) }
+        fx943(hx, hz, Color.rgb(0x33,0xCC,0x55), 320f, "THORN MAZE"); sound.play("cast") }
+    private fun cast943StormCrown(lv: Int) { val dmg = 6 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv / 2
+        for (c in area943(hx, hz, 340f)) { c.stunT = max(c.stunT, 0.8f); spellDamage(c, dmg, hx, hz, area = true)
+            spawnBurst(c.x, c.y, Color.rgb(0x66,0xCC,0xFF), 8, 220f) }
+        fx943(hx, hz, Color.rgb(0x66,0xCC,0xFF), 340f, "STORM CROWN"); sound.play("thunder", 0.8f) }
+    private fun cast943Oathbreaker(lv: Int) { val t = nearestCrawler() ?: return
+        var d = 9 + statModR(statCha) + lv; if (isBoss765(t.type) || isUndead(t)) d *= 2
+        spellDamage(t, d, hx, hz); fx943(t.x, t.y, Color.rgb(0xFF,0xD8,0x66), 170f, "OATHBREAKER"); sound.play("thunder", 0.6f) }
+    private fun cast943Glass(lv: Int) { val t = nearestCrawler() ?: return
+        spellDamage(t, 10 + statModR(statInt) + lv, hx, hz)
+        for (c in area943(t.x, t.y, 240f)) if (c !== t) spellDamage(c, 4 + statModR(statInt) + lv / 2, t.x, t.y, area = true)
+        fx943(t.x, t.y, Color.rgb(0xBB,0xF4,0xFF), 240f, "GLASS SHATTER"); sound.play("hit", 0.9f) }
+
+    private fun skill943TitanLeap(lv: Int) { val dmg = 8 + statModR(statStr) + lv
+        for (c in area943(hx, hz, 300f)) { c.stunT = max(c.stunT, 1f); damageCrawler(c, dmg, false, hx, hz, knockMult = 1.8f, area = true) }
+        fx943(hx, hz, Color.rgb(0xFF,0xAA,0x44), 300f, "TITAN LEAP"); sound.play("hit", 0.9f) }
+    private fun skill943ArrowRain(lv: Int) { val t = nearestCrawler() ?: return
+        val dmg = 6 + max(statModR(statDex), statModR(statGrace)) + lv
+        for (c in area943(t.x, t.y, 300f)) damageCrawler(c, dmg, false, hx, hz, area = true)
+        fx943(t.x, t.y, Color.rgb(0xFF,0xD8,0x77), 300f, "ARROW RAIN"); sound.play("cast") }
+    private fun skill943SoulCleave(lv: Int) { val dmg = 6 + weaponStatMod(heldWeapon()) + lv; var hits = 0
+        for (c in area943(hx, hz, 260f)) { damageCrawler(c, dmg, false, hx, hz, area = true); hits++ }
+        if (hits > 0) heroHp = min(maxHp(), heroHp + hits * (1 + lv / 4))
+        fx943(hx, hz, Color.rgb(0x88,0xDD,0xFF), 260f, "SOUL CLEAVE"); sound.play("hit", 0.8f) }
+    private fun skill943ShadowExec(lv: Int) { val t = nearestCrawler() ?: return
+        var d = 10 + statModR(statGrace) + lv; if (t.hp * 3 <= mhp(t)) d *= 3
+        damageCrawler(t, d, true, hx, hz); fx943(t.x, t.y, Color.rgb(0x66,0x44,0x99), 160f, "SHADOW EXECUTION"); sound.play("hit", 0.9f) }
+    private fun skill943Aegis(lv: Int) { barrierHp = max(barrierHp, 12 + 2 * lv + statModR(statCon) * 2)
+        for (c in area943(hx, hz, 280f)) damageCrawler(c, 4 + statModR(statStr) + lv / 2, false, hx, hz, knockMult = 2.2f, area = true)
+        fx943(hx, hz, Color.rgb(0xFF,0xDD,0x77), 280f, "AEGIS CHARGE"); sound.play("cast") }
+    private fun skill943Crimson(lv: Int) { val t = nearestCrawler() ?: return
+        val d = 9 + weaponStatMod(heldWeapon()) + lv; damageCrawler(t, d, false, hx, hz)
+        heroHp = min(maxHp(), heroHp + max(1, d / 2))
+        fx943(t.x, t.y, Color.rgb(0xEE,0x22,0x44), 160f, "CRIMSON RUSH"); sound.play("hit", 0.8f) }
+    private fun skill943StormDance(lv: Int) { val dmg = 6 + statModR(statGrace) + lv
+        for (c in area943(hx, hz, 380f).take(6)) { damageCrawler(c, dmg, false, hx, hz, area = true); spawnBurst(c.x, c.y, Color.rgb(0x99,0xEE,0xFF), 8, 220f) }
+        fx943(hx, hz, Color.rgb(0x99,0xEE,0xFF), 380f, "STORM DANCE"); sound.play("cast") }
+    private fun skill943Earthshatter(lv: Int) { val dmg = 9 + statModR(statStr) + lv
+        for (c in area943(hx, hz, 320f)) { c.rootT = max(c.rootT, 2f); damageCrawler(c, dmg, false, hx, hz, knockMult = 1.5f, area = true) }
+        fx943(hx, hz, Color.rgb(0xB0,0x88,0x55), 320f, "EARTHSHATTER"); sound.play("thunder", 0.7f) }
+    private fun skill943Viper(lv: Int) { val dmg = 5 + statModR(statDex) + lv / 2
+        for (c in area943(hx, hz, 300f)) { poisonMonster(c, lv); damageCrawler(c, dmg, false, hx, hz, area = true) }
+        fx943(hx, hz, Color.rgb(0x77,0xEE,0x33), 300f, "VIPER DANCE"); sound.play("cast") }
+    private fun skill943Phalanx(lv: Int) { invulnT = max(invulnT, 1.5f + lv / 10f)
+        barrierHp = max(barrierHp, 15 + 2 * lv + statModR(statCon) * 2)
+        fx943(hx, hz, Color.rgb(0xD8,0xC8,0x99), 220f, "PHALANX WALL"); sound.play("cast") }
+    private fun skill943Volley(lv: Int) { val dmg = 7 + statModR(statDex) + lv
+        val targets = crawlers.toList().filter { it.hp > 0 }.sortedBy { dist2(it.x, it.y, hx, hz) }.take(3 + lv / 5)
+        for (c in targets) { damageCrawler(c, dmg, false, hx, hz); spawnBurst(c.x, c.y, Color.rgb(0xCC,0xFF,0x99), 6, 200f) }
+        fx943(hx, hz, Color.rgb(0xCC,0xFF,0x99), 240f, "HUNTER'S VOLLEY"); sound.play("cast") }
+    private fun skill943VoidStep(lv: Int) { val t = nearestCrawler() ?: return
+        spawnBurst(hx, hz, Color.rgb(0xAA,0x66,0xFF), 16, 240f)
+        val (wx, wy) = pushOutWalls(t.x - 70f, t.y, HERO_R); hx = wx; hz = wy
+        damageCrawler(t, 11 + statModR(statGrace) + lv, true, hx, hz)
+        fx943(t.x, t.y, Color.rgb(0xAA,0x66,0xFF), 170f, "VOID STEP STRIKE"); sound.play("hit", 0.9f) }
 
     /** Use a learned skill. Power skills spend Power;
      *  the rest run on a cooldown. */
@@ -26146,6 +26321,18 @@ class GameView(context: Context) : View(context) {
             SkillType.AMBUSH, SkillType.BERSERKER -> {}
             SkillType.VENOM_STRIKE -> skillVenomStrike(lv)   // v8.02
             SkillType.TOXIC_BLADES -> skillToxicBlades(lv)
+            SkillType.TITAN_LEAP -> skill943TitanLeap(lv)
+            SkillType.ARROW_RAIN -> skill943ArrowRain(lv)
+            SkillType.SOUL_CLEAVE -> skill943SoulCleave(lv)
+            SkillType.SHADOW_EXECUTION -> skill943ShadowExec(lv)
+            SkillType.AEGIS_CHARGE -> skill943Aegis(lv)
+            SkillType.CRIMSON_RUSH -> skill943Crimson(lv)
+            SkillType.STORM_DANCE -> skill943StormDance(lv)
+            SkillType.EARTHSHATTER -> skill943Earthshatter(lv)
+            SkillType.VIPER_DANCE -> skill943Viper(lv)
+            SkillType.PHALANX_WALL -> skill943Phalanx(lv)
+            SkillType.HUNTERS_VOLLEY -> skill943Volley(lv)
+            SkillType.VOID_STEP_STRIKE -> skill943VoidStep(lv)
             else -> {}   // v7.67: kit abilities run above
         }
     }
