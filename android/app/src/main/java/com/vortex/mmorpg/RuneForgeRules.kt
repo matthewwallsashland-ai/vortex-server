@@ -17,6 +17,7 @@ object RuneForgeRules {
     private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
     // ---- slot categories ----
+    const val CAT_NONE = -1   // v9.39: token-only slot (armor-piece runes): counts for runewords, never for totals
     const val CAT_SPELL = 0
     const val CAT_SKILL = 1
     const val CAT_WEAPON = 2

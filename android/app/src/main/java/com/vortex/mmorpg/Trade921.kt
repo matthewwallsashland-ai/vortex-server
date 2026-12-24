@@ -10,6 +10,7 @@ object Trade921 {
     const val MAX_RUNES = 4          // v9.22
     const val MAX_SCROLLS = 20       // v9.22 total scrolls per offer
     const val MAX_SHARDS = 20        // v9.29 total raw shards per offer
+    const val MAX_COINS = 10_000_000 // v9.39 receive cap (a crafted offer cannot mint a fortune)
 
     class Offer {
         val gearIds = ArrayList<Int>()          // own bag instance ids (local only)
@@ -41,9 +42,11 @@ object Trade921 {
     fun offerFromJson(j: JSONObject?): Offer {
         val o = Offer(); if (j == null) return o
         val g = j.optJSONArray("gear"); if (g != null) for (i in 0 until minOf(g.length(), MAX_GEAR)) g.optJSONObject(i)?.let { o.gearJson.put(it) }
-        o.coins = j.optInt("coins", 0).coerceAtLeast(0)
+        o.coins = j.optInt("coins", 0).coerceIn(0, MAX_COINS)   // v9.39
         val p = j.optJSONObject("pot")
-        if (p != null) { val ks = p.keys(); while (ks.hasNext()) { val k = ks.next(); val v = p.optInt(k, 0); if (v > 0) o.potions[k] = minOf(v, MAX_POTIONS) } }
+        // v9.39: only real potion ids (a crafted "magic9" used to crash the tier-name lookup
+        // when the offer was drawn), and MAX_POTIONS across the whole offer, not per kind.
+        if (p != null) { var total = 0; val ks = p.keys(); while (ks.hasNext() && total < MAX_POTIONS) { val k = ks.next(); val v = p.optInt(k, 0); if (v > 0 && PotionAlchemyRules.validAny(k)) { val take = minOf(v, MAX_POTIONS - total); o.potions[k] = take; total += take } } }
         val rn = j.optJSONArray("runes")
         if (rn != null) for (i in 0 until minOf(rn.length(), MAX_RUNES)) rn.optString(i).takeIf { it.isNotEmpty() && Rune.parse(it) != null }?.let { o.runeJson.put(it) }
         val sc = j.optJSONObject("scrolls")

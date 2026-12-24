@@ -60,14 +60,15 @@ object InvasionRules {
         return (base * waveDmgMult(wave)).toInt().coerceAtLeast(4)
     }
 
+    // v9.39: every name is a real MonsterType (13 invented names used to fall back to ZOMBIE).
     val TIER1_MONSTERS = listOf(
-        "ZOMBIE", "SKELETON", "FERALDOG", "GOBLIN", "FOREST_SPIDER", "SHADOW_WOLF", "BOG_SLIME"
+        "ZOMBIE", "SKELETON", "FERALDOG", "BRIAR_SPRITE", "SPIDERLING", "MOON_WOLF", "BOG_TOAD"
     )
     val TIER2_MONSTERS = listOf(
-        "GHOUL", "BONE_HOUND", "SKELETON_MAGE", "WRAITH", "BRIAR_STALKER", "SPORE_BRUTE", "VENOM_STALKER", "DARK_TREANT"
+        "GHOUL", "BONE_HOUND", "SKELETON_MAGE", "WRAITH", "SHADOW_PANTHER", "SPORE_SHROOM", "DEMON_SPIDER", "MOSSY_TREANT"
     )
     val TIER3_MONSTERS = listOf(
-        "GRAVE_DIGGER", "VAMPIRE_SPAWN", "BLOOD_KNIGHT", "MOSS_GOLEM", "BLOOD_WOLF", "DUSK_DRAKE", "THORN_BEAST"
+        "GRAVE_WARDEN", "VAMPIRE", "HAUNTED_ARMOR", "MOSS_GOLEM", "GHOUL_HOUND", "GARGOYLE", "FOREST_TROLL"
     )
     val BOSS_POOL = listOf(
         "BROODMOTHER", "ELDER_TREANT", "FENRIR", "BRAMBLE_QUEEN",

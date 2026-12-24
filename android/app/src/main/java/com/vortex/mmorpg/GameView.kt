@@ -4522,6 +4522,7 @@ class GameView(context: Context) : View(context) {
             .putString("armor_upgrades", ArmorUpgradeRules.encode(armorUpgrades))
             .putString("spell_levels", spellLevels.joinToString(","))
             .putString("skill_levels", skillLevels.joinToString(","))
+            .putInt("ability_points", abilityPoints)   // v9.39: points and levels save together (learn/reset/clamp call saveGear)
             .putString("loadout", LoadoutRules.serialize(loadout))
             .putString("equipped_spells", LoadoutRules.oldSpells(loadout).joinToString(","))
             .putString("equipped_skills", LoadoutRules.oldSkills(loadout).joinToString(","))
@@ -4724,7 +4725,7 @@ class GameView(context: Context) : View(context) {
             coins -= PotionBarRules.price(id); boughtNow = true
             have = 1
         }
-        if (!pbApply(id)) return false
+        if (!pbApply(id)) { if (boughtNow) coins += PotionBarRules.price(id); return false }   // v9.39: refund an auto-bought potion that could not be drunk (full HP/Magic/Power)
         if (!boughtNow) pbAdd(id, -1)
         // auto replacement
         if (bar && pbAutoBuy && !PotionAlchemyRules.isMix(id) && !boughtNow && coins >= PotionBarRules.price(id) && (totalPotions() < potionCapacity())) {
@@ -5489,7 +5490,7 @@ class GameView(context: Context) : View(context) {
                 mapVoteBallots[fromId] = mp
                 if (netHost()) checkMapVoteOutcome(false)
             }
-            "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel" -> tradeRecv(fromId, o)
+            "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel", "tr_ack", "tr_done" -> tradeRecv(fromId, o)   // v9.39 ack ops
             "map_go" -> {
                 startNextMatch(GameModeRules.mapByOrdinal(o.optInt("map", 0)))
             }
@@ -5518,12 +5519,21 @@ class GameView(context: Context) : View(context) {
     private var tradeMyConfirm = false
     private var tradeTheirConfirm = false
     private var tradeDone921 = false         // executed; ignore late messages
+    // v9.39 two-step finish: both confirmed -> swap tr_ack -> execute on ack/done, with
+    // resends, so a dropped confirm/ack on the rate-limited vx relay cannot leave one
+    // side executed and the other not. A 3s fallback executes anyway (old clients never ack).
+    private var tradeAckWaiting939 = false
+    private var tradeAckDeadline939 = 0f
+    private var tradeAckResend939 = 0f
+    private var tradeDonePartner939 = ""     // tombstone: answer late acks with tr_done
+    private var tradeDoneUntil939 = 0f
     private var tradePickPage = 0
 
     private fun tradeReset() {
         tradePartner = ""; tradePendingFrom = ""; tradeActive = false
         tradeMine = Trade921.Offer(); tradeTheirs = Trade921.Offer()
         tradeMyConfirm = false; tradeTheirConfirm = false; tradeDone921 = false; tradePickPage = 0
+        tradeAckWaiting939 = false   // v9.39 (tombstone intentionally survives reset)
     }
     private fun tradeSend(op: String, extra: JSONObject = JSONObject()) {
         if (tradePartner.isEmpty()) return
@@ -5574,7 +5584,10 @@ class GameView(context: Context) : View(context) {
         addChat("Trade request sent to " + nameOfPlayer(id) + " — waiting for them to accept (MENU > TRADE).", RUNE_GOLD)
         sound.play("click")
     }
-    private fun tradeCancel(notify: Boolean, why: String = "") {
+    private fun tradeCancel(notify: Boolean, why: String = "", force939: Boolean = false) {
+        // v9.39: once both sides confirmed and the ack swap is running, cancelling would
+        // strand the partner (they execute, you keep everything) — let it finish (<=3s).
+        if (tradeAckWaiting939 && !force939) { addChat("Trade is finishing — give it a moment.", RUNE_GOLD); sound.play("click"); return }
         if (tradePartner.isNotEmpty() && notify) tradeSend("tr_cancel")
         if (why.isNotEmpty()) addChat(why, Color.rgb(0xAA, 0xAA, 0xB4))
         tradeReset()
@@ -5585,10 +5598,43 @@ class GameView(context: Context) : View(context) {
         for (i in 0 until tradeTheirs.runeJson.length()) if (Rune.parse(tradeTheirs.runeJson.optString(i)) != null) incoming++
         return runes.size - tradeMine.runeIds.size + incoming > RuneRules.BAG_MAX
     }
+    /** v9.39: receiving would overflow a bag (gear/scrolls/potions; runes checked separately). */
+    private fun tradeOverflow939(): String? {
+        var inW = 0; var inA = 0
+        for (i in 0 until tradeTheirs.gearJson.length()) {
+            val j = tradeTheirs.gearJson.optJSONObject(i) ?: continue
+            if (j.optInt("w", 1) == 1) inW++ else inA++
+        }
+        val gaveW = tradeMine.gearIds.mapNotNull { giById(it) }.count { it.isWeapon }
+        val gaveA = tradeMine.gearIds.mapNotNull { giById(it) }.count { !it.isWeapon }
+        if (giCount(true) - gaveW + inW > GearLootRules.BAG_WEAPONS) return "your weapon bag is full (" + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + ")"
+        if (giCount(false) - gaveA + inA > GearLootRules.BAG_ARMOR) return "your armor bag is full (" + giCount(false) + "/" + GearLootRules.BAG_ARMOR + ")"
+        val inScrolls = tradeTheirs.scrolls.values.sum(); val gaveScrolls = tradeMine.scrolls.values.sum()
+        if (enchScrolls.size - gaveScrolls + inScrolls > EnchantRules.SCROLL_BAG_MAX) return "your scroll bag is full (" + enchScrolls.size + "/" + EnchantRules.SCROLL_BAG_MAX + ")"
+        val inPot = tradeTheirs.potions.values.sum(); val gavePot = tradeMine.potions.values.sum()
+        if (totalPotions() - gavePot + inPot > potionCapacity()) return "your potion bag is full (" + totalPotions() + "/" + potionCapacity() + ")"
+        return null
+    }
+    /** v9.39: final validation shared by the ack gate and execution. Null = good to go. */
+    private fun tradeValidate939(): String? {
+        tradeSyncMine()
+        for (id in tradeMine.gearIds) if (giById(id) == null) return "Trade cancelled — an offered item is gone."
+        for (id in tradeMine.runeIds) { val r = runes.firstOrNull { it.id == id }; if (r == null || isRuneEquipped(r)) return "Trade cancelled — an offered rune is gone or equipped." }
+        for ((k, v) in tradeMine.scrolls) if (enchScrolls.count { it == k } < v) return "Trade cancelled — an offered scroll is gone."
+        for ((k, v) in tradeMine.shards) if (Shards925.byName(k) == null || shardCount925(k) < v) return "Trade cancelled — an offered shard is gone."
+        if (tradeMine.coins > coins) return "Trade cancelled — not enough coins."
+        if (tradeRuneOverflow923()) return "Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded."
+        tradeOverflow939()?.let { return "Trade blocked — " + it + ". Make room first; nothing was traded." }
+        return null
+    }
     private fun tradeConfirm() {
         tradeSyncMine()
         if (tradeRuneOverflow923()) {
             addChat("Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded.", Color.rgb(0xE0, 0x60, 0x40))
+            sound.play("error", 0.6f); return
+        }
+        tradeOverflow939()?.let {   // v9.39 gear/scroll/potion bag caps
+            addChat("Trade blocked — " + it + ". Make room first; nothing was traded.", Color.rgb(0xE0, 0x60, 0x40))
             sound.play("error", 0.6f); return
         }
         tradeMyConfirm = true
@@ -5598,15 +5644,30 @@ class GameView(context: Context) : View(context) {
     }
     private fun tradeMaybeExecute() {
         if (!tradeActive || tradeDone921 || !tradeMyConfirm || !tradeTheirConfirm) return
-        // final validation: I still own everything I offered
-        tradeSyncMine()
-        for (id in tradeMine.gearIds) if (giById(id) == null) { tradeCancel(true, "Trade cancelled — an offered item is gone."); return }
-        for (id in tradeMine.runeIds) { val r = runes.firstOrNull { it.id == id }; if (r == null || isRuneEquipped(r)) { tradeCancel(true, "Trade cancelled — an offered rune is gone or equipped."); return } }
-        for ((k, v) in tradeMine.scrolls) if (enchScrolls.count { it == k } < v) { tradeCancel(true, "Trade cancelled — an offered scroll is gone."); return }
-        for ((k, v) in tradeMine.shards) if (Shards925.byName(k) == null || shardCount925(k) < v) { tradeCancel(true, "Trade cancelled — an offered shard is gone."); return }
-        if (tradeMine.coins > coins) { tradeCancel(true, "Trade cancelled — not enough coins."); return }
-        if (tradeRuneOverflow923()) { tradeCancel(true, "Trade blocked — your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard runes first; nothing was traded."); return }
+        // v9.39: validate, then swap acks before either side executes (see tradeAckWaiting939).
+        tradeValidate939()?.let { tradeCancel(true, it, force939 = true); return }
+        if (!tradeAckWaiting939) {
+            tradeAckWaiting939 = true
+            tradeAckDeadline939 = time + 3f
+            tradeAckResend939 = time + 1f
+            tradeSend("tr_ack", JSONObject().put("offer", Trade921.offerToJson(tradeMine)))
+            addChat("Both confirmed — finishing the trade…", RUNE_GOLD)
+        }
+    }
+    /** v9.39: ack resends + old-client/lost-ack fallback. Called from onlineTick. */
+    private fun tradeTick939() {
+        if (!tradeAckWaiting939 || tradeDone921) return
+        if (time >= tradeAckDeadline939) { tradeExecuteNow939(viaAck939 = false); return }
+        if (time >= tradeAckResend939) {
+            tradeAckResend939 = time + 1f
+            tradeSend("tr_ack", JSONObject().put("offer", Trade921.offerToJson(tradeMine)))
+        }
+    }
+    private fun tradeExecuteNow939(viaAck939: Boolean) {
+        if (!tradeActive || tradeDone921 || !tradeMyConfirm || !tradeTheirConfirm) return
+        tradeValidate939()?.let { tradeCancel(true, it, force939 = true); return }
         tradeDone921 = true
+        tradeAckWaiting939 = false
         val partnerName = nameOfPlayer(tradePartner)
         // give mine
         val gaveGear = tradeMine.gearIds.mapNotNull { giById(it) }
@@ -5626,12 +5687,39 @@ class GameView(context: Context) : View(context) {
             val isW = j.optInt("w", 1) == 1; val name = j.optString("n", "")
             val valid = if (isW) runCatching { Weapon.valueOf(name) }.isSuccess else runCatching { Armor.valueOf(name) }.isSuccess
             if (!valid) continue
+            // v9.39 receive clamps: a crafted offer cannot mint +5000 gear, 99 affixes of
+            // +9999, a stack of rank-99 enchantments, or a fake set id.
+            val rar939 = j.optInt("r", 0).coerceIn(0, 4)
+            val lv939 = j.optInt("lv", 0).coerceIn(0, GearRules.maxLevel(100))
             val aff = ArrayList<Pair<Int, Int>>()
-            val af = j.optJSONArray("af"); if (af != null) for (a in 0 until af.length()) af.optJSONArray(a)?.let { aff.add(Pair(it.optInt(0), it.optInt(1))) }
+            val af = j.optJSONArray("af")
+            if (af != null) for (a in 0 until af.length()) {
+                if (aff.size >= max(1, rar939)) break   // legit affix count for the rarity
+                val e = af.optJSONArray(a) ?: continue
+                val kind = e.optInt(0)
+                if (kind !in 0 until GearLootRules.AFFIX_KINDS || aff.any { it.first == kind }) continue
+                aff.add(Pair(kind, e.optInt(1).coerceIn(1, GearLootRules.affixValue(isW, kind, rar939))))
+            }
             val en = ArrayList<String>()
-            val ej = j.optJSONArray("en"); if (ej != null) for (a in 0 until ej.length()) ej.optString(a).takeIf { it.isNotEmpty() }?.let { en.add(it) }
-            val g = giNew(isW, name, j.optInt("r", 0), j.optInt("lv", 0), aff, en)
-            g.setId = j.optString("set", "")
+            val ej = j.optJSONArray("en")
+            if (ej != null) for (a in 0 until ej.length()) {
+                if (en.size >= GearRules.slots(lv939)) break
+                val parsed = EnchantRules.parse(ej.optString(a)) ?: continue
+                val def = EnchantRules.byId(parsed.first) ?: continue
+                val fits = if (isW) def.kind == EnchantKind.WEAPON else {
+                    val arm = runCatching { Armor.valueOf(name) }.getOrNull()
+                    when {
+                        arm == null || arm.isNone -> false
+                        arm.focus -> def.kind == EnchantKind.ARMOR || def.kind == EnchantKind.FOCUS
+                        arm.isShield -> def.kind == EnchantKind.SHIELD
+                        else -> def.kind == EnchantKind.ARMOR
+                    }
+                }
+                if (!fits || en.any { EnchantRules.parse(it)?.first == parsed.first }) continue
+                en.add(EnchantRules.encode(parsed.first, parsed.second))
+            }
+            val g = giNew(isW, name, rar939, lv939, aff, en)
+            g.setId = if (!isW && ArmorSetRules.isSet(j.optString("set", ""))) j.optString("set", "") else ""
             if (isW) ownedWeapons.add(name) else ownedArmor.add(name)
             got++
         }
@@ -5643,28 +5731,25 @@ class GameView(context: Context) : View(context) {
             runes.add(nr); gotRunes++
         }
         var gotScrolls = 0
-        for ((k, v) in tradeTheirs.scrolls) if (EnchantRules.parse(k) != null) repeat(v) { enchScrolls.add(k); gotScrolls++ }
+        for ((k, v) in tradeTheirs.scrolls) if (EnchantRules.parse(k) != null)
+            repeat(min(v, (EnchantRules.SCROLL_BAG_MAX - enchScrolls.size).coerceAtLeast(0))) { enchScrolls.add(k); gotScrolls++ }   // v9.39 bag cap
         var gotShards = 0
         for ((k, v) in tradeTheirs.shards) if (Shards925.byName(k) != null && v > 0) { shardCounts925[k] = shardCount925(k) + v; gotShards += v }
-        coins += tradeTheirs.coins
-        for ((k, v) in tradeTheirs.potions) if (PotionAlchemyRules.validAny(k)) pbAdd(k, v)
+        coins = (coins.toLong() + tradeTheirs.coins.coerceIn(0, Trade921.MAX_COINS)).coerceAtMost(999_999_999L).toInt()   // v9.39
+        for ((k, v) in tradeTheirs.potions) if (PotionAlchemyRules.validAny(k))
+            pbAdd(k, min(v, (potionCapacity() - totalPotions()).coerceAtLeast(0)))   // v9.39 bag cap
         // v9.23: trading away your last copy removes it from owned (mirrors giSell),
         // so it can't be re-equipped free / duplicated. Checked after receiving, so
         // getting the same weapon/armor back in the same trade keeps ownership.
-        for (g in gaveGear) {
-            val stillOwned = gearInst.any { it.isWeapon == g.isWeapon && it.itemName == g.itemName }
-            if (!stillOwned) {
-                if (g.isWeapon) ownedWeapons.remove(g.itemName) else ownedArmor.remove(g.itemName)
-                gearLevels.remove(giTypeKey(g)); gearEnchants.remove(giTypeKey(g))
-                if (g.isWeapon && offhand917?.name == g.itemName) offhand917 = null
-                if (g.isWeapon && legendaryWeapon918 == g.itemName) { legendary917 = ""; legendaryWeapon918 = "" }
-                if (!g.isWeapon && legendaryArmorPiece919 == g.itemName) { legendaryArmor919 = ""; legendaryArmorPiece919 = "" }
-            }
-        }
+        for (g in gaveGear) lastCopyCleanup939(g.isWeapon, g.itemName)   // v9.39: shared with giSell (adds infusion cleanup)
         saveGear(); savePotions(); pbSave()   // v9.38 traded potions (incl. old heal/might/swift/stone) must persist
         addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + gaveShards + " shards, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + gotShards + " shards, " + tradeTheirs.coins + "c.", CARD_GREEN)
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))
         sound.play("levelup", 0.8f)
+        if (viaAck939) {   // v9.39: tell the partner we executed; answer their ack resends for a while
+            tradeDonePartner939 = tradePartner; tradeDoneUntil939 = time + 15f
+            tradeSend("tr_done")
+        }
         tradeReset()
     }
     private fun tradeRecv(fromId: String, o: JSONObject) {
@@ -5688,6 +5773,7 @@ class GameView(context: Context) : View(context) {
             "tr_offer" -> if (fromId == tradePartner && tradeActive && !tradeDone921) {
                 tradeTheirs = Trade921.offerFromJson(o.optJSONObject("offer"))
                 tradeMyConfirm = false; tradeTheirConfirm = false   // any change resets confirmations
+                tradeAckWaiting939 = false   // v9.39
             }
             "tr_confirm" -> if (fromId == tradePartner && tradeActive && !tradeDone921) {
                 tradeTheirs = Trade921.offerFromJson(o.optJSONObject("offer"))
@@ -5695,9 +5781,21 @@ class GameView(context: Context) : View(context) {
                 addChat(nameOfPlayer(fromId) + " confirmed the trade. Review both offers, then CONFIRM to finish.", RUNE_GOLD)
                 tradeMaybeExecute()
             }
+            "tr_ack" -> {   // v9.39 partner saw both confirms and is ready to execute
+                if (fromId == tradeDonePartner939 && time <= tradeDoneUntil939) {
+                    gmSend(JSONObject().put("op", "tr_done").put("to", fromId))   // we already executed; say so again
+                } else if (fromId == tradePartner && tradeActive && !tradeDone921 && tradeMyConfirm) {
+                    tradeTheirs = Trade921.offerFromJson(o.optJSONObject("offer"))
+                    tradeTheirConfirm = true
+                    tradeExecuteNow939(viaAck939 = true)
+                }
+            }
+            "tr_done" -> if (fromId == tradePartner && tradeActive && !tradeDone921 && tradeMyConfirm && tradeTheirConfirm) {
+                tradeExecuteNow939(viaAck939 = true)   // v9.39 partner executed; now us
+            }
             "tr_cancel" -> {
                 if (fromId == tradePendingFrom) tradePendingFrom = ""
-                else if (fromId == tradePartner && !tradeDone921) tradeCancel(false, nameOfPlayer(fromId) + " cancelled the trade.")
+                else if (fromId == tradePartner && !tradeDone921) tradeCancel(false, nameOfPlayer(fromId) + " cancelled the trade.", force939 = true)
             }
         }
     }
@@ -5741,17 +5839,17 @@ class GameView(context: Context) : View(context) {
         for (l in Trade921.offerLines(tradeMine, { tradePotionLabel(it) }) { id, r -> scrollLabel(id, r) }) lines.add(RdLine(l, body, Color.WHITE, false, 2f * u))
         lines.add(RdLine("YOU GET" + if (tradeTheirConfirm) "  ✓ THEY CONFIRMED" else "", meta, CARD_GREEN, true, 10f * u))
         for (l in Trade921.offerLines(tradeTheirs, { tradePotionLabel(it) }) { id, r -> scrollLabel(id, r) }) lines.add(RdLine(l, body, Color.WHITE, false, 2f * u))
-        lines.add(RdLine("Any change resets both confirmations. Nothing moves until both confirm.", meta, RUNE_GREY, false, 8f * u))
-        btns.add(MBtn("ADD GEAR", Color.rgb(0x55, 0x99, 0xFF), enabled = tradeMine.gearIds.size < Trade921.MAX_GEAR) { tradePickPage = 0; openCard("TRP:0", 1) })
-        btns.add(MBtn("+100 COINS", RUNE_GOLD, enabled = tradeMine.coins + 100 <= coins) { tradeMine.coins += 100; tradeChanged() })
-        btns.add(MBtn("+10 COINS", RUNE_GOLD, enabled = tradeMine.coins + 10 <= coins) { tradeMine.coins += 10; tradeChanged() })
-        btns.add(MBtn("ADD POTION", Color.rgb(0xC0, 0x6B, 0xFF)) { openCard("TRT:0", 1) })
-        btns.add(MBtn("ADD RUNE", Color.rgb(0x3A, 0x7A, 0xFF), enabled = tradeMine.runeIds.size < Trade921.MAX_RUNES) { tradePickPage = 0; openCard("TRR:0", 1) })
-        btns.add(MBtn("ADD SCROLL", Color.rgb(0xE8, 0xC2, 0x3A)) { openCard("TRS:0", 1) })
-        btns.add(MBtn("ADD SHARD", Color.rgb(0xB0, 0x6B, 0xFF), enabled = tradeMine.shards.values.sum() < Trade921.MAX_SHARDS) { tradePickPage = 0; openCard("TRH:0", 1) })
-        if (!tradeMine.isEmpty()) btns.add(MBtn("CLEAR MY OFFER", CARD_AMBER) { tradeMine.clear(); tradeChanged() })
+        lines.add(RdLine(if (tradeAckWaiting939) "Both confirmed — finishing the trade…" else "Any change resets both confirmations. Nothing moves until both confirm.", meta, RUNE_GREY, false, 8f * u))   // v9.39
+        btns.add(MBtn("ADD GEAR", Color.rgb(0x55, 0x99, 0xFF), enabled = !tradeAckWaiting939 && tradeMine.gearIds.size < Trade921.MAX_GEAR) { tradePickPage = 0; openCard("TRP:0", 1) })
+        btns.add(MBtn("+100 COINS", RUNE_GOLD, enabled = !tradeAckWaiting939 && tradeMine.coins + 100 <= coins) { tradeMine.coins += 100; tradeChanged() })
+        btns.add(MBtn("+10 COINS", RUNE_GOLD, enabled = !tradeAckWaiting939 && tradeMine.coins + 10 <= coins) { tradeMine.coins += 10; tradeChanged() })
+        btns.add(MBtn("ADD POTION", Color.rgb(0xC0, 0x6B, 0xFF), enabled = !tradeAckWaiting939) { openCard("TRT:0", 1) })
+        btns.add(MBtn("ADD RUNE", Color.rgb(0x3A, 0x7A, 0xFF), enabled = !tradeAckWaiting939 && tradeMine.runeIds.size < Trade921.MAX_RUNES) { tradePickPage = 0; openCard("TRR:0", 1) })
+        btns.add(MBtn("ADD SCROLL", Color.rgb(0xE8, 0xC2, 0x3A), enabled = !tradeAckWaiting939) { openCard("TRS:0", 1) })
+        btns.add(MBtn("ADD SHARD", Color.rgb(0xB0, 0x6B, 0xFF), enabled = !tradeAckWaiting939 && tradeMine.shards.values.sum() < Trade921.MAX_SHARDS) { tradePickPage = 0; openCard("TRH:0", 1) })
+        if (!tradeMine.isEmpty()) btns.add(MBtn("CLEAR MY OFFER", CARD_AMBER, enabled = !tradeAckWaiting939) { tradeMine.clear(); tradeChanged() })
         btns.add(MBtn(if (tradeMyConfirm) "CONFIRMED ✓" else "CONFIRM TRADE", CARD_GREEN, enabled = !tradeMyConfirm && (!tradeMine.isEmpty() || !tradeTheirs.isEmpty())) { tradeConfirm() })
-        btns.add(MBtn("CANCEL TRADE", RUNE_RED) { tradeCancel(true, "Trade cancelled.") })
+        btns.add(MBtn("CANCEL TRADE", RUNE_RED, enabled = !tradeAckWaiting939) { tradeCancel(true, "Trade cancelled.") })
         return MCard("Trade", "PLAYER TRADE", RUNE_GOLD, lines, btns)
     }
 
@@ -7832,9 +7930,11 @@ class GameView(context: Context) : View(context) {
                     if (level <= 2) 3 else 7
                 MonsterType.THORNBACK_BOAR, MonsterType.SWAMP_LURKER, MonsterType.DIRE_STAG ->
                     if (level <= 2) 6 else 6
-                MonsterType.FERALDOG, MonsterType.BAT, MonsterType.WILL_O_WISP ->
+                MonsterType.FERALDOG, MonsterType.WILL_O_WISP ->
                     if (level <= 2) 2 else 1
-                MonsterType.DIREWOLF, MonsterType.THORNHOUND, MonsterType.DEMON_SPIDER, MonsterType.CRYPT_SPIDER, MonsterType.BOG_TOAD ->
+                // v9.39: BAT/DEMON_SPIDER/CRYPT_SPIDER (Graveyard) and BOG_TOAD (Sunken) are not
+                // homed here — their old Dark Forest weights could never be reached.
+                MonsterType.DIREWOLF, MonsterType.THORNHOUND ->
                     if (level <= 2) 2 else 2
                 else -> 0
             }
@@ -7883,7 +7983,9 @@ class GameView(context: Context) : View(context) {
         if (Med783.isMedium(type.name)) repeat(Med783.packSize(type.name, Random.nextFloat()) - 1) {
             if (normalMonsterCount() < targetMonsterCount() + PopPlan.PACK_OVER) spawnCrawler(type, leader.x, leader.y, leader.lvl)
         }
-        if (isPackMonster(type)) repeat(PopPlan.dogMates(Random.nextFloat())) {   // v7.83: 1 or 2 dogs (was 1)
+        // v9.39: Wild Dog mates only where Wild Dogs live (Dark Forest) — no dogs in the
+        // Graveyard/Ashen/Scar just because a pack monster spawned there.
+        if (isPackMonster(type) && spawnWeight(MonsterType.FERALDOG) > 0) repeat(PopPlan.dogMates(Random.nextFloat())) {   // v7.83: 1 or 2 dogs (was 1)
             if (normalMonsterCount() < targetMonsterCount() + PopPlan.PACK_OVER - 1) spawnCrawler(MonsterType.FERALDOG, leader.x, leader.y, leader.lvl)
         }
         // v7.79: Bone Hounds run in packs of 2-3.
@@ -9258,9 +9360,12 @@ class GameView(context: Context) : View(context) {
     private var strRegenAcc937 = 0f
     private fun luckLoot937() = 1f + 0.005f * statLuck   // v9.37 Luck +0.5% drop chance/pt
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
+    private var hostSpree939 = -1   // v9.39: host's room spree from "ms" (-1 = old host, use our own)
+    /** v9.39: guests adopt the host's spree (it drives spawn levels); local count is the old-host fallback. */
+    private fun effSpree939() = if (netMirror() && hostSpree939 >= 0) hostSpree939 else spreeKills927
     /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
-    private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927 / 5 else 0
-    private var bossPity924 = 0   // v9.24 kills since last boss
+    private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) effSpree939() / 5 else 0
+    private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
         if (!BossSpawnRules.countsKill(c.type.name, c.b65Add)) return   // v7.65: no rolls from bosses or raised adds
@@ -9285,6 +9390,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         if (bossId924 != BossSpawnRules.NONE) bossPity924 = 0
+        prefs.edit().putInt("boss_pity924", bossPity924).apply()   // v9.39: pity survives closing the app
         when (bossId924) {
             BossSpawnRules.LICH -> spawnLich()
             BossSpawnRules.THORNMAW -> if (currentMap == ArenaMap.DARK_FOREST) {
@@ -13385,6 +13491,15 @@ class GameView(context: Context) : View(context) {
         } ?: return 0
         return itemEnchants(key).firstOrNull { it.first == id }?.second ?: 0
     }
+    /** v9.39: rank of a weapon enchantment on a specific weapon (the off-hand uses its own, not the main hand's). */
+    private fun enchWeapon939(w: Weapon?, id: String): Int {
+        val d = EnchantRules.byId(id) ?: return 0
+        if (d.kind != EnchantKind.WEAPON || w == null) return ench(id)
+        return itemEnchants(gearKey(w)).firstOrNull { it.first == id }?.second ?: 0
+    }
+    /** v9.39: the weapon whose package (enchants/element/infusion/legendary) the current hit uses. */
+    private fun hitWeapon939(): Weapon = if (offhandActive917) (offhand917 ?: heldWeapon()) else heldWeapon()
+    private fun enchHitRank939(id: String): Int = enchWeapon939(hitWeapon939(), id)
     private fun myWeaponTint(): Int = weapon?.let { w -> itemEnchants(gearKey(w)).firstOrNull()?.let { EnchantRules.byId(it.first)?.color } } ?: 0
     private fun myArmorTint(): Int {
         val a = bodyPieces().firstNotNullOfOrNull { itemEnchants(gearKey(it)).firstOrNull() }
@@ -13488,24 +13603,24 @@ class GameView(context: Context) : View(context) {
     }
     /** Weapon-hit bonus damage from enchantments (Doomblade, Headsman, Holy, Brutal). */
     private fun enchHitBonus(c: Crawler): Int {
-        var b = EnchantRules.brutalDmg(ench("BRUTAL"))
-        if (c.hp * 2 < mhp(c)) b += EnchantRules.doomDmg(ench("DOOMBLADE"))
-        if (c.hp >= mhp(c)) b += EnchantRules.doomDmg(ench("HEADSMAN"))
-        if (isUndead(c)) b += EnchantRules.holyDmg(ench("HOLY"))
+        var b = EnchantRules.brutalDmg(enchHitRank939("BRUTAL"))
+        if (c.hp * 2 < mhp(c)) b += EnchantRules.doomDmg(enchHitRank939("DOOMBLADE"))
+        if (c.hp >= mhp(c)) b += EnchantRules.doomDmg(enchHitRank939("HEADSMAN"))
+        if (isUndead(c)) b += EnchantRules.holyDmg(enchHitRank939("HOLY"))
         return b
     }
     /** Weapon-hit side effects: Frost, Venom, Shock, Vampiric, Arcane, Fury. */
     private fun enchOnHit(c: Crawler) {
-        val fr = ench("FROST")
+        val fr = enchHitRank939("FROST")
         if (fr > 0) {
             val t = EnchantRules.frostSlow(fr)
             c.slowT = max(c.slowT, t)
             c.frostT = max(c.frostT, t)
             fxBurst(c.x, c.y - 6f, 4, 140f, 0.3f, 4f, Color.rgb(0xCC, 0xEE, 0xFF), 2, drag = 4f)
         }
-        val ve = ench("VENOM")
+        val ve = enchHitRank939("VENOM")
         if (ve > 0 && Random.nextFloat() < EnchantRules.venomChance(ve)) applyPoison(c)
-        val sh = ench("SHOCK")
+        val sh = enchHitRank939("SHOCK")
         if (sh > 0 && Random.nextFloat() < EnchantRules.shockChance(sh)) {
             var n = EnchantRules.shockTargets(sh)
             for (o in crawlers.toList()) {
@@ -13517,14 +13632,14 @@ class GameView(context: Context) : View(context) {
                 n--
             }
         }
-        val va = ench("VAMPIRIC")
+        val va = enchHitRank939("VAMPIRIC")
         if (va > 0 && vampIcd <= 0f && !dead && heroHp < maxHp()) {
             heroHp = min(maxHp(), heroHp + EnchantRules.vampHeal(va))
             vampIcd = EnchantRules.VAMP_ICD
         }
-        val ar = ench("ARCANE")
+        val ar = enchHitRank939("ARCANE")
         if (ar > 0 && Random.nextFloat() < EnchantRules.restoreChance(ar)) curMagic = min(magicPool(), curMagic + 1)
-        val fu = ench("FURY")
+        val fu = enchHitRank939("FURY")
         if (fu > 0 && Random.nextFloat() < EnchantRules.restoreChance(fu)) curPower = min(powerPool(), curPower + 1)
     }
     /** Guardian: the best cut from a friend near you whose shield carries it. */
@@ -14571,16 +14686,30 @@ class GameView(context: Context) : View(context) {
 
     private fun giSellValue(g: GearInstance) = GearLootRules.sellValue(giPrice(g), g.rarity, g.level, g.affixes.size) + (if (giIsSet(g)) ArmorSetRules.SELL_BONUS else 0)
 
+    /** v9.39: last copy of a weapon/armor left your bags (sold or traded) — clear everything
+     *  keyed by its name so re-buying/receiving it later does not resurrect free power:
+     *  owned flag, type level/enchants, shard infusion, legendary binding, off-hand. */
+    private fun lastCopyCleanup939(isWeapon: Boolean, name: String) {
+        if (gearInst.any { it.isWeapon == isWeapon && it.itemName == name }) return
+        if (isWeapon) {
+            ownedWeapons.remove(name)
+            weaponInfusion925.remove(name)
+            if (offhand917?.name == name) offhand917 = null
+            if (legendaryWeapon918 == name) { legendary917 = ""; legendaryWeapon918 = "" }
+        } else {
+            ownedArmor.remove(name)
+            armorInfusion925.remove(name)
+            if (legendaryArmorPiece919 == name) { legendaryArmor919 = ""; legendaryArmorPiece919 = "" }
+        }
+        val key = (if (isWeapon) "W:" else "A:") + name
+        gearLevels.remove(key); gearEnchants.remove(key)
+    }
     private fun giSell(g: GearInstance): Boolean {
         if (giIsEquipped(g)) { sound.play("error", 0.6f); return false }
         val v = giSellValue(g)
         gearInst.remove(g)
         coins += v
-        val stillOwned = gearInst.any { it.isWeapon == g.isWeapon && it.itemName == g.itemName }
-        if (!stillOwned) {
-            if (g.isWeapon) ownedWeapons.remove(g.itemName) else ownedArmor.remove(g.itemName)
-            gearLevels.remove(giTypeKey(g)); gearEnchants.remove(giTypeKey(g))
-        }
+        lastCopyCleanup939(g.isWeapon, g.itemName)   // v9.39: infusion/legendary/off-hand too, not just owned/level/enchants
         sound.play("coin")
         saveGear()
         return true
@@ -15523,9 +15652,9 @@ class GameView(context: Context) : View(context) {
         val body = ArrayList<String>()
         body.add("+1% " + CasterRules.masteryText(sc) + " per point. No cap.")
         if (sc != CasterRules.MARTIAL) body.add("Spell power from your focus: " + CasterRules.pctText(spellPower()) + ".")
-        body.add(if (open) "Open: spare ability points buy Mastery. You have " + abilityPoints + "." else "Locked: it opens when every ability you know is at its cap.")
+        body.add("School Mastery was removed (v8.08) — points once spent on it were refunded as ability points. You have " + abilityPoints + " ability points to spend on spells and skills.")   // v9.39: no dead sink
         val lines = toRd(MenuViewRules.plainLines("Mastery: " + sc, if (pts > 0) pts.toString() + " points \u00b7 " + CasterRules.pctText(CasterRules.masteryMult(pts)) else "No points yet", "", body), Color.rgb(0xCC, 0xAA, 0xFF), u)
-        return MCard("Mastery: " + sc, "MASTERY DETAILS", Color.rgb(0xCC, 0xAA, 0xFF), lines, listOf(MBtn(if (open) "SPEND 1 pt" else "LOCKED", RUNE_GOLD, enabled = open && abilityPoints > 0) { spendMastery(sc) }))
+        return MCard("Mastery: " + sc, "MASTERY DETAILS", Color.rgb(0xCC, 0xAA, 0xFF), lines, listOf(MBtn("REMOVED", RUNE_GOLD, enabled = false) { spendMastery(sc) }))   // v9.39
     }
 
     private fun smithCard(key: String, u: Float): MCard? {
@@ -15982,7 +16111,24 @@ class GameView(context: Context) : View(context) {
 
     // ======== v7.69 runes: totals, forge, runewords, extra slots ========
     private fun runeLoads(): List<RuneForgeRules.Load> = equippedRuneList().map { r ->
-        RuneForgeRules.Load(r.kind.ordinal, r.slots.map { RuneForgeRules.Slot(it.forgeCat, it.ordinal, it.bonus, it.token) }, r.mythic,
+        RuneForgeRules.Load(r.kind.ordinal, r.slots.flatMap { sl ->
+            if (sl.isArmorPiece) {
+                // v9.39: an armor-piece slot (AP:<piece>) counts for runewords through its
+                // ArmorStat — Defense=Guard, Vitality=Vitality, Resistance/Magic Defense=
+                // Warding, Agility=Evasion — so WARLORD/JUGGERNAUT are reachable again.
+                // CAT_NONE keeps it out of totals(): it used to feed Guard/Vitality/Warding/
+                // Evasion by the Armor enum ordinal of the named piece.
+                val legacy = when (sl.aStat) {
+                    ArmorStat.DEFENSE -> "A:GUARD"
+                    ArmorStat.VITALITY -> "A:VITALITY"
+                    ArmorStat.RESISTANCE, ArmorStat.MAGIC_DEFENSE -> "A:WARDING"
+                    ArmorStat.AGILITY -> "A:EVASION"
+                    else -> null
+                }
+                listOf(RuneForgeRules.Slot(RuneForgeRules.CAT_NONE, sl.ordinal, sl.bonus, sl.token)) +
+                    listOfNotNull(legacy?.let { RuneForgeRules.Slot(RuneForgeRules.CAT_NONE, 0, 0, it) })
+            } else listOf(RuneForgeRules.Slot(sl.forgeCat, sl.ordinal, sl.bonus, sl.token))
+        }, r.mythic,
             true)   // v8.07: any class rune works for every class
     }
     /** Recount what the equipped runes give; a newly woken runeword is found for good. */
@@ -17263,17 +17409,10 @@ class GameView(context: Context) : View(context) {
         return CasterRules.masteryOpen(known)
     }
     private fun spendMastery(sc: String) {
-        if (!masteryOpen()) {
-            sound.play("error")
-            netText(FloatText(hx, hz - 50f, "Max every ability you know first", 1.4f, Color.rgb(0xFF, 0x88, 0x66), false))
-            return
-        }
-        if (abilityPoints < 1) { sound.play("error"); return }
-        abilityPoints -= 1
-        mastery[sc] = masteryOf(sc) + 1
-        sound.play("buy")
-        saveGear()
-        netText(FloatText(hx, hz - 50f, sc + " Mastery " + CasterRules.pctText(CasterRules.masteryMult(masteryOf(sc))), 1.4f, Color.rgb(0xCC, 0xAA, 0xFF), true))
+        // v9.39: Mastery was removed in v8.08 (masteryOf is always 0 and saved points are
+        // refunded on load) — never take a point for it again.
+        sound.play("error")
+        netText(FloatText(hx, hz - 50f, "School Mastery was removed — spend points on spells/skills", 1.4f, Color.rgb(0xFF, 0x88, 0x66), false))
     }
     /** v7.61: a Wand, Orb or Tome in the off hand (ours, or a friend's: ov keys 48 and 61). */
     private fun drawFocusItem(canvas: Canvas) {
@@ -26124,7 +26263,7 @@ class GameView(context: Context) : View(context) {
         // Eagle Eye: your crits come easier — the
         // threshold is two lower while it runs.
         // Lucky Strike: your next attack is a crit.
-        val critBase = 21 - EnchantRules.keenCrit(ench("KEEN")) - (if (eagleT > 0f) 2 else 0)
+        val critBase = 21 - EnchantRules.keenCrit(enchWeapon939(w, "KEEN")) - (if (eagleT > 0f) 2 else 0)   // v9.39: off-hand rolls with its own Keen
         // v7.39 Critical Eye: a wider crit range, never below CRIT_FLOOR.
         val eye = PassiveRules.critEye(passiveSkillLv(SkillType.CRITICAL_EYE))
         val critAt = if (eye > 0) max(min(critBase, PassiveRules.CRIT_FLOOR), critBase - eye) else critBase
@@ -26153,7 +26292,7 @@ class GameView(context: Context) : View(context) {
         // even on a crit, halved on a half-damage hit.
         val might = if (mightT > 0f) max(1, (CasterRules.mightBonus(level) * dmgScale).toInt()) else 0   // v7.94: +2, then +1 per 4 levels
         // Cinder-touched: +1d4 fire damage on every hit.
-        val fire = EnchantRules.cinderDmg(ench("CINDER")).let { if (it > 0) max(1, (it * dmgScale).toInt()) else 0 }   // v7.55 Cinder I-III
+        val fire = EnchantRules.cinderDmg(enchWeapon939(w, "CINDER")).let { if (it > 0) max(1, (it * dmgScale).toInt()) else 0 }   // v7.55 Cinder I-III; v9.39 off-hand's own
         // Power Strike: your next attack hits harder —
         // the bonus is spent on this hit.
         val strike = if (powerStrikeBonus > 0) max(1, (powerStrikeBonus * dmgScale).toInt()) else 0
@@ -26266,7 +26405,7 @@ class GameView(context: Context) : View(context) {
         // second so a volley or a crowd of skeletons does not stack.
         if (!area && c === hexTarget && hexT > 0f && hexIcd <= 0f) totalDmg += hexPulse(c)
         // v7.55: Frost, Venom, Shock, Vampiric, Arcane, Fury; Thunder knocks harder.
-        val knockMult = if (enchHit) { enchOnHit(c); knockMult * EnchantRules.thunderKnock(ench("THUNDER")) } else knockMult
+        val knockMult = if (enchHit) { enchOnHit(c); knockMult * EnchantRules.thunderKnock(enchHitRank939("THUNDER")) } else knockMult
         // v7.57: a Banshee's wail weakens you for a while.
         if (weakenT > 0f && !ally) totalDmg = UndeadRules.weakened(totalDmg)
         if (!ally && toxicBladesT > 0f && totalDmg > 0) poisonMonster(c, toxicBladesLv)   // v8.02
@@ -26276,6 +26415,13 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
+            // v9.39: a guest's weapon build counts too — elemental/infusion/legendary bonus is
+            // computed here and rides in the hit damage; heal/coin procs apply locally at once,
+            // and slow/stun/root/weak travel to the host through the normal fx sync. Bleed,
+            // poison, disadvantage, chain splash and pushes are local prediction only (the
+            // host's next state overwrites them), same as Poison Blade below.
+            if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit, hitWeapon939())
+            if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939())
             netGuestHit(c, totalDmg, crit, fromX, fromY, knockMult, area, weaponKill918)   // v9.38: tell the host if this was a weapon hit
             if (envenom) applyPoison(c)
             return
@@ -26283,8 +26429,8 @@ class GameView(context: Context) : View(context) {
         // v7.47 Wither: more damage from everything.
         totalDmg = witherMult(c, totalDmg)
         totalDmg = bossTaken(c, totalDmg)   // v7.65 wyrm in the air / landed, colossus kneeling
-        if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit)   // v9.17 element + legendary crit
-        if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit)   // v9.25 weapon infusion
+        if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit, hitWeapon939())   // v9.17 element + legendary crit; v9.39 off-hand's own
+        if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939())   // v9.25 weapon infusion; v9.39 off-hand's own
         c.hp -= totalDmg
         c.flash = time
         if (envenom && c.hp > 0) applyPoison(c)
@@ -26331,18 +26477,18 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (!netHost() || state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
+            if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }   // v9.39: arena-only, same eligibility as guests
             sound.play("death", 0.8f)
-            if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
+            if (weaponKill918 && state == GameState.ARENA) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only; v9.39 arena only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
-            if (!ally) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
+            if (!ally && state == GameState.ARENA) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
                 if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
             // v9.12: PvM/Invasion XP shared by everyone; FFA XP only to the killer
-            if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || netHitFrom.isEmpty() || netHitFrom == online.myId) addXp(killXp(c))
+            if (state == GameState.ARENA && ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || netHitFrom.isEmpty() || netHitFrom == online.myId)) addXp(killXp(c))   // v9.39: host in town earns no XP, like a guest
             // Lifedrinker: when you kill with this weapon,
             // regain 1d6+2 HP.
-            if (!ally && ench("LIFEDRINKER") > 0 && heroHp < maxHp()) {
-                heroHp = min(heroHp + EnchantRules.lifedrinkHeal(ench("LIFEDRINKER")), maxHp())
+            if (!ally && enchHitRank939("LIFEDRINKER") > 0 && heroHp < maxHp()) {
+                heroHp = min(heroHp + EnchantRules.lifedrinkHeal(enchHitRank939("LIFEDRINKER")), maxHp())
             }
             // v7.44 Necromancer: every kill feeds you.
             if (!ally && !dead && heroClass == HeroClass.NECROMANCER && heroHp < maxHp()) {
@@ -26789,8 +26935,8 @@ class GameView(context: Context) : View(context) {
 
     // ================= v9.17 weapon overhaul =================
     /** Elemental on-hit + legendary crit effect. Returns bonus damage. */
-    private fun elementHit917(c: Crawler, dmg: Int, crit: Boolean): Int {
-        val w = heldWeapon(); val el = element917(w)
+    private fun elementHit917(c: Crawler, dmg: Int, crit: Boolean, w: Weapon = heldWeapon()): Int {
+        val el = element917(w)   // v9.39: the hitting weapon's element (off-hand included)
         var bonus = max(1, dmg / 5)
         spawnBurst(c.x, c.y - 20f, el.color, 8, 200f)
         when (el.name) {
@@ -26812,7 +26958,8 @@ class GameView(context: Context) : View(context) {
             "Luck" -> if (Random.nextFloat() < 0.15f) { bonus += dmg / 2; floatTexts.add(FloatText(c.x, c.y - 70f, "LUCKY STRIKE!", 1f, el.color, true)) }
         }
         floatTexts.add(FloatText(c.x, c.y - 62f, el.name + " +" + bonus, 0.8f, el.color, false))
-        val leg = legendary917Obj()
+        val leg = if (legendaryWeapon918.isNotEmpty() && w.name == legendaryWeapon918)
+            WeaponMastery917.LEGENDARIES.firstOrNull { it.name == legendary917 } else null   // v9.39: legendary only on its bound weapon, even in the off-hand
         if (crit && leg != null) {
             bonus += WeaponMastery917.legendaryDmg(dmg)
             floatTexts.add(FloatText(c.x, c.y - 92f, leg.name.uppercase() + "!", 1.4f, Color.rgb(0xFF, 0xD7, 0x00), true))
@@ -26897,8 +27044,8 @@ class GameView(context: Context) : View(context) {
     }
 
     /** Weapon infusion on-hit effect. Returns bonus damage. */
-    private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean): Int {
-        val aff0 = weaponInfusion925Obj() ?: return 0
+    private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean, w: Weapon? = weapon): Int {
+        val aff0 = w?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) } ?: return 0   // v9.39: hitting weapon's infusion
         val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
         var bonus = max(1, dmg / 4) + level / 4
         spawnBurst(c.x, c.y - 20f, aff.color, 10, 240f)
@@ -27058,6 +27205,16 @@ class GameView(context: Context) : View(context) {
         }
     }
 
+    /** v9.39: sell one raw shard (100c, Unbound 250c) — shards you do not want are not dead weight. */
+    private fun sellShard925(aff: Shards925.Affinity) {
+        if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
+        val price = if (aff.name == "Unbound") 250 else 100
+        shardCounts925[aff.name] = shardCount925(aff.name) - 1
+        coins += price
+        addChat("Sold a " + aff.name + " shard for " + price + " coins.", aff.color)
+        sound.play("coin")
+        saveGear()
+    }
     /** Shard detail card: counts, current infusions, infuse/strip buttons. */
     private fun shardCard925(idx: Int, u: Float): MCard? {
         val aff = Shards925.AFFINITIES.getOrNull(idx) ?: return null
@@ -27085,6 +27242,9 @@ class GameView(context: Context) : View(context) {
             armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(false) })
         if (aInf != null) btns.add(MBtn("STRIP ARMOR (" + Shards925.STRIP_COST + "c)", RUNE_RED,
             armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(true) })
+        val sellPrice939 = if (aff.name == "Unbound") 250 else 100   // v9.39
+        btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
+            armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
         return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
     }
 
@@ -35726,6 +35886,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         screamRemoteTick()   // v7.81: another hero's death (from the shared "dead" flag)
+        tradeTick939()   // v9.39 trade ack resends / fallback
         // v7.50 shared battles.
         netTick(dt)
         // 2. Glide everyone toward their latest position.
@@ -36643,7 +36804,9 @@ class GameView(context: Context) : View(context) {
     private fun netVxTick(dt: Float) {
         netVxT -= dt
         if (netVxT > 0f) return
-        netVxT = 0.1f
+        // v9.39: trade messages ride the vx relay (12/s cap) — while a trade is open, send
+        // visuals at 5/s instead of 10/s so confirms/acks are not rate-dropped in combat.
+        netVxT = if (tradePartner.isNotEmpty() || tradePendingFrom.isNotEmpty()) 0.2f else 0.1f
         if (netVx.length() == 0 && netVxSpk.isEmpty() && pvpOut.length() == 0) return
         if (netOnline() && remotes.isNotEmpty()) {
             for (e in netVxSpk) netVx.put(e)
@@ -37540,6 +37703,7 @@ class GameView(context: Context) : View(context) {
             netFullT = 0f
             netNextNid = max(netNextNid, (crawlers.maxOfOrNull { it.nid } ?: 0) + 1)
         }
+        hostSpree939 = -1   // v9.39: re-adopt from the (new) host's next "ms"
         netHurts.clear(); netHits = JSONArray(); netFxOut = JSONArray()
         netKills = JSONArray(); netFbs = JSONArray(); netVfx = JSONArray()
         netTarget.clear(); netTaunter.clear()
@@ -37591,7 +37755,7 @@ class GameView(context: Context) : View(context) {
         val g = JSONArray()
         val it = netSent.keys.iterator()
         while (it.hasNext()) { val id = it.next(); if (id !in alive) { g.put(id); it.remove() } }
-        val o = JSONObject().put("t", "ms").put("k8", 1)   // v7.68: this host sends kit marks
+        val o = JSONObject().put("t", "ms").put("k8", 1).put("sp", spreeKills927)   // v7.68 kit marks; v9.39 room spree for guests
         if (full) o.put("f", 1)
         if (m.length() > 0) o.put("m", m)
         if (n.length() > 0) o.put("n", n)
@@ -37600,7 +37764,7 @@ class GameView(context: Context) : View(context) {
         if (netFbs.length() > 0) { o.put("fb", netFbs); netFbs = JSONArray() }
         if (netVfx.length() > 0) { o.put("v", netVfx); netVfx = JSONArray() }
         undeadMsOut(o, full)   // v7.57
-        if (o.length() > 2) online.sendGame(o)   // v7.68: "t" and "k8" alone are not worth sending
+        if (o.length() > 3) online.sendGame(o)   // v7.68/v9.39: "t", "k8" and "sp" alone are not worth sending
     }
 
     /** Host: a guest's hits, applied for real. */
@@ -37842,6 +38006,7 @@ class GameView(context: Context) : View(context) {
     private fun netApplyMs(o: JSONObject) {
         if (!isCoopMode()) { crawlers.clear(); fireballs.clear(); netMons.clear(); return }   // v8.13
         if (!netMirror()) return
+        if (o.has("sp")) hostSpree939 = o.optInt("sp", 0).coerceIn(0, 100000)   // v9.39 adopt host spree
         val full = o.optInt("f", 0) == 1
         val hostMarks = o.optInt("k8", 0) == 1
         o.optJSONArray("n")?.let { n ->
@@ -37948,7 +38113,7 @@ class GameView(context: Context) : View(context) {
         if (state != GameState.ARENA) return
         sound.play("death", 0.8f)
         onV747Kill(c)
-        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
+        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); if (effSp939 > 0 && effSp939 % 5 == 0) addChat("🔥 Killing spree x" + effSp939 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))   // v9.39 host spree
         val killerMine938 = e.optString(3) == online.myId
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || killerMine938) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         // v9.38: mirror the host kill block — guests never earned mastery/legendaries/potion drops.
