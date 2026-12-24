@@ -526,7 +526,7 @@ object KitRules {
     fun petAc(heroLv: Int, lv: Int): Int = 12 + min(heroLv, 20) / 4 + lv / 10 + HeroLevelRules.heroicHit(heroLv)
     fun petAtk(heroLv: Int, lv: Int): Int = 3 + min(5, heroLv / 2) + lv / 5 + HeroLevelRules.heroicHit(heroLv) + (if (heroLv >= 10) 1 else 0)
     /** The companion's bite before its multipliers (grows like a weapon with the hero's gear level). */
-    fun petDmg(heroLv: Int, lv: Int): Double = (2.0 + min(heroLv, 20) / 5.0 + lv / 5.0) * (1.0 + 0.1 * HeroLevelRules.modelGear(heroLv))
+    fun petDmg(heroLv: Int, lv: Int): Double = (2.0 + min(heroLv, 20) / 5.0 + lv / 5.0) * (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv))
     const val PET_CD = 0.9f
 
     // ---- level text for the menus ----

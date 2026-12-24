@@ -51,11 +51,13 @@ object HeroLevelRules {
     fun modelMasteryPct(lv: Int) = pastCap(lv) * MODEL_MASTERY_PER_LEVEL
     fun modelAbility(lv: Int) = 1.0 + min(clampLevel(lv), SOFT_CAP) / 4.0
 
-    /** The model hero's average weapon hit. */
+    /** The model hero's average weapon hit. v9.40: gear factor is the real
+     *  +5% per weapon level (GearRules since v8.40), not the old +10% — the
+     *  old factor made monsters ~11% too tanky at Lv20, ~20% at Lv40. */
     fun modelHit(lv: Int): Double {
         val l = clampLevel(lv)
         val g = modelGear(l)
-        return (MODEL_WEAPON + modelStatMod(l) + modelAbility(l)) * (1.0 + 0.1 * g) * (1.0 + heroicDmgPct(l) / 100.0) * (1.0 + modelMasteryPct(l) / 100.0)
+        return (MODEL_WEAPON + modelStatMod(l) + modelAbility(l)) * (1.0 + 0.05 * g) * (1.0 + heroicDmgPct(l) / 100.0) * (1.0 + modelMasteryPct(l) / 100.0)
     }
 
     /** The model hero's max HP: 10 + Con + average level-up rolls (5.5 + Con mod)

@@ -41,7 +41,7 @@ object WeaponMastery917 {
         Element("Thunder", Color.rgb(0xFF,0xC0,0x40), "knocks back"),
         Element("Necrotic", Color.rgb(0x5A,0xE0,0x8A), "drains life"),
         Element("Blood", Color.rgb(0xE0,0x30,0x40), "bleeds"),
-        Element("Glass", Color.rgb(0xC0,0xF0,0xFF), "shatters for bonus crit damage"),
+        Element("Glass", Color.rgb(0xC0,0xF0,0xFF), "bonus damage every hit, doubled on crits"),
         Element("Ash", Color.rgb(0xB0,0xA8,0x98), "blinds"),
         Element("Tide", Color.rgb(0x40,0xA0,0xFF), "pushes and slows"),
         Element("Thorn", Color.rgb(0x50,0xC0,0x50), "roots"),

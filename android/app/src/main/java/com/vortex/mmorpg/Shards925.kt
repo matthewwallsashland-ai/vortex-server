@@ -62,7 +62,7 @@ object Shards925 {
             "hits make the foe bleed and drain life to you plus bonus damage",
             "attackers bleed and you drain life"),
         Affinity("Glass", Color.rgb(0xC0, 0xF0, 0xFF),
-            "crits shatter for double bonus damage",
+            "bonus damage on every hit, doubled on crits",
             "attackers take shattering reflected damage"),
         Affinity("Ash", Color.rgb(0xB0, 0xA8, 0x98),
             "hits blind the foe with ash plus bonus damage",

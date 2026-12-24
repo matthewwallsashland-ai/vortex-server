@@ -221,9 +221,9 @@ object MenuViewRules {
         if (t.channel) traits.add("channel")
         if (t.parrying) traits.add("parrying")
         out.add(CLine(traits.joinToString(" \u00b7 ") + " \u00b7 " + (if (w.equipped) "EQUIPPED" else if (w.owned) "OWNED" else w.price.toString() + " coins"), K_META, 4f))
-        out.add(CLine("Damage " + w.dmg + " \u00b7 " + w.style, K_GOLD, 2f))
-        out.add(CLine((if (t.ranged) "Range " else "Reach ") + w.range.toInt() + (if (!t.ranged && w.arcDeg > 0f) " \u00b7 arc " + w.arcDeg.toInt() + "\u00b0" else "") + " \u00b7 attack every " + f1(w.cooldown) + "s", K_BODY, 2f))
-        out.add(CLine("Book: " + w.book, K_GREY, 2f))
+        out.add(CLine("Damage ~" + w.dmg + " per hit (with your stat + mastery) \u00b7 " + w.style, K_GOLD, 2f))   // v9.40 honest estimate
+        out.add(CLine((if (t.ranged) "Range " else "Reach ") + w.range.toInt() + (if (!t.ranged && w.arcDeg > 0f) " \u00b7 arc " + w.arcDeg.toInt() + "\u00b0" + (if (w.arcDeg <= 220f) " (every melee swing sweeps at least 220\u00b0)" else "") else "") + " \u00b7 attack every " + f1(w.cooldown) + "s", K_BODY, 2f))   // v9.40: 220 floor stated
+        out.add(CLine("Traits: " + w.book, K_GREY, 2f))
         if (w.enchant.isNotEmpty()) out.add(CLine("Enchant: " + w.enchant, K_BODY, 2f))
         if (w.runeBonus > 0) out.add(CLine("Weapon runes: +" + w.runeBonus + " to hit and damage while wielded.", K_GOOD, 2f))
         for (q in w.reqs) out.add(CLine(GearReqRules.cardLine(q, w.stats), if (w.stats.getOrElse(q.first) { 0 } >= q.second) K_GOOD else K_BAD, 4f))   // v8.54

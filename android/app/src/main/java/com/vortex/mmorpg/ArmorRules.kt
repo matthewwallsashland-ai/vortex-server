@@ -17,8 +17,9 @@ enum class ArmorSlot(val label: String) {
  *  AC: a chest gives its old book AC minus CHEST_AC_CUT (2); a helm and
  *  leggings give +1 each; gloves, boots and cloak give 0 (they have perks).
  *  So a full 6-piece set equals the old chest-only AC, and 5 matching pieces
- *  add +1 more (set bonus). The heaviest body piece sets the Dex cap
- *  (light any, medium +2, heavy 0). No chest: 8 + Dex (capped) + Con, plus pieces.
+ *  add +1 more (set bonus). The heaviest body piece sets the Dex share
+ *  (light 100%, medium 70%, heavy 40% of the Dex modifier — dexAcBonus in
+ *  GameView; dexCap() below is legacy). No chest: 8 + Dex share + Con, plus pieces.
  *
  *  Block (in tenths of a percent, permille): each body piece blocks 1/2/3%
  *  by weight plus 0.4% per gear level; a shield blocks 0.8% per level. A full

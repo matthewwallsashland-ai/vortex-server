@@ -32,7 +32,7 @@ object KitModel {
     fun abLv(L: Int) = min(20, max(1, L - 1))
     fun cd(a: KitRules.Ab, lv: Int): Double = max(1.0, Math.round(a.cd * max(0.8, 1.0 - 0.01 * max(0, lv - 1)) * 10.0) / 10.0)
     fun powerOver(L: Int): Double = (min(20, 10 + L) + 10 + min(20, 10 + L)) / 3 + FIGHT / 3.0
-    fun weaponMult(L: Int) = (1.0 + 0.1 * g(L)) * heroic(L) * mastery(L)
+    fun weaponMult(L: Int) = (1.0 + 0.05 * g(L)) * heroic(L) * mastery(L)
     /** A weapon hit (no Rage-type bonus: the kit gives that). */
     fun hit(L: Int, die: Double) = (die + sm(L) + CasterModel.W_ENCH_FLAT * e(L)) * weaponMult(L)
     fun swingCd(L: Int, wcd: Double, gloveWeight: Int, atkPm: Double): Double =

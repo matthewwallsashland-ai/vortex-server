@@ -168,7 +168,7 @@ object CasterModel {
     fun weaponHitChance(L: Int) = chance(monAc(L) - toHit(L))
 
     fun warriorHit(L: Int) = (HeroLevelRules.MODEL_WEAPON + HeroLevelRules.modelStatMod(L) + HeroLevelRules.modelAbility(L) + W_ENCH_FLAT) *
-        (1.0 + 0.1 * g(L)) * heroic(L) * mastery(L)
+        (1.0 + 0.05 * g(L)) * heroic(L) * mastery(L)
     fun warriorCd(L: Int) = ArmorRules.attackCooldown(W_CD.toFloat(), (W_SWIFT + ArmorRules.glovesHaste(3, g(L))).toFloat()).toDouble()
     fun warriorDps(L: Int) = weaponHitChance(L) * warriorHit(L) / warriorCd(L)
 
@@ -191,7 +191,7 @@ object CasterModel {
     const val MEND_COST = 3.0
     const val MEND_CD = 4.86
     fun clericMeleeHit(L: Int) = (HeroLevelRules.MODEL_WEAPON + HeroLevelRules.modelStatMod(L) + W_ENCH_FLAT) *
-        (1.0 + 0.1 * g(L)) * heroic(L) * mastery(L)
+        (1.0 + 0.05 * g(L)) * heroic(L) * mastery(L)
     fun clericMelee(L: Int) = weaponHitChance(L) * clericMeleeHit(L) / warriorCd(L)
     fun clericCons(L: Int) = 2.0 * CONS_TICK_DMG * CONS_UPTIME * CasterRules.SPELL_DMG_BOOST * CasterRules.focusMult(g(L)) *   // v7.92
         ClassPowerRules.mult(ClassPowerRules.spellPm(ClassPowerRules.CLERIC, "Radiant")) * heroic(L) * mastery(L)

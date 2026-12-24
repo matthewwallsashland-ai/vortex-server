@@ -87,11 +87,11 @@ object HeroKit {
 
     // Warrior / Cleric melee
     fun warriorHit(L: Int) = (HeroLevelRules.MODEL_WEAPON + sm(L) + HeroLevelRules.modelAbility(L) + CasterModel.W_ENCH_FLAT * e(L)) *
-        (1.0 + 0.1 * g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L)
+        (1.0 + 0.05 * g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L)
     fun warriorCd(L: Int) = ArmorRules.attackCooldown(CasterModel.W_CD.toFloat(), (CasterModel.W_SWIFT * e(L) + ArmorRules.glovesHaste(3, g(L))).toFloat()).toDouble()
     fun warriorDps(L: Int) = CasterModel.weaponHitChance(L) * warriorHit(L) / warriorCd(L)
     fun clericMeleeHit(L: Int) = (HeroLevelRules.MODEL_WEAPON + sm(L) + CasterModel.W_ENCH_FLAT * e(L)) *
-        (1.0 + 0.1 * g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L)
+        (1.0 + 0.05 * g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L)
     fun clericMelee(L: Int) = CasterModel.weaponHitChance(L) * clericMeleeHit(L) / warriorCd(L)
     fun clericCons(L: Int) = CasterModel.clericCons(L) * (0.4 + 0.6 * s(L))   // v7.92: CasterModel.clericCons already has the spell boost
 

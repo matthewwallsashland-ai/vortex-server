@@ -64,19 +64,19 @@ enum class Weapon(
     val kind: WeaponKind
 ) {
     // One weapon for each way of fighting.
-    DAGGER("Dagger", "1d4 · finesse, light, thrown, parrying (+1 AC)", 2, 90f, 60f, 0.30f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
+    DAGGER("Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.30f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
     MACE("Mace", "1d6", 3, 115f, 60f, 0.35f, 5, false, kind = WeaponKind.BLUNT),
-    SPEAR("Spear", "1d6 · thrown, versatile (1d8)", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
-    BATTLEAXE("Battleaxe", "1d8 · versatile (1d10)", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
-    LONGSWORD("Longsword", "1d8 · versatile (1d10)", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
+    SPEAR("Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
+    BATTLEAXE("Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
+    LONGSWORD("Longsword", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
     WHIP("Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.30f, 10, false, finesse = true, kind = WeaponKind.WHIP),
     // Ranged.
     SLING("Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.35f, 1, true, kind = WeaponKind.SLING),
-    CHAKRAM("Chakram", "1d4 · finesse, thrown (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
-    BLOWGUN("Blowgun", "2 damage · ammunition, concealable", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
-    FOCUS_STAFF("Focus staff", "1d6 · versatile (1d8), channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
+    CHAKRAM("Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
+    BLOWGUN("Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
+    FOCUS_STAFF("Focus staff", "1d6 · channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
     SHORTBOW("Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.45f, 25, true, kind = WeaponKind.BOW),
-    LIGHT_CROSSBOW("Light crossbow", "1d8 · range (80/320), reload", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
+    LIGHT_CROSSBOW("Light crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
     // Off-hand.
     // The Vortex Shield: not a book weapon, kept from v2.2.
     // Priced 10 coins, the same as the book's shield.
@@ -111,8 +111,9 @@ enum class Weapon(
 /** Armor from Veyra's Equipment page, cut down in v7.26 to
  *  three pieces each of light, medium and heavy armor and
  *  three shields, plus No armor / No shield rows. Light armor takes the full
- *  Dexterity bonus (dexCap 99), medium caps it at +2,
- *  heavy takes none and needs Strength. Shields add their
+ *  Dexterity bonus, medium takes 70% of the Dex modifier,
+ *  heavy takes 40% and needs Strength (v9.40 text fix; the
+ *  dexCap field now only sets the weight class). Shields add their
  *  bonus on top of body armor or the unarmored formula. */
 enum class Armor(
     val label: String,
@@ -135,14 +136,14 @@ enum class Armor(
     LEATHER("Leather", "Chest · AC 9 + Dex · light · full set 12 + Dex (with the 5-piece bonus)", 10, 11, 99, 0),
     STUDDED_LEATHER("Studded leather", "Chest · AC 10 + Dex · light · full set 13 + Dex (with the 5-piece bonus)", 45, 12, 99, 0),
     HARDENED_LEATHERS("Hardened leathers", "Chest · AC 11 + Dex · light · full set 14 + Dex (with the 5-piece bonus)", 60, 13, 99, 0),
-    // Medium armor (Dexterity bonus max +2).
-    HIDE("Hide", "Chest · AC 10 + Dex (max 2) · medium · full set 13 + Dex (max 2) (with the 5-piece bonus)", 10, 12, 2, 0),
-    CHAIN_SHIRT("Chain shirt", "Chest · AC 11 + Dex (max 2) · medium · full set 14 + Dex (max 2) (with the 5-piece bonus)", 50, 13, 2, 0),
-    SCALE_MAIL("Scale mail", "Chest · AC 12 + Dex (max 2) · medium · full set 15 + Dex (max 2) (with the 5-piece bonus)", 120, 14, 2, 0),
-    // Heavy armor (no Dexterity bonus, Strength required).
-    CHAIN_MAIL("Chain mail", "Chest · AC 14 · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 75, 16, 0, 0, strReq = 3),
-    SPLINT("Splint", "Chest · AC 15 · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 500, 17, 0, 0, strReq = 5),
-    PLATE("Plate", "Chest · AC 16 · heavy, needs STR 6 · full set 19 (with the 5-piece bonus)", 750, 18, 0, 0, strReq = 5),
+    // Medium armor (70% of the Dexterity modifier to AC).
+    HIDE("Hide", "Chest · AC 10 + 70% Dex · medium · full set 13 + 70% Dex (with the 5-piece bonus)", 10, 12, 2, 0),
+    CHAIN_SHIRT("Chain shirt", "Chest · AC 11 + 70% Dex · medium · full set 14 + 70% Dex (with the 5-piece bonus)", 50, 13, 2, 0),
+    SCALE_MAIL("Scale mail", "Chest · AC 12 + 70% Dex · medium · full set 15 + 70% Dex (with the 5-piece bonus)", 120, 14, 2, 0),
+    // Heavy armor (40% of the Dexterity modifier to AC, Strength required).
+    CHAIN_MAIL("Chain mail", "Chest · AC 14 + 40% Dex · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 75, 16, 0, 0, strReq = 3),
+    SPLINT("Splint", "Chest · AC 15 + 40% Dex · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 500, 17, 0, 0, strReq = 5),
+    PLATE("Plate", "Chest · AC 16 + 40% Dex · heavy, needs STR 6 · full set 19 (with the 5-piece bonus)", 750, 18, 0, 0, strReq = 5),
     NO_SHIELD("No shield", "No shield in your off hand", 0, 0, 0, 0, isShield = true, isNone = true),
     // Shields.
     BUCKLER("Buckler", "+1 AC", 15, 0, 0, 1, isShield = true),
@@ -180,25 +181,25 @@ enum class Armor(
     STARLIGHT_CLOAK("Starlight cloak", "Cloak · light · +5 max Magic · +10% Magic regen", 120, 0, 99, 0, slot = ArmorSlot.CLOAK),
     // Shadow set (high-tier light, dexCap 99, weight 1)
     SHADOW_TUNIC("Shadow tunic", "Chest · light · AC 12 + Dex · +4% dodge", 260, 14, 99, 0),
-    SHADOW_HOOD("Shadow hood", "Helm · light · +1 AC · shadow glancing blows", 110, 1, 99, 0, slot = ArmorSlot.HELM),
-    ASSASSIN_GRIPS("Assassin grips", "Gloves · light · quick strikes", 110, 0, 99, 0, slot = ArmorSlot.GLOVES),
-    STALKER_LEGGINGS("Stalker leggings", "Legs · light · +1 AC · agile stride", 130, 1, 99, 0, slot = ArmorSlot.LEGS),
-    SILENT_STRIDERS("Silent striders", "Boots · light · swift movement", 120, 0, 99, 0, slot = ArmorSlot.BOOTS),
-    PHANTOM_CLOAK("Phantom cloak", "Cloak · light · shadow-woven mantle", 140, 0, 99, 0, slot = ArmorSlot.CLOAK),
+    SHADOW_HOOD("Shadow hood", "Helm · light · +1 AC · glancing blows · +3% dodge", 110, 1, 99, 0, slot = ArmorSlot.HELM),
+    ASSASSIN_GRIPS("Assassin grips", "Gloves · light · faster attacks · +3% attack speed", 110, 0, 99, 0, slot = ArmorSlot.GLOVES),
+    STALKER_LEGGINGS("Stalker leggings", "Legs · light · +1 AC · +HP · +2% move speed", 130, 1, 99, 0, slot = ArmorSlot.LEGS),
+    SILENT_STRIDERS("Silent striders", "Boots · light · swift movement · +2% move speed", 120, 0, 99, 0, slot = ArmorSlot.BOOTS),
+    PHANTOM_CLOAK("Phantom cloak", "Cloak · light · +Magic · +3% dodge", 140, 0, 99, 0, slot = ArmorSlot.CLOAK),
     // Dragonscale set (high-tier medium, dexCap 2, weight 2)
-    DRAGONSCALE_MAIL("Dragonscale mail", "Chest · medium · AC 14 + Dex (max 2) · -10% magic/elem dmg", 420, 16, 2, 0),
-    DRAGONSCALE_HELM("Dragonscale helm", "Helm · medium · +1 AC · draconic ward", 160, 1, 2, 0, slot = ArmorSlot.HELM),
-    WYRMHIDE_GAUNTLETS("Wyrmhide gauntlets", "Gloves · medium · reinforced grip", 140, 0, 2, 0, slot = ArmorSlot.GLOVES),
-    DRAGONSCALE_LEGGINGS("Dragonscale leggings", "Legs · medium · +1 AC · tough scales", 190, 1, 2, 0, slot = ArmorSlot.LEGS),
-    DRAGONSCALE_BOOTS("Dragonscale boots", "Boots · medium · flame-tread boots", 150, 0, 2, 0, slot = ArmorSlot.BOOTS),
+    DRAGONSCALE_MAIL("Dragonscale mail", "Chest · medium · AC 14 + 70% Dex · -10% magic/elem dmg", 420, 16, 2, 0),
+    DRAGONSCALE_HELM("Dragonscale helm", "Helm · medium · +1 AC · glancing blows · -5% magic/elem dmg", 160, 1, 2, 0, slot = ArmorSlot.HELM),
+    WYRMHIDE_GAUNTLETS("Wyrmhide gauntlets", "Gloves · medium · faster attacks · +2% attack speed", 140, 0, 2, 0, slot = ArmorSlot.GLOVES),
+    DRAGONSCALE_LEGGINGS("Dragonscale leggings", "Legs · medium · +1 AC · +HP · +8 max HP", 190, 1, 2, 0, slot = ArmorSlot.LEGS),
+    DRAGONSCALE_BOOTS("Dragonscale boots", "Boots · medium · move speed · -5% magic/elem dmg", 150, 0, 2, 0, slot = ArmorSlot.BOOTS),
     EMBER_CLOAK("Ember cloak", "Cloak · medium · -10% magic/elem dmg · +Magic", 180, 0, 2, 0, slot = ArmorSlot.CLOAK),
     // Vortex Plate set (high-tier heavy, dexCap 0, weight 3, STR 5 since v8.54)
-    VORTEX_PLATE("Vortex plate", "Chest · heavy · AC 18 · +12 max HP · needs STR 10, CON 6", 950, 20, 0, 0, strReq = 5),
-    CROWN_OF_VALOR("Crown of valor", "Helm · heavy · +1 AC · needs STR 8", 320, 1, 0, 0, strReq = 5, slot = ArmorSlot.HELM),
-    TITAN_GAUNTLETS("Titan gauntlets", "Gloves · heavy · needs STR 8", 280, 0, 0, 0, strReq = 5, slot = ArmorSlot.GLOVES),
-    VORTEX_GREAVES("Vortex greaves", "Legs · heavy · +1 AC · needs STR 9", 420, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
-    JUGGERNAUT_SABATONS("Juggernaut sabatons", "Boots · heavy · needs STR 8", 300, 0, 0, 0, strReq = 5, slot = ArmorSlot.BOOTS),
-    AEGIS_CLOAK("Aegis cloak", "Cloak · heavy · needs STR 8", 340, 0, 0, 0, strReq = 5, slot = ArmorSlot.CLOAK),
+    VORTEX_PLATE("Vortex plate", "Chest · heavy · AC 18 + 40% Dex · +12 max HP · needs STR 10, CON 6", 950, 20, 0, 0, strReq = 5),
+    CROWN_OF_VALOR("Crown of valor", "Helm · heavy · +1 AC · glancing blows · +8 max HP · needs STR 8", 320, 1, 0, 0, strReq = 5, slot = ArmorSlot.HELM),
+    TITAN_GAUNTLETS("Titan gauntlets", "Gloves · heavy · faster attacks · +2 weapon damage · needs STR 8", 280, 0, 0, 0, strReq = 5, slot = ArmorSlot.GLOVES),
+    VORTEX_GREAVES("Vortex greaves", "Legs · heavy · +1 AC · +HP · +10 max HP · needs STR 9", 420, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
+    JUGGERNAUT_SABATONS("Juggernaut sabatons", "Boots · heavy · move speed · +8 max HP · needs STR 8", 300, 0, 0, 0, strReq = 5, slot = ArmorSlot.BOOTS),
+    AEGIS_CLOAK("Aegis cloak", "Cloak · heavy · +Magic · -5% magic/elem dmg · needs STR 8", 340, 0, 0, 0, strReq = 5, slot = ArmorSlot.CLOAK),
     // New shields & high-tier focuses
     SPIKED_SHIELD("Spiked shield", "+3 AC · +6 melee thorns · needs STR 7", 160, 0, 0, 3, strReq = 3, isShield = true),
     MIRROR_SHIELD("Mirror shield", "+3 AC · -15% magic/elem dmg · needs STR 8", 220, 0, 0, 3, strReq = 3, isShield = true),
@@ -1892,7 +1893,7 @@ object MysticRules {
     fun wolfAtk(lv: Int) = 6 + lv / 3           // v8.43: +6 → +12 (was +4 → +9)
     fun wolfDmg(lv: Int) = 4 + lv / 2           // v8.43: 4 → 14 (was 2 → 7)
     /** v7.94: the wolves' bite grows with your gear tier past Lv20, like the Ranger's companion (it was 23% of a Warrior at Lv20, 8% at Lv50). Never below the old bite. */
-    fun wolfGearMult(heroLv: Int): Double = max(1.0, (1.0 + 0.1 * HeroLevelRules.modelGear(heroLv)) / (1.0 + 0.1 * HeroLevelRules.modelGear(10)))   // v8.43: scales from hero Lv10 (was Lv20)
+    fun wolfGearMult(heroLv: Int): Double = max(1.0, (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv)) / (1.0 + 0.05 * HeroLevelRules.modelGear(10)))   // v9.40: actual +5%/gear level   // v8.43: scales from hero Lv10 (was Lv20)
     fun wolfDmgAt(heroLv: Int, lv: Int): Int = max(1, Math.round(wolfDmg(lv) * wolfGearMult(heroLv)).toInt())
     /** v8.43: bite with caster stat scaling (+half the best caster stat mod, at least 0). */
     fun wolfDmgAt(heroLv: Int, lv: Int, statBonus: Int): Int = max(1, Math.round((wolfDmg(lv) + statBonus) * wolfGearMult(heroLv)).toInt())
@@ -3174,10 +3175,6 @@ class GameView(context: Context) : View(context) {
     private fun giEquippedWeapon(): GearInstance? = if (weapon == null) null else giEquippedIn("W")?.takeIf { it.itemName == weapon?.name }
 
     /** The instance equipped in the slot this armor occupies, if it is that armor. */
-    private fun giEquippedArmorInst(a: Armor?): GearInstance? {
-        if (a == null || a.isNone) return null
-        return giEquippedIn(giSlotOf(a))?.takeIf { it.itemName == a.name }
-    }
 
     /** Equipped instance ids follow the equipped enums; if a slot's instance no longer matches, pick any copy of that kind or make a Common one. */
     private fun giSyncEquipped() {
@@ -3291,7 +3288,7 @@ class GameView(context: Context) : View(context) {
         val w = giWeaponOf(g)
         val a = giArmorOf(g)
         body.add(GearLootRules.rarityName(g.rarity) + (if (g.isWeapon) " weapon" else " armor") + " · Blacksmith +" + g.level + (if (eq) " · EQUIPPED" else ""))
-        if (w != null) body.add("Base damage " + w.dmg + "" + kindWord(w.kind) + "" + attackStyle(w) + reqTag854(GearReqRules.weaponReqs(w.name)))
+        if (w != null) body.add("Base damage " + w.dmg + " · " + kindWord(w.kind) + " · " + attackStyle(w) + reqTag854(GearReqRules.weaponReqs(w.name)))
         val lockReason = if (w != null) weaponLockReason(w) else if (a != null) armorLockReason(a) else ""
         if (!eq && lockReason.isNotEmpty()) body.add("Can't equip yet: " + lockReason)
         if (a != null) body.add((if (a.focus) "Off hand focus" else a.slot.label) + " · " + armorWeightWord(a) + reqTag854(GearReqRules.armorReqs(a.name)))
@@ -3324,13 +3321,6 @@ class GameView(context: Context) : View(context) {
         return MCard(giSetLabel(g), GearLootRules.rarityName(g.rarity).uppercase() + (if (giIsSet(g)) " · SET" else "") + " GEAR", GearLootRules.rarityColor(g.rarity), lines, btns)
     }
 
-    private fun drawGiRow(canvas: Canvas, r: RectF, g: GearInstance) {
-        val eq = giIsEquipped(g)
-        val col = GearLootRules.rarityColor(g.rarity)
-        val ench = giEnchText(g)
-        val desc = GearLootRules.rarityName(g.rarity) + (if (giIsSet(g)) " · SET" else "") + "" + giAffixSummary(g) + (if (ench.isNotEmpty()) "" + ench else "")
-        drawShopRow(canvas, r, giSetLabel(g), desc, "", if (eq) "EQUIPPED" else "SELL " + giSellValue(g) + "c", false, true, eq, "", nameColor = if (giIsSet(g)) SET_GREEN else col, chev = true)
-    }
 
 
     /** v8.57 Backpack WEAPONS row: obsidian card, rarity medallion, rarity gems,
@@ -3572,10 +3562,7 @@ class GameView(context: Context) : View(context) {
     private val raisedThisLevel = mutableSetOf<Int>()
 
     private val statNames = arrayOf("STR", "DEX", "CON", "INT", "WIS", "CHA", "Luck", "Grace")
-    private val statDescs = arrayOf(
-        "heavy melee, bows, Power & +0.05 Power regen/s per pt", "AC in all armor, +0.4% dodge per pt (cap +8%) & Power", "+5 max HP & +0.15 HP regen/s per pt, AC unarmored only, Power", "spell damage (shared with CHA), -1% Magic cost per pt (cap -20%) & Magic",
-        "+0.5 Magic AC per pt, +0.1 Magic regen/s per pt, saves & heals", "magic weapons, Cleric & Magic, -1.5% spell cooldown per pt (cap -30%)", "+1.5% crit per pt (35% at 20), accuracy, AC & +0.5% loot per pt", "+2.5 ft speed per Grace mod, finesse dmg, -1.5% skill cooldown per pt (cap -30%)"
-    )
+    // v9.40: dead statDescs removed (stat853Effect is the live stat-card text)
 
     // Room 1's centre, on open floor (resetRun overwrites
     // this with a random spawn before every run).
@@ -4081,9 +4068,18 @@ class GameView(context: Context) : View(context) {
     // Runes (saved): the bag, and the one equipped rune
     // of each kind (by id). Bad or stale entries are
     // dropped on load.
-    private val runes: MutableList<Rune> =
-        (prefs.getString("runes", null) ?: "").split(";").filter { it.isNotEmpty() }
-            .mapNotNull { Rune.parse(it) }.distinctBy { it.id }.take(RuneRules.BAG_MAX).toMutableList()
+    // v9.40: over-cap saves keep equipped runes first (they used to be
+    // silently truncated away and unequipped); the overflow is reported.
+    private var runeOverflow940 = 0
+    private val runes: MutableList<Rune> = run {
+        val all = (prefs.getString("runes", null) ?: "").split(";").filter { it.isNotEmpty() }
+            .mapNotNull { Rune.parse(it) }.distinctBy { it.id }
+        val eqIds = ((prefs.getString("equipped_runes", null) ?: "") + "," + (prefs.getString("equipped_runes_x", null) ?: ""))
+            .split(",").mapNotNull { it.substringAfter(":", "").toLongOrNull() }.toSet()
+        val sorted = all.sortedByDescending { it.id in eqIds }
+        runeOverflow940 = max(0, sorted.size - RuneRules.BAG_MAX)
+        sorted.take(RuneRules.BAG_MAX).toMutableList()
+    }
     private val equippedRunes: MutableMap<RuneKind, Long> = mutableMapOf<RuneKind, Long>().also { map ->
         (prefs.getString("equipped_runes", null) ?: "").split(",").forEach { e ->
             val kv = e.split(":")
@@ -4550,7 +4546,19 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun resetRun() {
+        if (runeOverflow940 > 0) {   // v9.40 load-cap warning (equipped runes were kept)
+            addChat("Rune bag was over the " + RuneRules.BAG_MAX + " cap: " + runeOverflow940 + " unequipped rune(s) could not be loaded. Equipped runes were kept.", Color.rgb(0xFF, 0x80, 0x60))
+            runeOverflow940 = 0
+        }
         spreeKills927 = 0   // v9.31 spree resets each run
+        // v9.40: buffs/cooldowns/combo no longer carry across runs
+        mightT = 0f; swiftT = 0f; stoneT = 0f
+        pbCd.clear(); pbCdMax.clear()
+        pbRegenT = 0f; pbCritT = 0f; pbAtkT = 0f; pbCdrT = 0f; pbLeechT = 0f; pbThornsT = 0f
+        pbFireT = 0f; pbIceT = 0f; pbInvisT = 0f; pbLuckT = 0f; pbXpT = 0f; pbShield = 0
+        pbHasteT = 0f; pbGiantT = 0f; pbVitalT = 0f; pbVitalBonus = 0; heroPoisonT = 0f; heroPoisonDps = 0
+        attackCount917 = 0; combo917 = 0; swingCombo917 = 0; swingSpecial917 = false; lastSwing917 = -99f
+        vampIcd = 0f; absorbIcd = 0f; lastAttack = -10f
         heroHp = maxHp()
         secondWindUsed = false
         secondWindT = 0f
@@ -5073,7 +5081,7 @@ class GameView(context: Context) : View(context) {
             else -> null
         }
         if (call != null) {
-            val t = call + " " + playerName + "" + pvpStreak + " kills in a row"
+            val t = call + " " + playerName + " — " + pvpStreak + " kills in a row"
             if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 130f, call, 2.4f, Color.rgb(0xFF, 0x66, 0x33), true))
             addChat(t, Color.rgb(0xFF, 0x66, 0x33))
             sound.play("levelup", 0.9f)
@@ -6100,11 +6108,11 @@ class GameView(context: Context) : View(context) {
         val crown = if (isTopMe) "★ #1" else ""
         val streakStr = if (pvpStreak >= 2) " · S:" + pvpStreak else ""
         val label = when (gameMode) {
-            GameMode.PVM -> "PvM" + currentMap.label
+            GameMode.PVM -> "PvM · " + currentMap.label
             GameMode.PVP -> {
                 val mine = if (myTeam() == GameModeRules.TEAM_BLUE) pvpBlueKills else pvpRedKills
                 val theirs = if (myTeam() == GameModeRules.TEAM_BLUE) pvpRedKills else pvpBlueKills
-                crown + "PvP" + GameModeRules.teamLabel(myTeam()) + " " + mine + "-" + theirs + (if (pvpKills > 0) " · K:" + pvpKills else "") + streakStr
+                (if (crown.isEmpty()) "" else crown + " ") + "PvP " + GameModeRules.teamLabel(myTeam()) + " " + mine + "-" + theirs + (if (pvpKills > 0) " · K:" + pvpKills else "") + streakStr
             }
             GameMode.FFA -> {
                 val tk = topPlayerKills()
@@ -6142,8 +6150,8 @@ class GameView(context: Context) : View(context) {
         // v8.15: Zone label below mode pill & compact corner minimap
         if (!menuOpen) {
             val zoneTxt = when {
-                currentMap == ArenaMap.DARK_FOREST -> "Dark Forest" + DarkForestMap.zoneNameAt(hx, hz)
-                currentMap.isInvasionMap() -> currentMap.label + "" + InvasionMap.zoneNameAt(hx, hz)
+                currentMap == ArenaMap.DARK_FOREST -> "Dark Forest · " + DarkForestMap.zoneNameAt(hx, hz)
+                currentMap.isInvasionMap() -> currentMap.label + " · " + InvasionMap.zoneNameAt(hx, hz)
                 NewMaps.isNew(currentMap) -> currentMap.label
                 else -> "Graveyard"
             }
@@ -6388,7 +6396,6 @@ class GameView(context: Context) : View(context) {
         if (o >= 0) return Potion.values()[o].desc
         return PotionBarRules.kindOf(id)?.desc ?: ""
     }
-    private fun pb847Short(id: String): String = if (PotionAlchemyRules.isMix(id)) "MIX" else PotionBarRules.shortLabel(id)
 
     /** An ornate glowing alchemy flask. Mixed Elixirs get a split / swirled dual-colour liquid. */
     private fun drawPotionVial(canvas: Canvas, cx: Float, cy: Float, size: Float, colorA: Int, colorB: Int? = null, glow: Boolean = true) {
@@ -6511,17 +6518,20 @@ class GameView(context: Context) : View(context) {
         if (drops.isEmpty()) return
         var full = false
         for (id in drops) {
-            if (totalPotions() >= potionCapacity()) { full = true; break }
+            if (totalPotions() >= potionCapacity()) {   // v9.40: bag-full potion drops convert to coins
+                full = true
+                val v = max(1, PotionAlchemyRules.sellValue(id))
+                coins += v
+                netText(FloatText(c.x, c.y - 70f, "Potion bag full · +" + v + "c", 1.3f, Color.rgb(0xF2, 0xCC, 0x33), true))
+                continue
+            }
             pbAdd(id, 1)
             val col = pb847Color(id)
             netText(FloatText(c.x, c.y - 70f, "+ " + PotionAlchemyRules.label(id), 1.5f, col, true))
             spawnBurst(c.x, c.y, col, 10, 160f)
             addChat("Found " + PotionAlchemyRules.label(id) + ".", col)
         }
-        if (full && pbFullNoteT <= 0f) {
-            pbFullNoteT = 20f
-            netText(FloatText(c.x, c.y - 70f, "Potion bag full", 1.3f, Color.rgb(0xFF, 0x80, 0x60), true))
-        }
+        if (full) saveGear()   // v9.40 coins from converted drops
         pbSave(); savePotions()
     }
 
@@ -6628,12 +6638,6 @@ class GameView(context: Context) : View(context) {
         out.addAll(pbCarriedNew())
         out.addAll(pbMixes.entries.filter { it.value > 0 }.map { it.key }.sorted())
         return out.filter { pbCount(it) > 0 && PotionAlchemyRules.inCategory(it, pb847Cat) }
-    }
-    private fun pb847BaseCarried(): List<String> {
-        val out = ArrayList<String>()
-        for (p in Potion.values()) if (potionCount(p) > 0) out.add(p.id)
-        out.addAll(pbCarriedNew())
-        return out
     }
 
     private fun pb847Pill(canvas: Canvas, r: RectF, text: String, fill: Int, rim: Int, textCol: Int, ts: Float) {
@@ -6785,7 +6789,7 @@ class GameView(context: Context) : View(context) {
         for (i in 0..2) if (pb847ActRect(i).contains(x, y)) {
             when (i) {
                 0 -> pb847Refill()
-                1 -> { pbAutoBuy = !pbAutoBuy; pbSave(); sound.play("click"); pb847Say(if (pbAutoBuy) "Auto-buy ON: the belt buys a replacement when you drink." else "Auto-buy OFF: the belt only drinks potions you carry.") }
+                1 -> { pbAutoBuy = !pbAutoBuy; pbSave(); sound.play("click"); pb847Say(if (pbAutoBuy) "Auto-buy ON: belt drinks buy a replacement if you can afford it and the bag has room; an empty belt slot buys one on the spot. Mixed Elixirs are never bought." else "Auto-buy OFF: the belt only drinks potions you carry.") }
                 2 -> {
                     if (pb847MixMode && pb847MixSel.size == 2) { pb847Brew(pb847MixSel[0], pb847MixSel[1]); pb847MixSel.clear(); pb847MixMode = false }
                     else if (pb847MixMode) { pb847MixMode = false; pb847MixSel.clear(); sound.play("click") }
@@ -7291,7 +7295,6 @@ class GameView(context: Context) : View(context) {
     }
     private fun runeItems852() = runes.mapIndexed { i, r -> RuneTabRules.Item(i, r.kind.ordinal, r.tier.ordinal, r.totalBonus, r.name, r.isMythic) }
     private fun runeOrder852(): List<Int> = RuneTabRules.order(runeItems852(), runeFilter852, runeSort852)
-    private fun runeEquippedCount852() = runes.count { isRuneEquipped(it) }
     private fun runeSlotsUsed852(): Int = (0 until RuneForgeRules.N_SLOTS).count { runeInSlot(it) != null }
     private fun runeSlotsOpen852(): Int = (0 until RuneForgeRules.N_SLOTS).count { level >= RuneForgeRules.slotUnlock(it) }
 
@@ -7398,7 +7401,7 @@ class GameView(context: Context) : View(context) {
         if (hintPaint.measureText(d) > dw) { while (d.length > 3 && hintPaint.measureText(d + "…") > dw) d = d.dropLast(1); d += "…" }
         canvas.drawText(d, tx, r.top + 70f, hintPaint)
         hintPaint.textSize = 16f; hintPaint.color = Color.argb(170, 200, 200, 210)
-        canvas.drawText((if (on) "Equipped · tap to read or unequip" else "Tap to read and equip") + "" + rune.slots.size + (if (rune.slots.size == 1) " slot" else " slots"), tx, r.top + 96f, hintPaint)
+        canvas.drawText((if (on) "Equipped · tap to read or unequip" else "Tap to read and equip") + " · " + rune.slots.size + (if (rune.slots.size == 1) " slot" else " slots"), tx, r.top + 96f, hintPaint)
         val sellArmed = runeSellId == rune.id
         val discardArmed = runeDiscardId == rune.id
         drawRuneButton(canvas, runeSellButtonRect(r), if (sellArmed) "SELL " + rune.sellPrice + "c?" else "SELL " + rune.sellPrice + "c", Color.rgb(0xF2, 0xCC, 0x33), sellArmed)
@@ -7461,10 +7464,6 @@ class GameView(context: Context) : View(context) {
         return if (widest <= avail) 20f else max(12f, 20f * avail / widest)
     }
     private fun bpOnBar(id: String) = pbBar.any { it == id }
-    private fun bpSlotNote(id: String): String {
-        val i = pbBar.indexOfFirst { it == id }
-        return if (i >= 0) " · On potion bar slot " + (i + 1) else ""
-    }
     private fun bpPotionColor(id: String) = when (id) {
         "heal" -> Color.rgb(0xE0, 0x40, 0x50)
         "might" -> Color.rgb(0xFF, 0x90, 0x30)
@@ -7501,7 +7500,7 @@ class GameView(context: Context) : View(context) {
         body.add("Tier: " + PotionBarRules.TIER_NAMES[t] + ". Bar cooldown " + PotionBarRules.cooldown(id).toInt() + " s.")
         if (!PotionBarRules.unlocked(id, level)) body.add("Unlocks at level " + PotionBarRules.TIER_LEVEL[t] + ".")
         body.add("You carry " + count + ". Bag: " + totalPotions() + "/" + potionCapacity() + " potions.")
-        body.add("On the potion bar, drinking buys a replacement if you can afford it.")
+        body.add("On the potion bar, drinking buys a replacement if auto-buy is on, you can afford it and the bag has room.")
         if (!shop && PotionAlchemyRules.nextTierId(id) != null) body.add("Alchemy: 3 of these upgrade into 1 " + PotionAlchemyRules.label(PotionAlchemyRules.nextTierId(id)!!) + " (you have " + count + ").")   // v8.47
         val lines = toRd(MenuViewRules.plainLines(PotionBarRules.label(id), PotionBarRules.price(id).toString() + " coins each", "", body, emptyList()), Color.WHITE, 1f)
         val btns = ArrayList<MBtn>()
@@ -7509,6 +7508,9 @@ class GameView(context: Context) : View(context) {
         if (shop) btns.add(MBtn("BUY " + PotionBarRules.price(id) + "c", RUNE_GOLD, enabled = !full && coins >= PotionBarRules.price(id) && PotionBarRules.unlocked(id, level)) { pbBuy(id) })
         else {
             btns.add(MBtn("USE", CARD_GREEN) { pbDrink(id, false) })
+            btns.add(MBtn("SELL " + (PotionBarRules.price(id) / 2) + "c", RUNE_GOLD, armLabel = "SELL FOR " + (PotionBarRules.price(id) / 2) + "c?", closes = true) {   // v9.40
+                if (pbCount(id) > 0) { pbAdd(id, -1); coins += PotionBarRules.price(id) / 2; sound.play("coin"); saveGear(); savePotions(); pbSave() }
+            })
             pb847UpgradeBtn(id)?.let { btns.add(it) }   // v8.47
             pbSlotButtons(btns, id)
         }
@@ -7536,7 +7538,7 @@ class GameView(context: Context) : View(context) {
         val body = RuneViewRules.bodyPx(u)
         lines.add(RdLine("Combine scrolls", RuneViewRules.titlePx(u), Color.WHITE, true))
         lines.add(RdLine("Selected " + cbSel.size + "/3", RuneViewRules.metaPx(u), RUNE_GOLD, true, 4f * u))
-        lines.add(RdLine("Tap a scroll to select or unselect it. Pick 3 scrolls of the same rank (any kinds). You get 1 new random scroll, with a 15% chance of a higher rank. Kind (weapon, armor, shield or focus) comes from the ones used (3 same = always, 2+1 = 67/33); the enchantment is random.", body, Color.WHITE, false, 4f * u))
+        lines.add(RdLine("Tap a scroll to select or unselect it. Pick 3 scrolls of the same rank (any kinds). You get 1 new random scroll, with a 15% chance of a higher rank (rank III stays rank III). Kind (weapon, armor, shield or focus) comes from the ones used (3 same = always, 2+1 = 67/33); the enchantment is random.", body, Color.WHITE, false, 4f * u))
         if (cbSel.size == 3 && !cbReady()) lines.add(RdLine("The 3 selected scrolls must all be the same rank.", body, RUNE_RED, true, 4f * u))
         if (enchScrolls.isEmpty()) lines.add(RdLine("No scrolls.", body, Color.WHITE, false, 4f * u))
         for (i in enchScrolls.indices) {
@@ -7582,7 +7584,7 @@ class GameView(context: Context) : View(context) {
         body.add("Scroll bag: " + enchScrolls.size + "/" + EnchantRules.SCROLL_BAG_MAX + ".")
         body.add("This scroll: " + (d.ranks.getOrNull(r - 1) ?: "") + ".")
         body.add("SELL pays " + v + " coins.")
-        body.add("COMBINE: pick any 3 scrolls of the same rank (any kinds) for 1 new random scroll, with a 15% chance of a higher rank.")
+        body.add("COMBINE: pick any 3 scrolls of the same rank (any kinds) for 1 new random scroll, with a 15% chance of a higher rank (rank III stays rank III).")
         val lines = toRd(MenuViewRules.plainLines(scrollLabel(id, r), EnchantRules.scrollWord(d.kind), "", body, emptyList()), Color.WHITE, 1f)
         val btns = ArrayList<MBtn>()
         btns.add(MBtn("APPLY TO GEAR", CARD_GREEN, enabled = bpScrollTargets(idx).isNotEmpty()) { openCard("SA:" + idx, cardCtx) })   // v8.37
@@ -8112,6 +8114,8 @@ class GameView(context: Context) : View(context) {
         ArmorUpgradeRules.vitalityHp(totalEquippedArmorStat(ArmorStat.VITALITY)) +   // v8.30 armor Vitality
         giArmorAffix(GearLootRules.A_HP) +   // v8.38 affix
         (if (equippedArmor == Armor.VORTEX_PLATE) 12 else 0) +
+        (if (pieceIn(ArmorSlot.LEGS) == Armor.DRAGONSCALE_LEGGINGS) 8 else 0) + (if (pieceIn(ArmorSlot.HELM) == Armor.CROWN_OF_VALOR) 8 else 0) +
+        (if (pieceIn(ArmorSlot.LEGS) == Armor.VORTEX_GREAVES) 10 else 0) + (if (pieceIn(ArmorSlot.BOOTS) == Armor.JUGGERNAUT_SABATONS) 8 else 0) +   // v9.40 named-piece HP
         setT().maxHp   // v8.45 named sets
 
     /** Power: (STR + DEX + CON) ÷ 3, rounded down. */
@@ -8135,7 +8139,7 @@ class GameView(context: Context) : View(context) {
 
     /** AC: armor replaces the unarmored formula (8 + DEX mod
      *  + CON mod). Light armor takes the full DEX bonus,
-     *  medium caps it at +2, heavy takes none. Half your
+     *  medium takes 70% of the Dex modifier, heavy 40%. Half your
      *  Luck modifier, rounded up, is added on top of armor
      *  and shield, as is a parrying weapon's +1. */
     /** v8.36: AC can be fractional (half-point DEX/CON/Luck); shown rounded, used exactly in hit checks. */
@@ -8254,6 +8258,10 @@ class GameView(context: Context) : View(context) {
      *  up to 20 (the old "max +1 to one stat per level" limit is removed). */
     private fun spendPoint(i: Int) {
         if (banked <= 0) return
+        // v9.40: every stat at cap — a stat point converts to 100 coins instead of being unspendable
+        if ((0 until 8).all { statValue(it) >= STAT_CAP }) {
+            banked--; coins += 100; sound.play("coin"); saveProgress(); saveGear(); return
+        }
         val raised = when (i) {
             0 -> if (statStr < STAT_CAP) { statStr++; true } else false
             1 -> if (statDex < STAT_CAP) { statDex++; true } else false
@@ -8837,7 +8845,88 @@ class GameView(context: Context) : View(context) {
         MonsterType.FROST_GIANT -> "GIANT STOMP" to 0
         MonsterType.KRAKEN_HORROR -> "TENTACLE SLAM" to 0
         MonsterType.HAUNTED_BRIDE -> "BRIDE WAIL" to 1
-        else -> (c.type.label.uppercase() + " SPECIAL") to (c.type.ordinal % 4)
+        MonsterType.CUSTOMS -> "COIN SNATCH SLAM" to 0
+        MonsterType.SHARD -> "CRYSTAL SHARD BURST" to 3
+        MonsterType.HOUND -> "PRISM POUNCE" to 2
+        MonsterType.BRAWLER -> "SHOVEL SWING" to 0
+        MonsterType.RAT -> "SHARDLIGHT FLARE" to 1
+        MonsterType.DIREWOLF -> "SAVAGE LUNGE" to 2
+        MonsterType.FERALDOG -> "FRENZIED BITE" to 2
+        MonsterType.THORNHOUND -> "THORN RUSH" to 2
+        MonsterType.ASHHOUND -> "ASHEN POUNCE" to 2
+        MonsterType.SCRAPHOUND -> "SCRAP SLAM" to 0
+        MonsterType.BAT -> "SCREECHING SWARM" to 1
+        MonsterType.SKELETON -> "BONE RATTLE" to 1
+        MonsterType.SKELETON_MAGE -> "GRAVE BOLT VOLLEY" to 3
+        MonsterType.SKELETON_ARCHER -> "BONE ARROW VOLLEY" to 3
+        MonsterType.DEMON_SPIDER -> "VENOM SPIT" to 3
+        MonsterType.ZOMBIE -> "GRAVE SLAM" to 0
+        MonsterType.CORPSE_CROW -> "MURDER DIVE" to 2
+        MonsterType.GHOUL -> "PALE POUNCE" to 2
+        MonsterType.GHOST -> "CHILLING WAIL" to 1
+        MonsterType.PLAGUE_BEARER -> "PLAGUE BURST" to 0
+        MonsterType.GRAVE_DIGGER -> "SHOVEL QUAKE" to 0
+        MonsterType.BANSHEE -> "KEENING WAIL" to 1
+        MonsterType.WRAITH -> "SOUL DRAIN WAVE" to 1
+        MonsterType.VAMPIRE -> "CRIMSON DASH" to 2
+        MonsterType.BONE_COLOSSUS -> "BONE QUAKE" to 0
+        MonsterType.LICH -> "FROST NOVA" to 0
+        MonsterType.THORNMAW -> "THORN CHOMP" to 0
+        MonsterType.SAPLING -> "ROOT LASH" to 0
+        MonsterType.GRAVE_COLOSSUS -> "COLOSSUS STOMP" to 0
+        MonsterType.STORM_WYRM -> "LIGHTNING VOLLEY" to 3
+        MonsterType.SHADOW_TWIN -> "MIRROR DASH" to 2
+        MonsterType.CULTIST -> "HEX BOLT" to 3
+        MonsterType.GARGOYLE -> "STONE DIVE" to 2
+        MonsterType.WILL_O_WISP -> "WISP FLARE" to 3
+        MonsterType.BONE_HOUND -> "BONE POUNCE" to 2
+        MonsterType.GREAT_WITCH -> "HEX VOLLEY" to 3
+        MonsterType.NECROMANCER -> "SOUL BOLT VOLLEY" to 3
+        MonsterType.SPECTRAL_SERPENT -> "SPECTRAL COIL SLAM" to 0
+        MonsterType.IMP -> "HELLFIRE DART" to 3
+        MonsterType.GRIM_REAPER -> "REAPER SCYTHE ARC" to 0
+        MonsterType.LICH_KING -> "FROST CROWN NOVA" to 0
+        MonsterType.BAT_QUEEN -> "SWARM SCREECH" to 1
+        MonsterType.BONE_DRAGON -> "BONE BREATH VOLLEY" to 3
+        MonsterType.VOID_HORROR -> "VOID RUPTURE" to 0
+        MonsterType.VOID_SPAWN -> "VOID SPLAT" to 0
+        MonsterType.GRAVEYARD_RAT -> "TUNNEL BURST" to 2
+        MonsterType.CRYPT_SPIDER -> "WEB SPIT" to 3
+        MonsterType.GHOUL_HOUND -> "GRAVE POUNCE" to 2
+        MonsterType.BOG_TOAD -> "BOG SPIT" to 3
+        MonsterType.ROTTING_SCARECROW -> "STRAW SLAM" to 0
+        MonsterType.TOMB_BEETLE -> "SHELL CHARGE" to 2
+        MonsterType.MOSSY_TREANT -> "ROOT SLAM" to 0
+        MonsterType.DIRE_BEAR -> "MAULING SWIPE" to 0
+        MonsterType.SHADOW_PANTHER -> "SHADOW POUNCE" to 2
+        MonsterType.GIANT_HORNET -> "STING DIVE" to 2
+        MonsterType.SPORE_SHROOM -> "SPORE BURST" to 1
+        MonsterType.FOREST_TROLL -> "TROLL CLUB SLAM" to 0
+        MonsterType.BROODMOTHER -> "WEB VOLLEY" to 3
+        MonsterType.ELDER_TREANT -> "ANCIENT ROOT QUAKE" to 0
+        MonsterType.SPIDERLING -> "SKITTER DASH" to 2
+        MonsterType.BRIAR_SPRITE -> "BRIAR DARTS" to 3
+        MonsterType.MOSS_GOLEM -> "MOSS FIST SLAM" to 0
+        MonsterType.MOON_WOLF -> "MOONLIT LUNGE" to 2
+        MonsterType.BOG_HAG -> "BOG HEX" to 3
+        MonsterType.TIMBER_STAG -> "ANTLER CHARGE" to 2
+        MonsterType.FENRIR -> "ALPHA HOWL" to 1
+        MonsterType.BRAMBLE_QUEEN -> "BRAMBLE SNARE" to 0
+        MonsterType.MIRE_HYDRA -> "HYDRA SPIT VOLLEY" to 3
+        MonsterType.HOLLOW_KNIGHT -> "SPECTRAL CHARGE" to 2
+        MonsterType.DUSK_DRAGON -> "DUSK BREATH" to 3
+        MonsterType.FUNGAL_COLOSSUS -> "SPORE QUAKE" to 0
+        MonsterType.PYRE_TYRANT -> "PYRE SLAM" to 0
+        MonsterType.RIME_QUEEN -> "RIME NOVA" to 0
+        MonsterType.DROWNED_KING -> "DROWNING WAVE" to 1
+        MonsterType.LADY_HOLLOW -> "HOLLOW WAIL" to 1
+        MonsterType.GRAVE_TITAN -> "TITAN QUAKE" to 0
+        MonsterType.ANCIENT_TREANT -> "ELDER ROOT SLAM" to 0
+        MonsterType.PHOENIX -> "PHOENIX DIVE" to 2
+        MonsterType.GLACIER_DRAGON -> "GLACIER BREATH" to 3
+        MonsterType.LEVIATHAN -> "TIDAL SLAM" to 0
+        MonsterType.VAMPIRE_LORD -> "CRIMSON NOVA" to 0
+        else -> "FERAL SURGE" to 0   // v9.40: unreachable — every type is named above; no placeholder names
     }
     private fun genericAbility907(c: Crawler, d: Float) {
         if (c.abilCd > 0f || d > 620f || !c.aggroed) return
@@ -9359,6 +9448,16 @@ class GameView(context: Context) : View(context) {
     private var wisRegenAcc936 = 0f
     private var strRegenAcc937 = 0f
     private fun luckLoot937() = 1f + 0.005f * statLuck   // v9.37 Luck +0.5% drop chance/pt
+    /** v9.40: new-map monsters carry ~3x the HP/XP of Graveyard ones but
+     *  dropped at the same flat rates (loot/min ~1/3). Gear/rune/scroll/shard
+     *  chances are multiplied on the new maps; the Scar gets less because its
+     *  +5..+10 levels and spree scaling already stack there. Final chances
+     *  are still capped at each drop site. */
+    private fun mapLoot940(): Float = when (currentMap) {
+        ArenaMap.ASHEN_WASTES, ArenaMap.FROZEN_HOLLOW, ArenaMap.SUNKEN_RUINS, ArenaMap.HAUNTED_MANOR -> 1.75f
+        ArenaMap.THE_SCAR -> 1.5f
+        else -> 1f
+    }
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
     private var hostSpree939 = -1   // v9.39: host's room spree from "ms" (-1 = old host, use our own)
     /** v9.39: guests adopt the host's spree (it drives spawn levels); local count is the old-host fallback. */
@@ -9410,22 +9509,22 @@ class GameView(context: Context) : View(context) {
             BossSpawnRules.TWIN -> spawnTwin()
             BossSpawnRules.BROODMOTHER -> spawnBroodmother()
             BossSpawnRules.ELDER_TREANT -> spawnElderTreant()
-            BossSpawnRules.FENRIR -> spawnDfBoss(MonsterType.FENRIR, "Fenrir, the Alpha Wolf, hunts in the Dark Forest!", Color.rgb(0x99, 0xCC, 0xFF))
-            BossSpawnRules.BRAMBLE_QUEEN -> spawnDfBoss(MonsterType.BRAMBLE_QUEEN, "The Bramble Queen blooms in the Dark Forest!", Color.rgb(0xEE, 0x55, 0x88))
-            BossSpawnRules.MIRE_HYDRA -> spawnDfBoss(MonsterType.MIRE_HYDRA, "The Mire Hydra rises from the Dark Forest!", Color.rgb(0x55, 0xEE, 0x88))
-            BossSpawnRules.HOLLOW_KNIGHT -> spawnDfBoss(MonsterType.HOLLOW_KNIGHT, "The Hollow Knight stalks the Dark Forest!", Color.rgb(0x66, 0xFF, 0xDD))
-            BossSpawnRules.DUSK_DRAGON -> spawnDfBoss(MonsterType.DUSK_DRAGON, "The Dusk Dragon descends on the Dark Forest!", Color.rgb(0xBB, 0x66, 0xFF))
-            BossSpawnRules.FUNGAL_COLOSSUS -> spawnDfBoss(MonsterType.FUNGAL_COLOSSUS, "The Fungal Colossus awakens in the Dark Forest!", Color.rgb(0x55, 0xEE, 0xEE))
-            BossSpawnRules.PYRE_TYRANT -> spawnNewBoss(MonsterType.PYRE_TYRANT, "The Pyre Tyrant rises from the Ashen Wastes!", Color.rgb(0xFF, 0x8A, 0x3A))
-            BossSpawnRules.RIME_QUEEN -> spawnNewBoss(MonsterType.RIME_QUEEN, "The Rime Queen descends on the Frozen Hollow!", Color.rgb(0xB8, 0xEC, 0xFF))
-            BossSpawnRules.DROWNED_KING -> spawnNewBoss(MonsterType.DROWNED_KING, "The Drowned King surfaces in the Sunken Ruins!", Color.rgb(0x55, 0xFF, 0xE0))
-            BossSpawnRules.LADY_HOLLOW -> spawnNewBoss(MonsterType.LADY_HOLLOW, "Lady Hollow drifts through the Haunted Manor!", Color.rgb(0xC8, 0xA8, 0xFF))
-            BossSpawnRules.GRAVE_TITAN -> spawnNewBoss(MonsterType.GRAVE_TITAN, "The Grave Titan rises in the Graveyard!", Color.rgb(0xB8, 0xC8, 0x8A))
-            BossSpawnRules.ANCIENT_TREANT -> spawnNewBoss(MonsterType.ANCIENT_TREANT, "The Ancient Treant awakens in the Dark Forest!", Color.rgb(0x8A, 0xEE, 0x66))
-            BossSpawnRules.PHOENIX -> spawnNewBoss(MonsterType.PHOENIX, "The Phoenix descends on the Ashen Wastes!", Color.rgb(0xFF, 0xA8, 0x3A))
-            BossSpawnRules.GLACIER_DRAGON -> spawnNewBoss(MonsterType.GLACIER_DRAGON, "The Glacier Dragon swoops over the Frozen Hollow!", Color.rgb(0xB8, 0xEC, 0xFF))
-            BossSpawnRules.LEVIATHAN -> spawnNewBoss(MonsterType.LEVIATHAN, "The Leviathan surfaces in the Sunken Ruins!", Color.rgb(0x55, 0xE8, 0xD8))
-            BossSpawnRules.VAMPIRE_LORD -> spawnNewBoss(MonsterType.VAMPIRE_LORD, "The Vampire Lord claims the Haunted Manor!", Color.rgb(0xE8, 0x44, 0x66))
+            BossSpawnRules.FENRIR -> spawnDfBoss(MonsterType.FENRIR, "Fenrir, the Alpha Wolf, hunts!", Color.rgb(0x99, 0xCC, 0xFF))
+            BossSpawnRules.BRAMBLE_QUEEN -> spawnDfBoss(MonsterType.BRAMBLE_QUEEN, "The Bramble Queen blooms!", Color.rgb(0xEE, 0x55, 0x88))
+            BossSpawnRules.MIRE_HYDRA -> spawnDfBoss(MonsterType.MIRE_HYDRA, "The Mire Hydra rises!", Color.rgb(0x55, 0xEE, 0x88))
+            BossSpawnRules.HOLLOW_KNIGHT -> spawnDfBoss(MonsterType.HOLLOW_KNIGHT, "The Hollow Knight stalks!", Color.rgb(0x66, 0xFF, 0xDD))
+            BossSpawnRules.DUSK_DRAGON -> spawnDfBoss(MonsterType.DUSK_DRAGON, "The Dusk Dragon descends!", Color.rgb(0xBB, 0x66, 0xFF))
+            BossSpawnRules.FUNGAL_COLOSSUS -> spawnDfBoss(MonsterType.FUNGAL_COLOSSUS, "The Fungal Colossus awakens!", Color.rgb(0x55, 0xEE, 0xEE))
+            BossSpawnRules.PYRE_TYRANT -> spawnNewBoss(MonsterType.PYRE_TYRANT, "The Pyre Tyrant rises!", Color.rgb(0xFF, 0x8A, 0x3A))
+            BossSpawnRules.RIME_QUEEN -> spawnNewBoss(MonsterType.RIME_QUEEN, "The Rime Queen descends!", Color.rgb(0xB8, 0xEC, 0xFF))
+            BossSpawnRules.DROWNED_KING -> spawnNewBoss(MonsterType.DROWNED_KING, "The Drowned King surfaces!", Color.rgb(0x55, 0xFF, 0xE0))
+            BossSpawnRules.LADY_HOLLOW -> spawnNewBoss(MonsterType.LADY_HOLLOW, "Lady Hollow drifts!", Color.rgb(0xC8, 0xA8, 0xFF))
+            BossSpawnRules.GRAVE_TITAN -> spawnNewBoss(MonsterType.GRAVE_TITAN, "The Grave Titan rises!", Color.rgb(0xB8, 0xC8, 0x8A))
+            BossSpawnRules.ANCIENT_TREANT -> spawnNewBoss(MonsterType.ANCIENT_TREANT, "The Ancient Treant awakens!", Color.rgb(0x8A, 0xEE, 0x66))
+            BossSpawnRules.PHOENIX -> spawnNewBoss(MonsterType.PHOENIX, "The Phoenix descends!", Color.rgb(0xFF, 0xA8, 0x3A))
+            BossSpawnRules.GLACIER_DRAGON -> spawnNewBoss(MonsterType.GLACIER_DRAGON, "The Glacier Dragon swoops!", Color.rgb(0xB8, 0xEC, 0xFF))
+            BossSpawnRules.LEVIATHAN -> spawnNewBoss(MonsterType.LEVIATHAN, "The Leviathan surfaces!", Color.rgb(0x55, 0xE8, 0xD8))
+            BossSpawnRules.VAMPIRE_LORD -> spawnNewBoss(MonsterType.VAMPIRE_LORD, "The Vampire Lord claims the dark!", Color.rgb(0xE8, 0x44, 0x66))
         }
     }
 
@@ -11277,8 +11376,8 @@ class GameView(context: Context) : View(context) {
         c.aggroed = true; c.abilCd = 2.5f; c.abil2Cd = 5.5f; c.raiseCd = 9f
         spawnBurst(c.x, c.y, col, 40, 380f)
         spawnRing(c.x, c.y, col, 260f, 1.2f)
-        addChat(chatMsg, col)
-        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "BOSS: " + t.label.uppercase(), 2.5f, col, true))
+        addChat(chatMsg + " — here in the " + currentMap.label + "!", col)   // v9.40: borrowed bosses announce the current map
+        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "BOSS: " + t.label.uppercase() + " · " + currentMap.label, 2.5f, col, true))
         sound.play("levelup", 0.9f)
     }
 
@@ -11327,8 +11426,10 @@ class GameView(context: Context) : View(context) {
         c.aggroed = true; c.abilCd = 2.5f; c.abil2Cd = 5.5f; c.raiseCd = 9f
         spawnBurst(c.x, c.y, col, 36, 360f)
         spawnRing(c.x, c.y, col, 240f, 1.2f)
-        addChat(chatMsg + " (" + lm.name + ")", col)
-        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "BOSS: " + t.label.uppercase() + "" + lm.name, 2.5f, col, true))
+        // v9.40: on a borrowed map announce that map, not the Dark Forest landmark
+        val where940 = if (currentMap == ArenaMap.DARK_FOREST) lm.name else currentMap.label
+        addChat(chatMsg + " (" + where940 + ")", col)
+        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "BOSS: " + t.label.uppercase() + " · " + where940, 2.5f, col, true))
         sound.play("levelup", 0.9f)
     }
 
@@ -12127,9 +12228,13 @@ class GameView(context: Context) : View(context) {
         if (gameMode != GameMode.PVM) return   // v8.13
         val lv = ColossusRules.level(highestHeroLevel())
         var gx = -1f; var gy = -1f
-        for ((tx, ty) in ColossusRules.GRAVEYARD_TILES) {
-            val x = tx * TILE + TILE / 2f; val y = ty * TILE + TILE / 2f
-            if (!solidAt(x, y)) { gx = x; gy = y; break }
+        if (currentMap == ArenaMap.GRAVEYARD) {
+            for ((tx, ty) in ColossusRules.GRAVEYARD_TILES) {
+                val x = tx * TILE + TILE / 2f; val y = ty * TILE + TILE / 2f
+                if (!solidAt(x, y)) { gx = x; gy = y; break }
+            }
+        } else {   // v9.40: borrowed Colossus (e.g. The Scar) spawns on a valid spot of the current map
+            val (rx, ry) = randomSpawn(); val (wx, wy) = pushOutWalls(rx, ry, CRAWLER_R); gx = wx; gy = wy
         }
         val c = if (gx > 0f) spawnCrawler(MonsterType.GRAVE_COLOSSUS, gx, gy, lv) else spawnCrawler(MonsterType.GRAVE_COLOSSUS, lvl = lv)
         if (gx > 0f) { c.x = gx; c.y = gy; c.spawnX = gx; c.spawnY = gy; c.wanderX = gx; c.wanderY = gy }
@@ -12138,7 +12243,7 @@ class GameView(context: Context) : View(context) {
         c.abilCd = 2f; c.abil2Cd = 3f; c.raiseCd = 6f
         spawnBurst(c.x, c.y, BONE_C, 34, 380f); spawnRing(c.x, c.y, GRAVE_GLOW, 240f, 1.2f)
         netText(FloatText(c.x, c.y - 190f, "THE STONE COLOSSUS WAKES", 2.5f, BONE_C, true))
-        addChat("The Stone Colossus rises in the graveyard! Follow the arrow under its bar.", BONE_C)
+        addChat("The Stone Colossus rises in the " + currentMap.label + "! Follow the arrow under its bar.", BONE_C)   // v9.40 current map
         sound.play("rattle", 1f, 0.4f)
     }
 
@@ -13291,11 +13396,12 @@ class GameView(context: Context) : View(context) {
     private fun attackSpeedCut(): Float {
         val g = pieceIn(ArmorSlot.GLOVES)
         return EnchantRules.swiftCut(ench("SWIFT")) + (if (g == null) 0f else ArmorRules.glovesHaste(g.weight, armorLevel(g))) +
+            (if (g == Armor.ASSASSIN_GRIPS) 0.03f else if (g == Armor.WYRMHIDE_GAUNTLETS) 0.02f else 0f) +   // v9.40 named gloves
             (1..3).map { ArmorRules.setAttack(it, setCount(it)) }.sum() + setT().attackSpeedPct / 100f
     }
     private fun moveBonus(): Float {
         val b = pieceIn(ArmorSlot.BOOTS)
-        val runic = if (b == Armor.RUNIC_BOOTS) 0.005f else 0f
+        val runic = (if (b == Armor.RUNIC_BOOTS) 0.005f else 0f) + (if (b == Armor.SILENT_STRIDERS) 0.02f else 0f) + (if (pieceIn(ArmorSlot.LEGS) == Armor.STALKER_LEGGINGS) 0.02f else 0f)   // v9.40 named pieces
         return (EnchantRules.fleetMult(ench("FLEET")) - 1f) + (if (b == null) 0f else ArmorRules.bootsSpeed(b.weight, armorLevel(b))) +
             runic + ArmorUpgradeRules.agilityMoveBonus(totalEquippedArmorStat(ArmorStat.AGILITY)) +
             (1..3).map { ArmorRules.setMove(it, setCount(it)) }.sum() +
@@ -13304,7 +13410,7 @@ class GameView(context: Context) : View(context) {
     private fun pctText(f: Float) = ArmorRules.fmtPm(Math.round(f * 1000f))
     /** What a non-chest piece does at a level, for the gear rows. */
     private fun pieceStat(a: Armor, lv: Int): String = when (a.slot) {
-        ArmorSlot.HELM -> "+1 AC" + ArmorRules.fmtPm(ArmorRules.helmGlancePm(a.weight, lv)) + " GLANCE"
+        ArmorSlot.HELM -> "+1 AC · " + ArmorRules.fmtPm(ArmorRules.helmGlancePm(a.weight, lv)) + " GLANCE"
         ArmorSlot.GLOVES -> "+" + pctText(ArmorRules.glovesHaste(a.weight, lv)) + " ATK SPD"
         ArmorSlot.LEGS -> "+1 AC · +" + ArmorRules.legsHp(a.weight, lv) + " HP"
         ArmorSlot.BOOTS -> "+" + pctText(ArmorRules.bootsSpeed(a.weight, lv)) + " SPEED"
@@ -13312,7 +13418,7 @@ class GameView(context: Context) : View(context) {
         else -> ""
     }
     /** "Leather 3/6 (+6% move speed) · Chain 0/6 · Plate 1/6". */
-    private fun setProgressText(): String = (1..3).joinToString("") { w ->
+    private fun setProgressText(): String = (1..3).joinToString(" · ") { w ->
         val c = setCount(w)
         ArmorRules.setName(w) + " " + c + "/6" + when {
             c >= 5 -> " (" + ArmorRules.setText(w, 3) + "; " + ArmorRules.setText(w, 5) + ")"
@@ -13320,11 +13426,7 @@ class GameView(context: Context) : View(context) {
             else -> ""
         }
     }
-    private fun namedSetShort(): String = ArmorSetRules.SETS.mapNotNull { d -> val n = setT().count(d.id); if (n >= 2) "" + d.title + " " + n + "/6" else null }.joinToString("")
-    private fun setShort(): String = (1..3).filter { setCount(it) > 0 }
-        .joinToString(", ") { ArmorRules.setName(it) + " " + setCount(it) + "/6" }.ifEmpty { "none" }
     private fun armorRowsAll(): List<Armor?> = listOf<Armor?>(null) + Armor.values().filter { it.slot.ordinal == armorPick }
-    private fun ownedArmorRows(): List<Armor?> = listOf<Armor?>(null) + Armor.values().filter { it.slot.ordinal == armorPick && isOwnedArmor(it) }
     /** The slot picker: the first row of every armor list. */
     private fun drawArmorChips(canvas: Canvas, r: RectF) {
         val n = ArmorSlot.values().size
@@ -13464,7 +13566,7 @@ class GameView(context: Context) : View(context) {
     private fun scrollLabel(id: String, r: Int) = EnchantRules.scrollWord(EnchantRules.byId(id)?.kind) + ": " + enchLabel(id, r)
     private fun keyName(key0: String): String {
         val gi = giOfKey(key0)
-        if (gi != null) return giLabel(gi) + "" + GearLootRules.rarityName(gi.rarity)
+        if (gi != null) return giLabel(gi) + " (" + GearLootRules.rarityName(gi.rarity) + ")"
         val key = key0
         if (key.startsWith("W:")) return runCatching { weaponName(Weapon.valueOf(key.substring(2))) }.getOrDefault(key)
         return runCatching { armorName(Armor.valueOf(key.substring(2))) }.getOrDefault(key)
@@ -13477,7 +13579,7 @@ class GameView(context: Context) : View(context) {
     /** "Keen II, Frost I" for gear rows ("" when none). */
     private fun enchPrefix(key: String): String {
         val l = itemEnchants(key)
-        return if (l.isEmpty()) "" else l.joinToString(", ") { enchLabel(it.first, it.second) } + ""
+        return if (l.isEmpty()) "" else l.joinToString(", ") { enchLabel(it.first, it.second) } + " · "
     }
     /** Rank of an enchantment on your equipped gear (0 = none). */
     private fun ench(id: String): Int {
@@ -13499,6 +13601,15 @@ class GameView(context: Context) : View(context) {
     }
     /** v9.39: the weapon whose package (enchants/element/infusion/legendary) the current hit uses. */
     private fun hitWeapon939(): Weapon = if (offhandActive917) (offhand917 ?: heldWeapon()) else heldWeapon()
+    /** v9.40: flat per-hit bonuses (stat, mastery, enchant/element/infusion
+     *  riders, affixes) scale with weapon cooldown against a 0.45s reference
+     *  (the Longsword), so their DPS contribution is roughly speed-neutral:
+     *  a 0.28s Storm Wand gets x0.62 of each flat bonus, a 0.65s Greatsword
+     *  x1.44. Before, flat bonuses made fast weapons dominate (Storm Wand
+     *  ~83 DPS vs Greatsword ~44 at the same build). Base weapon damage is
+     *  NOT scaled — slow weapons still hit harder per swing. */
+    private fun speedScale940(w: Weapon): Float = (w.cooldown / 0.45f).coerceIn(0.5f, 1.6f)
+    private fun flat940(w: Weapon, v: Int): Int = if (v == 0) 0 else (v * speedScale940(w)).roundToInt()
     private fun enchHitRank939(id: String): Int = enchWeapon939(hitWeapon939(), id)
     private fun myWeaponTint(): Int = weapon?.let { w -> itemEnchants(gearKey(w)).firstOrNull()?.let { EnchantRules.byId(it.first)?.color } } ?: 0
     private fun myArmorTint(): Int {
@@ -13574,11 +13685,11 @@ class GameView(context: Context) : View(context) {
     /** A monster's enchant scroll drop (2.5% a kill; 15% of them rank II). */
     private fun dropScroll(x: Float, y: Float, force: Boolean = false) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (!force && Random.nextFloat() >= min(0.12f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928) * luckLoot937()) return   // v9.37 Luck loot
+        if (!force && Random.nextFloat() >= min(0.30f, min(0.18f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.12->0.18, new-map loot
         val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
         val r = when {
-            Random.nextFloat() < min(0.20f, 0.01f * steps928) -> 3
-            Random.nextFloat() < min(0.60f, EnchantRules.SCROLL_RANK2_CHANCE + 0.03f * steps928) -> 2
+            Random.nextFloat() < min(0.35f, 0.01f * steps928) -> 3   // v9.40: rank-III spree cap raised
+            Random.nextFloat() < min(0.75f, EnchantRules.SCROLL_RANK2_CHANCE + 0.03f * steps928) -> 2   // v9.40
             else -> 1
         }
         groundScrolls.add(GroundScroll(x, y, EnchantRules.GROUND_LIFE, EnchantRules.encode(d.id, r), Random.nextFloat() * 6.28f))
@@ -14141,13 +14252,13 @@ class GameView(context: Context) : View(context) {
     /** A monster's gear drop, at the kill spot (3% a kill). */
     private fun dropGear(x: Float, y: Float, force: Boolean = false, bonus: Int = 0, baseLv: Int = level, tier: Int = if (bonus > 0) 2 else 0) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (!force && Random.nextFloat() >= min(0.15f, GearRules.DROP_CHANCE + 0.005f * steps928) * luckLoot937()) return   // v9.37 Luck loot
-        val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus + min(5, steps928 / 2))   // v7.63 boss bonus + v9.28 spree level bonus (still capped)
+        if (!force && Random.nextFloat() >= min(0.38f, min(0.22f, GearRules.DROP_CHANCE + 0.005f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.15->0.22, new-map loot
+        val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus + min(5, steps928 / 2) + min(5, steps928 / 10))   // v9.40: spree level bonus keeps growing to +10 at 250 kills (dropLevel still caps at the Smith max)
         val ws = Weapon.values()
         val armors = Armor.values().filter { !it.isNone }
         val k = Random.nextInt(ws.size + armors.size)
         groundGear.add(
-            giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier + (if (steps928 >= 25) 2 else if (steps928 >= 10) 1 else 0))   // v9.28 spree rarity tier
+            giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier + (if (steps928 >= 50) 3 else if (steps928 >= 25) 2 else if (steps928 >= 10) 1 else 0))   // v9.40: third spree rarity tier at 250 kills
         )
         while (groundGear.size > GearRules.GROUND_MAX) groundGear.removeAt(0)
     }
@@ -14176,7 +14287,7 @@ class GameView(context: Context) : View(context) {
         if (isW) ownedWeapons.add(w!!.name) else ownedArmor.add(a!!.name)
         val label2 = if (giIsSet(inst)) ArmorSetRules.displayName(inst.setId, (a?.label ?: "")) + lvTag(inst.level) else label
         val msg = GearLootRules.rarityName(inst.rarity).uppercase() + (if (giIsSet(inst)) " · SET" else "") + ": " + label2 + (if (copies > 0) " (copy " + (copies + 1) + ")" else "") +
-            (if (inst.affixes.isNotEmpty()) "" + giAffixSummary(inst) else "")
+            (if (inst.affixes.isNotEmpty()) " · " + giAffixSummary(inst) else "")
         sound.play("levelup", 0.6f)
         netText(FloatText(g.x, g.y - 50f, msg, 1.8f, if (giIsSet(inst)) SET_GREEN else col, true))
         spawnBurst(g.x, g.y, col, 12, 220f)
@@ -14382,7 +14493,6 @@ class GameView(context: Context) : View(context) {
         val top = armoryListTop() + i * crateRowH849() - armoryScrollY
         return RectF(p.left + 24f, top, p.right - 24f, top + crateRowH849() - 10f)
     }
-    private fun crateIsTab849() = menuTab == 1 && (armoryTab == 0 || armoryTab == 1)
 
     private fun crateArmorPool849(): List<Armor> = Armor.values().filter { !it.isNone }
     private fun crateWeaponPool849(): List<Weapon> = Weapon.values().toList()
@@ -14431,7 +14541,7 @@ class GameView(context: Context) : View(context) {
         val bagTxt = (if (armor) "Armor " else "Weapons ") + giCount(!armor) + "/" + (if (armor) GearLootRules.BAG_ARMOR else GearLootRules.BAG_WEAPONS)
         if (g == null) {
             lines.add(RdLine(if (crateRevealSold849) "Sold. Your coins are in your purse." else "This item is no longer in your bag.", RuneViewRules.bodyPx(u), Color.rgb(0xE0, 0xE4, 0xF0), false))
-            lines.add(RdLine(coins.toString() + " coins" + bagTxt, RuneViewRules.bodyPx(u), RUNE_GOLD, true, 6f * u))
+            lines.add(RdLine(coins.toString() + " coins · " + bagTxt, RuneViewRules.bodyPx(u), RUNE_GOLD, true, 6f * u))
             btns.add(MBtn("ROLL AGAIN (" + price + "c)", RUNE_GOLD, enabled = coins >= price && !giBagFull(!armor)) { crateOpen849(grade, armor)?.let { cardKey = "CR:" + it.id + ":" + grade + ":" + (if (armor) 1 else 0); cardScroll = 0f } })
             return MCard(CrateRules.name(grade), CrateRules.name(grade).uppercase() + " REWARD", CrateRules.color(grade), lines, btns)
         }
@@ -14442,7 +14552,7 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine(giSetLabel(g) + lvTag(g.level), RuneViewRules.titlePx(u), col, true, 6f * u))
         if (g.level > 0) lines.add(RdLine("Pre-forged by the Vortex: Blacksmith +" + g.level, RuneViewRules.bodyPx(u), MenuUiArt.CYAN_ARCANE, true, 4f * u))
         val w = giWeaponOf(g); val a = giArmorOf(g)
-        if (w != null) lines.add(RdLine("Base damage " + w.dmg + "" + kindWord(w.kind) + "" + attackStyle(w), RuneViewRules.bodyPx(u), Color.rgb(0xE0, 0xE4, 0xF0), false, 6f * u))
+        if (w != null) lines.add(RdLine("Base damage " + w.dmg + " · " + kindWord(w.kind) + " · " + attackStyle(w), RuneViewRules.bodyPx(u), Color.rgb(0xE0, 0xE4, 0xF0), false, 6f * u))
         if (a != null) lines.add(RdLine((if (a.focus) "Off hand focus" else a.slot.label) + " · " + armorWeightWord(a) + " · " + armorDisplayAc(a) + reqTag854(GearReqRules.armorReqs(a.name)), RuneViewRules.bodyPx(u), Color.rgb(0xE0, 0xE4, 0xF0), false, 6f * u))
         if (g.affixes.isEmpty()) lines.add(RdLine("Rolled bonuses: none", RuneViewRules.bodyPx(u), Color.rgb(0xA0, 0xA0, 0xB0), false, 6f * u))
         else {
@@ -14455,7 +14565,7 @@ class GameView(context: Context) : View(context) {
             lines.add(RdLine(d.title + " (" + n + "/6 equipped)", RuneViewRules.bodyPx(u), SET_GREEN, true, 6f * u))
             for ((need, txt) in ArmorSetRules.bonusLines(g.setId)) lines.add(RdLine("(" + need + ") " + txt, RuneViewRules.bodyPx(u), if (n >= need) SET_GREEN else Color.rgb(0x88, 0x88, 0x96), false, 3f * u))
         }
-        lines.add(RdLine(coins.toString() + " coins" + bagTxt + " · sell value " + giSellValue(g) + "c", RuneViewRules.metaPx(u), RUNE_GOLD, false, 8f * u))
+        lines.add(RdLine(coins.toString() + " coins · " + bagTxt + " · sell value " + giSellValue(g) + "c", RuneViewRules.metaPx(u), RUNE_GOLD, false, 8f * u))
         val eq = giIsEquipped(g)
         val lock = if (w != null) (if (weaponLocked(w) && w != weapon) weaponLockReason(w) else "") else if (a != null && armorLocked(a)) armorLockReason(a) else ""
         if (eq) btns.add(MBtn("EQUIPPED", RUNE_GOLD, enabled = false) {})
@@ -14494,7 +14604,7 @@ class GameView(context: Context) : View(context) {
         val tx = r.left + 150f
         hintPaint.textAlign = Paint.Align.LEFT
         hintPaint.textSize = 30f; hintPaint.color = if (can) col else Color.argb(150, 200, 200, 210)
-        canvas.drawText((if (armor) "Armor" else "Weapon") + CrateRules.name(grade), tx, r.top + 42f, hintPaint)
+        canvas.drawText((if (armor) "Armor " else "Weapon ") + CrateRules.name(grade), tx, r.top + 42f, hintPaint)
         hintPaint.textSize = 19f; hintPaint.color = Color.argb(225, 225, 225, 235)
         canvas.drawText(CrateRules.oddsSummary(grade, armor), tx, r.top + 72f, hintPaint)
         hintPaint.textSize = 17f; hintPaint.color = Color.argb(170, 200, 200, 210)
@@ -15096,10 +15206,10 @@ class GameView(context: Context) : View(context) {
     /** A monster's rune drop, at the kill spot. */
     private fun dropRune(x: Float, y: Float) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (Random.nextFloat() >= min(0.25f, RuneRules.DROP_CHANCE + 0.0075f * steps928) * luckLoot937()) return   // v9.37 Luck loot
+        if (Random.nextFloat() >= min(0.55f, min(0.35f, RuneRules.DROP_CHANCE + 0.0075f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.25->0.35, new-map loot
         // v9.28: higher effective level (bigger bonuses) and extra rolls, keep the best total
         var rune = RuneRules.roll(RuneRules.rollKind(), level + steps928 * 2, own = heroClass?.name) ?: return
-        repeat(min(3, steps928 / 10)) {
+        repeat(min(5, steps928 / 10)) {   // v9.40: extra rune rolls keep growing to 250 kills
             val alt = RuneRules.roll(rune.kind, level + steps928 * 2, own = heroClass?.name)
             if (alt != null && alt.slots.sumOf { it.bonus } > rune.slots.sumOf { it.bonus }) rune = alt
         }
@@ -15309,7 +15419,7 @@ class GameView(context: Context) : View(context) {
         val out = ArrayList<RdLine>()
         val on = isRuneEquipped(r)
         out.add(RdLine(r.name, RuneViewRules.titlePx(u), r.tier.color, true))
-        out.add(RdLine(r.tier.label + "" + r.kind.label + " rune" + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
+        out.add(RdLine(r.tier.label + " " + r.kind.label + " rune · " + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         out.add(RdLine("Total bonus +" + r.totalBonus + " · sells for " + r.sellPrice + " coins · salvage " + r.salvageDust + " dust", RuneViewRules.metaPx(u), RUNE_GOLD, false, 2f * u))
         if (r.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), RuneForgeRules.MYTHIC_COLOR, true, 10f * u))
         if (r.kind == RuneKind.CLASS) out.add(RdLine(r.cls.lowercase().replaceFirstChar { it.uppercase() } + " class rune, works for any class.", RuneViewRules.bodyPx(u), Color.rgb(0xE8, 0xC2, 0x3A), false, 8f * u))
@@ -15436,7 +15546,7 @@ class GameView(context: Context) : View(context) {
     private fun weaponCard(w: Weapon, u: Float): MCard {
         val owned = isOwnedWeapon(w); val equipped = w == weapon; val locked = weaponLocked(w)
         val lv = weaponLevel(w)
-        val effDmg = gearDmg(w, WeaponUpgradeRules.applyDamage(w.dmg, weaponStatEff(w, WeaponStat.DAMAGE)))
+        val effDmg = gearDmg(w, WeaponUpgradeRules.applyDamage(w.dmg, weaponStatEff(w, WeaponStat.DAMAGE))) + flat940(w, weaponStatMod(w) + WeaponMastery917.dmgBonus(effMasteryLv917(w.kind)))   // v9.40: estimated hit incl. stat + mastery
         val effRng = WeaponUpgradeRules.applyRange(w.range, weaponStatEff(w, WeaponStat.RANGE))
         val effCd = WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED))
         val info = MenuViewRules.WInfo(traitsOf(w), weaponName(w), kindWord(w.kind), w.desc, effDmg, effRng, w.sweepDeg, effCd, w.price, owned, equipped,
@@ -15571,7 +15681,13 @@ class GameView(context: Context) : View(context) {
         val lines = toRd(MenuViewRules.plainLines(p.label, if (shop) potionPrice(p).toString() + " coins each" else "OWNED x" + count, "", body, notes), Color.WHITE, u)
         val btns = ArrayList<MBtn>()
         if (shop) btns.add(MBtn("BUY " + potionPrice(p) + "c", RUNE_GOLD, enabled = !full && coins >= potionPrice(p)) { buyPotion(p) })
-        else { btns.add(MBtn("USE", CARD_GREEN, enabled = !(p == Potion.HEAL && heroHp >= maxHp())) { usePotion(p) }); pbSlotButtons(btns, p.id) }   // v8.01
+        else {
+            btns.add(MBtn("USE", CARD_GREEN, enabled = !(p == Potion.HEAL && heroHp >= maxHp())) { usePotion(p) })
+            btns.add(MBtn("SELL " + (p.price / 2) + "c", RUNE_GOLD, armLabel = "SELL FOR " + (p.price / 2) + "c?", closes = true) {   // v9.40 base potions can be sold
+                if (potionCount(p) > 0) { pbAdd(p.id, -1); coins += p.price / 2; sound.play("coin"); saveGear(); savePotions(); pbSave() }
+            })
+            pbSlotButtons(btns, p.id)
+        }   // v8.01
         return MCard(p.label, "ITEM DETAILS", Color.rgb(0x6A, 0xB0, 0xE0), lines, btns)
     }
 
@@ -15737,20 +15853,20 @@ class GameView(context: Context) : View(context) {
     val effect: String
     val equipped: Boolean
     if (item is Weapon) {
-        key = gearKey(item); lv = if (gi != null) gi.level else weaponLevel(item); price = item.price; name = if (gi != null) giLabel(gi) + "" + GearLootRules.rarityName(gi.rarity) else weaponName(item)
+        key = gearKey(item); lv = if (gi != null) gi.level else weaponLevel(item); price = item.price; name = if (gi != null) giLabel(gi) + " (" + GearLootRules.rarityName(gi.rarity) + ")" else weaponName(item)
         equipped = if (gi != null) giIsEquipped(gi) else item == weapon
         val hit = weaponHitPreview(item)
         effect = if (lv < GearRules.maxLevel(level)) "Damage " + GearRules.weaponDamage(hit, lv) + " → " + GearRules.weaponDamage(hit, lv + 1)
             else "Damage " + GearRules.weaponDamage(hit, lv)
     } else {
         val a = item as Armor
-        key = gearKey(a); lv = if (gi != null) gi.level else armorLevel(a); price = a.price; name = if (gi != null) giLabel(gi) + "" + GearLootRules.rarityName(gi.rarity) else armorName(a)
+        key = gearKey(a); lv = if (gi != null) gi.level else armorLevel(a); price = a.price; name = if (gi != null) giLabel(gi) + " (" + GearLootRules.rarityName(gi.rarity) + ")" else armorName(a)
         equipped = if (gi != null) giIsEquipped(gi) else isEquippedArmor(a)
         val bNow = ArmorRules.fmtPm(ArmorRules.itemBlockPm(a.weight, lv, a.isShield && !a.focus))
         val hasPerk = a.slot != ArmorSlot.CHEST && a.slot != ArmorSlot.SHIELD
         effect = if (a.focus) focusSmithText(lv) else if (lv < GearRules.maxLevel(level)) (if (lv >= GearRules.MAX_LEVEL) "+1 max HP" + (if ((lv + 1 - GearRules.MAX_LEVEL) % ArmorRules.OVER_AC_EVERY == 0) ", +1 AC (all pieces: +" + ArmorRules.OVER_AC_CAP + " max)" else "") + " · block " + bNow + " (max)" else "Block " + bNow + " → " + ArmorRules.fmtPm(ArmorRules.itemBlockPm(a.weight, lv + 1, a.isShield && !a.focus)) +
                 (if (hasPerk) " · next: " + pieceStat(a, lv + 1) else ""))
-            else "Block " + bNow + (if (hasPerk) "" + pieceStat(a, lv) else "")
+            else "Block " + bNow + (if (hasPerk) " · " + pieceStat(a, lv) else "")
     }
     val maxed = lv >= GearRules.maxLevel(level)
     val slotsNow = GearRules.slots(lv)
@@ -15758,7 +15874,7 @@ class GameView(context: Context) : View(context) {
     val keyOut = if (gi != null) "I:" + gi.id else key
     val slotPart = if (!maxed && GearRules.slots(lv + 1) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
         else "Enchant slots: " + slotsNow
-    val desc = effect + "" + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
+    val desc = effect + " · " + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
     val cost = if (maxed) 0 else GearRules.upgradeCost(price, lv + 1)
         return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost)
     }
@@ -16150,7 +16266,7 @@ class GameView(context: Context) : View(context) {
         val parts = ArrayList<String>()
         if (r.isMythic) parts.add("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic])
         if (r.kind == RuneKind.CLASS) parts.add(r.cls.lowercase().replaceFirstChar { it.uppercase() } + " class rune, works for any class")
-        return if (parts.isEmpty()) "" else parts.joinToString("") + ""
+        return if (parts.isEmpty()) "" else parts.joinToString(" · ") + " · "
     }
     /** Element riders on a weapon hit: Holy x2 on the undead, Frost may slow; a spark of the main element. */
     private fun runeElemRiders(c: Crawler): Int {
@@ -16300,7 +16416,7 @@ class GameView(context: Context) : View(context) {
                         val armed = forgeSalvageId == rune.id
                         val sv = rune.salvageDust
                         drawRunePanelRow(canvas, r, rune.name, rune.tier.color,
-                            rune.tier.label + " " + rune.kind.label + (if (isRuneEquipped(rune)) " · EQUIPPED" else "") + "" + runeSlotsDesc(rune),
+                            rune.tier.label + " " + rune.kind.label + (if (isRuneEquipped(rune)) " · EQUIPPED" else "") + " · " + runeSlotsDesc(rune),
                             if (picked) "PICKED" else "PICK", RUNE_VIOLET, picked, if (armed) "SALVAGE?" else "SALVAGE +$sv", RUNE_RED, armed, rune.id == forgeWorkId)
                     } else drawRuneBagRow(canvas, r, rune)
                 }
@@ -16475,7 +16591,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** One line about each slot, with the cap it gives. */
-    private fun runeSlotsDesc(r: Rune): String = runeHeadDesc(r) + r.slots.joinToString("") {
+    private fun runeSlotsDesc(r: Rune): String = runeHeadDesc(r) + r.slots.joinToString(" · ") {
         val pw = runePowerPm()
         val eb = RuneForgeRules.scaled(it.bonus, pw)   // v7.71: what this slot gives at your level
         val now = if (pw < RuneForgeRules.POWER_FULL) " [now +${eb}]" else ""
@@ -17444,7 +17560,7 @@ class GameView(context: Context) : View(context) {
     /** Evasion: a hit that would have landed is dodged. */
     private fun evaded(): Boolean {
         var ch = PassiveRules.evasionChance(passiveSkillLv(SkillType.EVASION))
-        val agiDodge = ArmorUpgradeRules.agilityDodgeChance(totalEquippedArmorStat(ArmorStat.AGILITY)) + (if (equippedArmor == Armor.SHADOW_TUNIC) 0.04f else 0f) + setT().dodgePct / 100f +
+        val agiDodge = ArmorUpgradeRules.agilityDodgeChance(totalEquippedArmorStat(ArmorStat.AGILITY)) + (if (equippedArmor == Armor.SHADOW_TUNIC) 0.04f else 0f) + (if (pieceIn(ArmorSlot.HELM) == Armor.SHADOW_HOOD) 0.03f else 0f) + (if (pieceIn(ArmorSlot.CLOAK) == Armor.PHANTOM_CLOAK) 0.03f else 0f) + setT().dodgePct / 100f +   // v9.40 named-piece dodge
             (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(effArmorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
         if (agiDodge > 0f) ch = 1f - (1f - ch) * (1f - agiDodge.coerceAtMost(0.50f))
         if (pbHasteT > 0f) ch = 1f - (1f - ch) * (1f - PotionBarRules.evadeChance(pbHasteTier))   // v8.04 Evasion potion
@@ -18457,7 +18573,9 @@ class GameView(context: Context) : View(context) {
             val resPct = (ArmorUpgradeRules.resistanceCutPct(totalEquippedArmorStat(ArmorStat.RESISTANCE)) + giArmorAffix(GearLootRules.A_RESIST) +   // v8.38 affix
                 (if (equippedArmor == Armor.DRAGONSCALE_MAIL) 10 else 0) +
                 (if (pieceIn(ArmorSlot.CLOAK) == Armor.EMBER_CLOAK) 10 else 0) +
-                (if (equippedShield == Armor.MIRROR_SHIELD) 15 else 0) + setT().resistPct).coerceAtMost(65)
+                (if (equippedShield == Armor.MIRROR_SHIELD) 15 else 0) +
+                (if (pieceIn(ArmorSlot.HELM) == Armor.DRAGONSCALE_HELM) 5 else 0) + (if (pieceIn(ArmorSlot.BOOTS) == Armor.DRAGONSCALE_BOOTS) 5 else 0) +
+                (if (pieceIn(ArmorSlot.CLOAK) == Armor.AEGIS_CLOAK) 5 else 0) + setT().resistPct).coerceAtMost(65)   // v9.40 named-piece resist
             if (resPct > 0 && dmg > 1) dmg = max(1, (dmg * (100 - resPct) + 50) / 100)
         }
         // v8.01 resist potions
@@ -26287,12 +26405,12 @@ class GameView(context: Context) : View(context) {
         if (!crit && die + statModValue + statModR(statLuck) + blessBonus() + accHit + classHit < targetAc) return null
         // On a crit, the dice roll twice and flat mods once.
         val base = max(1, (WeaponUpgradeRules.applyDamage(w.dmg, dmgLv) * dmgScale).toInt())
-        val stat = (statModValue * statScale).toInt()
+        val stat = (flat940(w, statModValue) * statScale).toInt()   // v9.40 speed-scaled flat bonus
         // Potion of Might: +2 damage, once per attack
         // even on a crit, halved on a half-damage hit.
-        val might = if (mightT > 0f) max(1, (CasterRules.mightBonus(level) * dmgScale).toInt()) else 0   // v7.94: +2, then +1 per 4 levels
+        val might = if (mightT > 0f) max(1, (flat940(w, CasterRules.mightBonus(level)) * dmgScale).toInt()) else 0   // v7.94; v9.40 speed-scaled
         // Cinder-touched: +1d4 fire damage on every hit.
-        val fire = EnchantRules.cinderDmg(enchWeapon939(w, "CINDER")).let { if (it > 0) max(1, (it * dmgScale).toInt()) else 0 }   // v7.55 Cinder I-III; v9.39 off-hand's own
+        val fire = EnchantRules.cinderDmg(enchWeapon939(w, "CINDER")).let { if (it > 0) max(1, (flat940(w, it) * dmgScale).toInt()) else 0 }   // v7.55; v9.40 speed-scaled
         // Power Strike: your next attack hits harder —
         // the bonus is spent on this hit.
         val strike = if (powerStrikeBonus > 0) max(1, (powerStrikeBonus * dmgScale).toInt()) else 0
@@ -26301,7 +26419,7 @@ class GameView(context: Context) : View(context) {
         // raging. The bonus is set by the Rage skill
         // (2 + 1 per 2 levels) and lasts until the
         // rage timer runs out.
-        val rage = if (berserkT > 0f) max(1, (rageBonus * dmgScale).toInt()) else 0
+        val rage = if (berserkT > 0f) max(1, (flat940(w, rageBonus) * dmgScale).toInt()) else 0   // v9.40 speed-scaled
         val dmgPreCrit = if (crit) base * 2 + stat + might + fire + strike + rage else base + stat + might + fire + strike + rage
         val dmg0 = if (crit && critPwLv > 0) dmgPreCrit + WeaponUpgradeRules.critPowerAdd(dmgPreCrit, critPwLv) else dmgPreCrit
         // v7.54: the weapon's level, +5% a level (rounded up).
@@ -26316,12 +26434,12 @@ class GameView(context: Context) : View(context) {
         }
         var dmg917 = dmg0 + elemAdd + critAdd
         if (inSwing917 && (w == weapon || offhandActive917)) {
-            dmg917 += WeaponMastery917.dmgBonus(effMasteryLv917(w.kind))
+            dmg917 += flat940(w, WeaponMastery917.dmgBonus(effMasteryLv917(w.kind)))   // v9.40 speed-scaled mastery damage
             dmg917 = max(1, (dmg917 * WeaponMastery917.comboMult(swingCombo917)).toInt())
             if (swingSpecial917 && !offhandActive917) dmg917 = max(1, (dmg917 * WeaponMastery917.specialMult(effMasteryLv917(w.kind))).toInt())
             if (offhandActive917) dmg917 = max(1, dmg917 / 2)
         }
-        val dmg = gearDmg(w, dmg917) + (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + (if (!w.ranged || true) setT().weaponDamage else 0)   // v8.38 affix; v8.45 Vanguard
+        val dmg = gearDmg(w, dmg917) + flat940(w, (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + setT().weaponDamage + (if (pieceIn(ArmorSlot.GLOVES) == Armor.TITAN_GAUNTLETS) 2 else 0))   // v8.38 affix; v8.45 Vanguard; v9.40 speed-scaled
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
         // v7.37: the damageCrawler call that follows is a
@@ -26389,7 +26507,7 @@ class GameView(context: Context) : View(context) {
         // Your weapon's enchantments are yours alone —
         // summoned skeletons' hits (ally) skip them.
         // v7.55: Doomblade, Headsman, Holy and Brutal (ranked, weapon hits).
-        if (enchHit) totalDmg += enchHitBonus(c)
+        if (enchHit) totalDmg += flat940(hitWeapon939(), enchHitBonus(c))   // v9.40 speed-scaled enchant riders
         if (enchHit && runeElemHit) totalDmg += runeElemRiders(c)   // v7.69
         if (!ally) { runeElemHit = false; runeHolyAdd = 0 }
         // Junk Armor (Scrap Hound, when hit by a metal
@@ -26937,7 +27055,7 @@ class GameView(context: Context) : View(context) {
     /** Elemental on-hit + legendary crit effect. Returns bonus damage. */
     private fun elementHit917(c: Crawler, dmg: Int, crit: Boolean, w: Weapon = heldWeapon()): Int {
         val el = element917(w)   // v9.39: the hitting weapon's element (off-hand included)
-        var bonus = max(1, dmg / 5)
+        var bonus = max(1, flat940(w, dmg / 5))   // v9.40: rider scaled by weapon speed (dmg already includes flat bonuses, so this also trims fast-weapon rider DPS)
         spawnBurst(c.x, c.y - 20f, el.color, 8, 200f)
         when (el.name) {
             "Ember" -> { c.bleedT = max(c.bleedT, 2f); c.bleedLv = max(c.bleedLv, 2) }
@@ -27027,7 +27145,7 @@ class GameView(context: Context) : View(context) {
     private fun maybeDropShard925(c: Crawler) {
         val boss = isAnyBoss(c.type.name)
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        val chance = (if (boss) min(0.75f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.10f, Shards925.DROP_CHANCE + 0.002f * steps928)) * luckLoot937()   // v9.37 Luck loot
+        val chance = min(0.95f, (if (boss) min(0.90f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.16f, Shards925.DROP_CHANCE + 0.002f * steps928)) * luckLoot937() * mapLoot940())   // v9.40: spree caps raised (boss 0.75->0.90, ordinary 0.10->0.16), new-map loot, hard cap 95%
         if (Random.nextFloat() >= chance) return
         val aff = Shards925.roll()
         groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f))
@@ -27047,7 +27165,7 @@ class GameView(context: Context) : View(context) {
     private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean, w: Weapon? = weapon): Int {
         val aff0 = w?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) } ?: return 0   // v9.39: hitting weapon's infusion
         val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
-        var bonus = max(1, dmg / 4) + level / 4
+        var bonus = max(1, flat940(w ?: heldWeapon(), dmg / 4 + level / 4))   // v9.40 speed-scaled infusion rider
         spawnBurst(c.x, c.y - 20f, aff.color, 10, 240f)
         when (aff.name) {
             "Ember" -> { c.bleedT = max(c.bleedT, 3f); c.bleedLv = max(c.bleedLv, 3) }
@@ -31190,7 +31308,7 @@ class GameView(context: Context) : View(context) {
             if (hx0 + rowHintPaint.measureText(ht) <= room) canvas.drawText(ht, hx0, r.top + 40f, rowHintPaint)
         }
         shopDescPaint.color = if (locked) Color.argb(105, 190, 200, 220) else Color.argb(210, 205, 214, 232)
-        val fullDesc = if (locked && lockReason.isNotEmpty()) desc + "" + lockReason else desc
+        val fullDesc = if (locked && lockReason.isNotEmpty()) desc + " · " + lockReason else desc
         val chevW = if (chev) shopDescPaint.measureText(MenuViewRules.CHEV) else 0f
         val pillReserve = if (priceLabel.isNotEmpty()) max(160f, shopPricePaint.measureText(priceLabel) + 48f) else 150f
         val shownDesc = ellipsize(shopDescPaint, fullDesc, r.width() - 28f - pillReserve - chevW) + (if (chev) MenuViewRules.CHEV else "")
@@ -31972,7 +32090,7 @@ class GameView(context: Context) : View(context) {
                 when {
                     armoryTab == 2 && enchNote.isNotEmpty() -> "$coins coins · $enchNote"
                     armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · more slots at +3, +6, +9" else "")
-                    armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + "" + setProgressText()   // v8.49
+                    armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · " + setProgressText()   // v8.49
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
                     armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"
                     armoryTab != 3 -> "$coins coins"
@@ -32148,8 +32266,8 @@ class GameView(context: Context) : View(context) {
                 // Levels held back by a missing rune.
                 // v7.45: off-class cap = 5 + rune bonuses.
                 val onClass = spellOnClass(s.ordinal)
-                val sleeping = if (isApprentice) "Apprentice · max Lv$cap" + (if (lv > cap) "Lv $lv learned — put its rune back on" else "")
-                    else if (!onClass) "Off-class · max Lv$cap" + (if (lv > cap) "Lv $lv learned — put its rune back on" else "")
+                val sleeping = if (isApprentice) "Apprentice · max Lv$cap" + (if (lv > cap) " · Lv $lv learned — put its rune back on" else "")
+                    else if (!onClass) "Off-class · max Lv$cap" + (if (lv > cap) " · Lv $lv learned — put its rune back on" else "")
                     else if (lv > cap) "Lv $lv learned — put its rune back on" else ""
                 // v7.33: passives show PASSIVE, no cost, and
                 // what they do at the current level.
@@ -32189,11 +32307,11 @@ class GameView(context: Context) : View(context) {
                 val costText = if (s.passive) "PASSIVE" else listOfNotNull(
                     if (s.powerCost > 0) "${fmtCost(skillCostNow(s))} Power" else null,
                     if (cdNow > 0f) "${cdLabel(cdNow)}s cooldown" else null
-                ).joinToString("")
+                 ).joinToString(" · ")
                 val equipped = skillEquipped(s.ordinal)
                 val onClass = skillOnClass(s.ordinal)
-                val sleeping = if (isApprentice) "Apprentice · max Lv$cap" + (if (lv > cap) "Lv $lv learned — put its rune back on" else "")
-                    else if (!onClass) "Off-class · max Lv$cap" + (if (lv > cap) "Lv $lv learned — put its rune back on" else "")
+                val sleeping = if (isApprentice) "Apprentice · max Lv$cap" + (if (lv > cap) " · Lv $lv learned — put its rune back on" else "")
+                    else if (!onClass) "Off-class · max Lv$cap" + (if (lv > cap) " · Lv $lv learned — put its rune back on" else "")
                     else if (lv > cap) "Lv $lv learned — put its rune back on" else ""
                 val lvText = skillLevelText(s, max(1, eff))
                 val tagK = if (isApprentice) "Apprentice max Lv$cap" else if (!onClass) "Off-class max Lv$cap" else ""
@@ -35233,10 +35351,10 @@ class GameView(context: Context) : View(context) {
         return when (i) {
             0 -> "Melee dmg & saves " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 +" + fmtPool(0.05f * inv) + " Power regen/s"
             1 -> "AC " + signedHalf(m) + " (less in heavy) \u00b7 dodge +" + fmtPool(min(8f, 0.4f * inv)) + "% \u00b7 Power +" + fmtPool(inv / 3f)
-            2 -> "+" + (inv * CON_HP_PER_POINT) + " max HP \u00b7 +" + fmtPool(0.15f * inv) + " HP regen/s \u00b7 AC " + signedHalf(m) + " unarmored only"
+            2 -> "+" + (inv * CON_HP_PER_POINT) + " max HP \u00b7 +" + fmtPool(0.15f * inv) + " HP regen/s \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 AC " + signedHalf(m) + " unarmored only"   // v9.40 CON Power pool shown
             3 -> "Spell dmg (shared w/ CHA) " + signedHalf(m) + " \u00b7 -" + min(20, inv) + "% Magic cost \u00b7 Magic +" + fmtPool(inv / 3f)
-            4 -> "Magic AC " + signedHalf(m) + " \u00b7 +" + fmtPool(0.1f * inv) + " Magic regen/s \u00b7 heals " + signedHalf(m)
-            5 -> "Magic weapons & Cleric " + signedHalf(m) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% spell cooldown"
+            4 -> "Magic AC " + signedHalf(m) + " \u00b7 +" + fmtPool(0.1f * inv) + " Magic regen/s \u00b7 Magic +" + fmtPool(inv / 3f) + " \u00b7 heals " + signedHalf(m)   // v9.40 WIS Magic pool shown
+            5 -> "Spell dmg (shared w/ INT) + magic weapons " + signedHalf(m) + " \u00b7 Magic +" + fmtPool(inv / 3f) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% spell cooldown"   // v9.40 CHA spell damage + Magic pool shown
             6 -> "Crit " + Math.round(luckCritChance() * 1000f) / 10f + "% \u00b7 AC " + signedHalf(m * 0.6f) + " \u00b7 +" + fmtPool(0.5f * inv) + "% loot"
             else -> "Speed " + fmtHalf(30f + 2.5f * m) + " ft \u00b7 finesse " + signedHalf(m) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% skill cooldown"
         }
@@ -35481,7 +35599,7 @@ class GameView(context: Context) : View(context) {
             val eff = stat853Effect(i) + "  \u00b7  mod " + signedHalf(statModF(sv))
             st853Draw(canvas, eff, tx, blkTop + blkH * 0.84f, min(17f, r.height() * 0.20f), Color.rgb(0xD8, 0xD0, 0xC0), Paint.Align.LEFT, tw, false)
             // +1
-            drawStat853Btn(canvas, one, if (sv >= STAT_CAP) "MAX" else "+1", canSpend)
+            drawStat853Btn(canvas, one, if (sv >= STAT_CAP) (if (banked > 0 && (0 until 8).all { statValue(it) >= STAT_CAP }) "100c" else "MAX") else "+1", canSpend || (sv >= STAT_CAP && banked > 0 && (0 until 8).all { statValue(it) >= STAT_CAP }))   // v9.40 all-maxed points convert
             if (five) {
                 val f = statPlus5Rect(i)
                 drawStat853Btn(canvas, f, "+5", banked >= 5 && sv < STAT_CAP)
@@ -38842,6 +38960,9 @@ class GameView(context: Context) : View(context) {
                             if (pbSlot >= 0) {
                                 val pid801 = pbBar[pbSlot]
                                 if (pid801.isNotEmpty()) pbDrink(pid801, true)
+                                else {   // v9.40: empty "+" slot opens the potion belt instead of swallowing the tap
+                                    sound.play("click"); menuTab = 2; backpackTab = 2; menuOpen = true
+                                }
                                 return true
                             }
                             // Spell and skill buttons.

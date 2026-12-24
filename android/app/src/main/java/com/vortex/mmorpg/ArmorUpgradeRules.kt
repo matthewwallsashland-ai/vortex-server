@@ -92,10 +92,10 @@ object ArmorUpgradeRules {
     /** Total elemental & magic damage reduction percent from equipped RESISTANCE levels (+3% per lv, capped at 60%). */
     fun resistanceCutPct(totalLv: Int): Int = min(MAX_TOTAL_RESIST_PCT, max(0, totalLv))
 
-    /** Bonus move speed fraction from total equipped AGILITY levels (+1.5% per lv, capped at +35%). */
+    /** Bonus move speed fraction from total equipped AGILITY levels (+0.3% per lv, capped). */
     fun agilityMoveBonus(totalLv: Int): Float = min(MAX_TOTAL_MOVE, max(0, totalLv) * 0.003f)
 
-    /** Bonus dodge chance from total equipped AGILITY levels (+1.5% per lv, capped at 45%). */
+    /** Bonus dodge chance from total equipped AGILITY levels (+0.6% per lv, capped). */
     fun agilityDodgeChance(totalLv: Int): Float = min(MAX_TOTAL_DODGE, max(0, totalLv) * 0.006f)
 
     fun statLvText(spent: Int, rune: Int): String {
@@ -117,7 +117,7 @@ object ArmorUpgradeRules {
             ArmorStat.REGEN -> "+${"%.2f".format(hpRegenPerSec(lv))} HP/s, +${"%.2f".format(magicRegenPerSec(lv))} Magic/s"
             ArmorStat.RESISTANCE -> "-${resistanceCutPct(lv)}% magic/elem dmg"
             ArmorStat.MAGIC_DEFENSE -> "+${magicDefenseAc(lv)} Magic AC"
-            ArmorStat.AGILITY -> "+${"%.1f".format(lv * 0.6f)}% speed & dodge"
+            ArmorStat.AGILITY -> "+${"%.1f".format(min(MAX_TOTAL_MOVE * 100f, lv * 0.3f))}% speed, +${"%.1f".format(min(MAX_TOTAL_DODGE * 100f, lv * 0.6f))}% dodge"   // v9.40: was 0.6% for both (speed overstated 2x), caps shown
         }
     }
 

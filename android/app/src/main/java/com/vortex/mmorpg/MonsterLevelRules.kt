@@ -114,8 +114,11 @@ object MonsterLevelRules {
         lv == 4 -> 0.85
         lv == 5 -> 0.92
         lv <= 9 -> 1.0
-        lv <= 14 -> 1.15
-        lv <= 19 -> 1.30
+        // v9.40: late steps ramp over 5 levels instead of jumping 13-15%
+        // at Lv10/15/20 (same values reached at Lv14/19/24).
+        lv <= 14 -> 1.0 + 0.03 * (lv - 9)
+        lv <= 19 -> 1.15 + 0.03 * (lv - 14)
+        lv <= 24 -> 1.30 + 0.03 * (lv - 19)
         else -> 1.45
     }
     fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv)
@@ -125,7 +128,8 @@ object MonsterLevelRules {
     fun dmgEaseFactor(lv: Int): Double = when {
         lv <= 5 -> easeFactor(lv)
         lv <= 9 -> 1.0
-        lv <= 14 -> 1.05
+        lv <= 14 -> 1.0 + 0.01 * (lv - 9)    // v9.40 ramped, was a step at Lv10
+        lv <= 19 -> 1.05 + 0.01 * (lv - 14)  // v9.40 ramped, was a step at Lv15
         else -> 1.10
     }
     fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * dmgEaseFactor(lv)
