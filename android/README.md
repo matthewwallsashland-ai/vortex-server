@@ -1333,3 +1333,6 @@ Found it: boss/special damage was level-scaled TWICE (mdmg() into hurtHero(), wh
 
 ## v9.35 — CON HP regen
 +0.15 HP/s per Constitution point.
+
+## v9.36 — WIS Magic regen, CHA spell cooldowns
+Wisdom regens +0.1 Magic/s per point. Charisma reduces spell cooldowns 1.5% per point, capped at -30% (skills unchanged).

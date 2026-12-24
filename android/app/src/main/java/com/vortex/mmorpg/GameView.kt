@@ -3573,8 +3573,8 @@ class GameView(context: Context) : View(context) {
 
     private val statNames = arrayOf("STR", "DEX", "CON", "INT", "WIS", "CHA", "Luck", "Grace")
     private val statDescs = arrayOf(
-        "heavy melee, bows & Power", "AC in all armor & Power", "+5 max HP per pt & Power", "spell damage & Magic",
-        "+0.5 Magic AC per pt (+10 at 20), spells roll vs Magic AC, saves & heals", "magic weapons, Cleric & Magic", "+1.5% crit per pt (35% at 20), accuracy & AC", "+2.5 ft speed per Grace mod, finesse dmg"
+        "heavy melee, bows & Power", "AC in all armor & Power", "+5 max HP & +0.15 HP regen/s per pt, Power", "spell damage & Magic",
+        "+0.5 Magic AC per pt, +0.1 Magic regen/s per pt, saves & heals", "magic weapons, Cleric & Magic, -1.5% spell cooldown per pt (cap -30%)", "+1.5% crit per pt (35% at 20), accuracy & AC", "+2.5 ft speed per Grace mod, finesse dmg"
     )
 
     // Room 1's centre, on open floor (resetRun overwrites
@@ -9252,6 +9252,7 @@ class GameView(context: Context) : View(context) {
 
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
     private var conRegenAcc935 = 0f
+    private var wisRegenAcc936 = 0f
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
     /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
     private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927 / 5 else 0
@@ -13556,6 +13557,11 @@ class GameView(context: Context) : View(context) {
             conRegenAcc935 += dt * 0.15f * statCon
             if (conRegenAcc935 >= 1f) { val h = conRegenAcc935.toInt(); conRegenAcc935 -= h; heroHp = min(maxHp(), heroHp + h) }
         } else conRegenAcc935 = 0f
+        // v9.36 WIS regen: +0.1 Magic/s per WIS point
+        if (!dead && heroHp > 0 && curMagic < magicPool() && statWis > 0) {
+            wisRegenAcc936 += dt * 0.1f * statWis
+            if (wisRegenAcc936 >= 1f) { val m = wisRegenAcc936.toInt(); wisRegenAcc936 -= m; curMagic = min(magicPool(), curMagic + m) }
+        } else wisRegenAcc936 = 0f
         // A spark off the enchanted weapon now and then (shared with friends).
         val tint = myWeaponTint()
         if (tint != 0 && !dead) {
@@ -25499,7 +25505,7 @@ class GameView(context: Context) : View(context) {
         val lv = effSpellLevel(s.ordinal)
         if (lv <= 0 || s.passive) return
         // v7.53: still cooling down - refused (the button shows the seconds left).
-        val spellCdTime = SpellCooldownRules.cooldown(s, lv) * (1f - EnchantRules.quickenedCut(ench("QUICKENED")))   // v8.10 Quickened
+        val spellCdTime = SpellCooldownRules.cooldown(s, lv) * (1f - EnchantRules.quickenedCut(ench("QUICKENED"))) * (1f - min(0.30f, 0.015f * statCha))   // v8.10 Quickened, v9.36 CHA -1.5%/pt cap -30%
         if (spellCdTime > 0f && spellCd[s.ordinal] > 0f) return
         // Targeted spells need a monster — do not spend
         // Magic when there is nothing to hit.
