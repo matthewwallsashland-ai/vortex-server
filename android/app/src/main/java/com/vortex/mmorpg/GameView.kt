@@ -37863,6 +37863,8 @@ class GameView(context: Context) : View(context) {
                 netMonLooks(c, fx)
             }
         }
+        // v9.33 kills first: full/gone removal below would delete the monster before XP/loot
+        o.optJSONArray("k")?.let { k -> for (i in 0 until k.length()) k.optJSONArray(i)?.let { netGuestKill(it) } }
         if (full) {
             val gone = crawlers.filter { it.nid !in seen }
             for (c in gone) { crawlers.remove(c); netMons.remove(c.nid) }
@@ -37870,7 +37872,6 @@ class GameView(context: Context) : View(context) {
         o.optJSONArray("g")?.let { g ->
             for (i in 0 until g.length()) { val id = g.optInt(i); netFind(id)?.let { crawlers.remove(it) }; netMons.remove(id) }
         }
-        o.optJSONArray("k")?.let { k -> for (i in 0 until k.length()) k.optJSONArray(i)?.let { netGuestKill(it) } }
         o.optJSONArray("fb")?.let { fb ->
             for (i in 0 until fb.length()) {
                 val e = fb.optJSONArray(i) ?: continue
