@@ -276,7 +276,24 @@ object RuneForgeRules {
         Runeword("JUGGERNAUT", "Juggernaut", "Any", listOf("A:GUARD", "A:VITALITY", "A:WARDING"),
             "Guard, vitality and warding as one.", "+3% max HP, -2% damage taken", listOf(X_HPPM to 30, KitRules.B_CUT to 20)),
         Runeword("ARCANIST", "Arcanist", "Apprentice", listOf("S:MAGIC_MISSILE", "S:ARCANE_FLOW", "C:ANY"),
-            "The first spell, the flow, and a rune of your calling.", "6% chance a spell is free and ready again, +3 Magic", listOf(X_ECHO to 60, KitRules.B_MAGIC to 3))
+            "The first spell, the flow, and a rune of your calling.", "6% chance a spell is free and ready again, +3 Magic", listOf(X_ECHO to 60, KitRules.B_MAGIC to 3)),
+        // v9.44 — runewords for the v9.43 spells and skills (all 24 covered, three to a word).
+        Runeword("RIFTCALLER", "Riftcaller", "Any", listOf("S:VOID_RIFT", "S:TIME_FRACTURE", "K:VOID_STEP_STRIKE"),
+            "Rift, fracture and the step between.", "+8% spell damage, +3% dodge", listOf(KitRules.B_SPELL to 80, KitRules.B_DODGE to 30)),
+        Runeword("SHARDFALL", "Shardfall", "Any", listOf("S:SHARD_STORM", "S:GLASS_SHATTER", "K:ARROW_RAIN"),
+            "Shards, glass and arrows, all falling.", "+6% damage, +8% ranged weapon damage", listOf(KitRules.B_DMG to 60, KitRules.B_RANGED to 80)),
+        Runeword("HOLLOW_CROWN", "Hollow Crown", "Any", listOf("S:HOLLOW_GRASP", "S:BLOOD_NOVA", "K:SOUL_CLEAVE"),
+            "The King's grasp, your blood, their souls.", "weapon hits heal 1.5%, +5% damage", listOf(KitRules.B_LEECH to 15, KitRules.B_DMG to 50)),
+        Runeword("STAR_OATH", "Star Oath", "Any", listOf("S:STARFALL", "S:OATHBREAKER", "K:AEGIS_CHARGE"),
+            "Stars fall on oathbreakers behind the aegis.", "+12% damage to undead, -3% damage taken", listOf(KitRules.B_UNDEAD to 120, KitRules.B_CUT to 30)),
+        Runeword("PHOENIX_THORN", "Phoenix Thorn", "Any", listOf("S:PHOENIX_REBIRTH", "S:THORN_MAZE", "K:CRIMSON_RUSH"),
+            "Burn, root, and rush back crimson.", "+15% healing, +3% max HP", listOf(KitRules.B_HEAL to 150, X_HPPM to 30)),
+        Runeword("FROST_CROWN", "Frost Crown", "Any", listOf("S:GLACIER_PRISON", "S:STORM_CROWN", "K:STORM_DANCE"),
+            "A prison of ice under a crown of storm.", "spells have a 15% chance to chain to a second monster for half damage", listOf(X_CHAIN to 150)),
+        Runeword("TITAN_WALL", "Titan Wall", "Any", listOf("K:TITAN_LEAP", "K:EARTHSHATTER", "K:PHALANX_WALL"),
+            "Leap like a titan, shatter earth, become the wall.", "+6% max HP, -3% damage taken", listOf(X_HPPM to 60, KitRules.B_CUT to 30)),
+        Runeword("VIPER_HUNT", "Viper Hunt", "Any", listOf("K:SHADOW_EXECUTION", "K:VIPER_DANCE", "K:HUNTERS_VOLLEY"),
+            "Execute from shadow, dance with vipers, loose the volley.", "critical hits +30% damage, +6% attack speed", listOf(X_CRIT to 300, KitRules.B_ATKSPD to 60))
     )
     fun word(id: String) = WORDS.firstOrNull { it.id == id }
     fun activeWords(tokens: Set<String>): List<Runeword> = WORDS.filter { w -> w.req.all { it in tokens } }

@@ -1357,3 +1357,6 @@ Radiant Mend, Renew and Mend Ally scale with WIS + CHA (higher full, lower half,
 
 ## v9.43 — 12 new spells + 12 new skills
 Spells: Void Rift, Shard Storm, Hollow King's Grasp, Starfall, Blood Nova, Time Fracture, Phoenix Rebirth, Glacier Prison, Thorn Maze, Storm Crown, Oathbreaker, Glass Shatter. Skills: Titan Leap, Arrow Rain, Soul Cleave, Shadow Execution, Aegis Charge, Crimson Rush, Storm Dance, Earthshatter, Viper Dance, Phalanx Wall, Hunter's Volley, Void Step Strike. All with scaling labels.
+
+## v9.44 — New spells/skills in runes
+The 12 v9.43 spells and 12 skills are in the rune pools (Spell/Skill/Combo drops, forge reroll, fuse and Mythic rolls all draw from the full spell/skill lists), so runes can raise their levels like any other ability. Eight new runewords (Riftcaller, Shardfall, Hollow Crown, Star Oath, Phoenix Thorn, Frost Crown, Titan Wall, Viper Hunt) cover all 24 new abilities, three to a word.
