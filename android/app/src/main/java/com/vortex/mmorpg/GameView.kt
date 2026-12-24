@@ -4544,6 +4544,8 @@ class GameView(context: Context) : View(context) {
     private fun saveAll() {
         saveGear()
         saveProgress()
+        savePotions()   // v9.38: potions were never in the autosave — counts reverted on close
+        pbSave()        // v9.38: potion bar / mixes / auto modes too
     }
 
     private fun resetRun() {
@@ -4706,7 +4708,7 @@ class GameView(context: Context) : View(context) {
         coins -= price
         pbAdd(id, 1)
         sound.play("buy")
-        saveGear(); pbSave()
+        saveGear(); savePotions(); pbSave()   // v9.38 both potion savers
     }
 
     /** Drink potion [id]. Returns false if nothing happened. [bar] = from the potion bar (auto-buys a replacement). */
@@ -5659,7 +5661,7 @@ class GameView(context: Context) : View(context) {
                 if (!g.isWeapon && legendaryArmorPiece919 == g.itemName) { legendaryArmor919 = ""; legendaryArmorPiece919 = "" }
             }
         }
-        saveGear(); pbSave()
+        saveGear(); savePotions(); pbSave()   // v9.38 traded potions (incl. old heal/might/swift/stone) must persist
         addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + gaveShards + " shards, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + gotShards + " shards, " + tradeTheirs.coins + "c.", CARD_GREEN)
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))
         sound.play("levelup", 0.8f)
@@ -6436,7 +6438,7 @@ class GameView(context: Context) : View(context) {
         pbAdd(id, -3); pbAdd(nx, 1)
         sound.play("levelup", 0.7f)
         pb847Say("Upgraded 3 " + PotionAlchemyRules.label(id) + " into 1 " + PotionAlchemyRules.label(nx) + "!")
-        pbSave(); return true
+        pbSave(); savePotions(); return true   // v9.38 both potion savers
     }
     private fun pb847Brew(a: String, b: String): Boolean {
         if (!PotionAlchemyRules.canMix(a, b) || pbCount(a) <= 0 || pbCount(b) <= 0) { sound.play("error"); return false }
@@ -6453,7 +6455,7 @@ class GameView(context: Context) : View(context) {
         for (i in pbBar.indices) if (pbBar[i] == id && pbCount(id) <= 0) pbBar[i] = ""
         sound.play("coin")
         pb847Say("Sold " + PotionAlchemyRules.mixName(id) + " for " + v + " coins.")
-        pbSave(); saveGear()
+        pbSave(); saveGear(); savePotions()   // v9.38 both potion savers
     }
     private fun pb847Buyable(id: String) = id.isNotEmpty() && !PotionAlchemyRules.isMix(id) && PotionBarRules.unlocked(id, level)
     private fun pb847RefillPlan(): Pair<Int, Int> {
@@ -9435,6 +9437,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun graveTry() {
+        if (currentMap != ArenaMap.GRAVEYARD) return   // v9.38: graves are Graveyard-only (was leaking onto every non-Forest map)
         val target = targetMonsterCount()
         val pend = graves.indices.count { graveCrack[it] > 0f }
         val gAlive = crawlers.count { it.fromGrave } + pend
@@ -9530,7 +9533,7 @@ class GameView(context: Context) : View(context) {
             p.tick -= dt
             if (p.tick <= 0f) { p.tick = UndeadRules.PLAGUE_TICK; if (host) plagueTick(p) }
         }
-        if (currentMap != ArenaMap.DARK_FOREST) for (i in graves.indices) {   // v8.15: Graveyard-only graves
+        if (currentMap == ArenaMap.GRAVEYARD) for (i in graves.indices) {   // v9.38: Graveyard-only graves (was: every map except Dark Forest)
             if (graveCd[i] > 0f) graveCd[i] -= dt
             if (graveCrack[i] > 0f) {
                 graveCrack[i] -= dt
@@ -9621,7 +9624,7 @@ class GameView(context: Context) : View(context) {
 
     /** v7.83 host/solo, every frame in the arena: a random timer spawns the set-piece bosses (SpawnPlan). */
     private fun setBossTick(dt: Float) {
-        if (currentMap == ArenaMap.DARK_FOREST) return   // v8.16: Graveyard-only set-piece bosses stay in Graveyard
+        if (currentMap != ArenaMap.GRAVEYARD) return   // v9.38: Graveyard-only set-piece bosses stay in Graveyard (was: every map except Dark Forest)
         setBossRunT += dt
         val heroes = bossHeroPoints()
         // an ignored boss fades away after 6 minutes, once nobody is near it
@@ -11151,7 +11154,9 @@ class GameView(context: Context) : View(context) {
             dfBoss817Tick(c, dt)
         }
         if (c.type == MonsterType.PYRE_TYRANT || c.type == MonsterType.RIME_QUEEN ||
-            c.type == MonsterType.DROWNED_KING || c.type == MonsterType.LADY_HOLLOW) newBossTick(c, dt)
+            c.type == MonsterType.DROWNED_KING || c.type == MonsterType.LADY_HOLLOW ||
+            c.type == MonsterType.GRAVE_TITAN || c.type == MonsterType.ANCIENT_TREANT || c.type == MonsterType.PHOENIX ||
+            c.type == MonsterType.GLACIER_DRAGON || c.type == MonsterType.LEVIATHAN || c.type == MonsterType.VAMPIRE_LORD) newBossTick(c, dt)   // v9.38: the v9.08 six had no boss AI (bite suppressed, no tick)
     }
 
     /** v8.76: spawn a new-map boss at the arena centre. */
@@ -14649,7 +14654,7 @@ class GameView(context: Context) : View(context) {
             Potion.STONE -> potionStone++
         }
         saveGear()
-        savePotions()
+        savePotions(); pbSave()   // v9.38 both potion savers
     }
 
     /** A potion's price. */
@@ -14693,7 +14698,7 @@ class GameView(context: Context) : View(context) {
                 stoneT = 20f
             }
         }
-        savePotions()
+        savePotions(); pbSave()   // v9.38 both potion savers
         // A green-gold sparkle where you drink it.
         spawnBurst(hx, hz, Color.rgb(0x80, 0xE0, 0x80), 14, 200f)
         spawnRing(hx, hz, Color.rgb(0xF2, 0xCC, 0x33), 120f)
@@ -26271,7 +26276,7 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
-            netGuestHit(c, totalDmg, crit, fromX, fromY, knockMult, area)
+            netGuestHit(c, totalDmg, crit, fromX, fromY, knockMult, area, weaponKill918)   // v9.38: tell the host if this was a weapon hit
             if (envenom) applyPoison(c)
             return
         }
@@ -26320,7 +26325,7 @@ class GameView(context: Context) : View(context) {
         undeadOnHit(c)   // v7.57 scatter, bat form, bones rise
         if (c.hp <= 0 && crawlers.remove(c)) {
             // v7.50: tell the room (everyone in the arena shares the XP).
-            netOnKill(c)
+            netOnKill(c, weaponKill918 || (ally && netHitWeapon918))   // v9.38: guests credit mastery/legendaries like the host
             if (c === hexTarget) hexJump(c.x, c.y)
             poofs.add(Poof(c.x, c.y, 0f))
             // v7.47: a corpse, Plague spreads, Soul Harvest.
@@ -37399,6 +37404,7 @@ class GameView(context: Context) : View(context) {
     private val netTaunter = HashMap<Int, String>()
     private var netProxy: RemotePlayer? = null
     private var netHitFrom = ""
+    private var netHitWeapon918 = false   // v9.38: the guest hit being applied was a weapon hit
     private var netHitVuln = true   // v7.68
     /** v7.68: Divine Bubbles seen on other players (target id -> until), from the caster's "63". */
     private val netBubbleSeen = HashMap<String, Float>()
@@ -37610,6 +37616,7 @@ class GameView(context: Context) : View(context) {
             if (c.hp <= 0) continue
             val dmg = e.optInt(1).coerceIn(0, 99_999_999)
             netHitFrom = from
+            netHitWeapon918 = e.optInt(7, 0) == 1   // v9.38 (older guests send no flag: treated as not-a-weapon-kill)
             netMuteText = true   // v7.52: the guest's own number arrives with its visuals
             // area = true: the guest already applied its own Hex and the
             // bat rule; ally = true: the host's weapon perks don't apply.
@@ -37617,6 +37624,7 @@ class GameView(context: Context) : View(context) {
                 knockMult = e.optInt(6, 10) / 10f, area = true, ally = true)
             netMuteText = false
             netHitFrom = ""
+            netHitWeapon918 = false   // v9.38
         }
         netHitVuln = true
     }
@@ -37641,9 +37649,11 @@ class GameView(context: Context) : View(context) {
         }
     }
 
-    private fun netOnKill(c: Crawler) {
+    private fun netOnKill(c: Crawler, weaponKill: Boolean = false) {
         if (!netHost() || c.nid == 0 || remotes.isEmpty()) return
-        netKills.put(JSONArray().put(c.nid).put(c.x.roundToInt()).put(c.y.roundToInt()).put(netHitFrom.ifEmpty { online.myId }))
+        // v9.38: index 4 = weapon kill, index 5 = coins this monster stole (older guests ignore both)
+        netKills.put(JSONArray().put(c.nid).put(c.x.roundToInt()).put(c.y.roundToInt()).put(netHitFrom.ifEmpty { online.myId })
+            .put(if (weaponKill) 1 else 0).put(c.stolen.coerceAtLeast(0)))
     }
 
     private fun netRecVfx(kind: Int, x: Float, y: Float, color: Int, a: Int, b: Float) {
@@ -37808,9 +37818,10 @@ class GameView(context: Context) : View(context) {
     }
 
     /** Guest: one of our hits on a host monster. Shown at once, applied by the host. */
-    private fun netGuestHit(c: Crawler, dmg: Int, crit: Boolean, fromX: Float, fromY: Float, knockMult: Float, area: Boolean) {
+    private fun netGuestHit(c: Crawler, dmg: Int, crit: Boolean, fromX: Float, fromY: Float, knockMult: Float, area: Boolean, weaponHit: Boolean = false) {
         if (c.nid != 0 && netHits.length() < 64) netHits.put(JSONArray().put(c.nid).put(dmg).put(if (crit) 1 else 0)
-            .put(if (area) 1 else 0).put(fromX.roundToInt()).put(fromY.roundToInt()).put((knockMult * 10f).roundToInt()))
+            .put(if (area) 1 else 0).put(fromX.roundToInt()).put(fromY.roundToInt()).put((knockMult * 10f).roundToInt())
+            .put(if (weaponHit) 1 else 0))   // v9.38 index 7: weapon hit (older hosts ignore it)
         netMons[c.nid]?.let { it.pred += dmg; it.predT = time }
         c.hp -= dmg
         c.flash = time
@@ -37938,15 +37949,25 @@ class GameView(context: Context) : View(context) {
         sound.play("death", 0.8f)
         onV747Kill(c)
         kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
-        if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || e.optString(3) == online.myId) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
+        val killerMine938 = e.optString(3) == online.myId
+        if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || killerMine938) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
+        // v9.38: mirror the host kill block — guests never earned mastery/legendaries/potion drops.
+        // Weapon mastery + legendary roll only on the killer's own weapon kill (index 4; an older
+        // host sends no flag, so the killer's kill counts as a weapon kill, as before this fix).
+        val weaponKill938 = if (e.length() > 4) e.optInt(4) == 1 else killerMine938
+        if (killerMine938 && weaponKill938) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }
+        if (killerMine938) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
+            if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
         val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
-        coinPiles.add(CoinPile(c.x, c.y, drop))
+        val stolen938 = if (e.length() > 5) e.optInt(5).coerceAtLeast(0) else c.stolen.coerceAtLeast(0)   // v9.38: stolen coins come back in the pile, like the host's
+        coinPiles.add(CoinPile(c.x, c.y, drop + stolen938))
         dropRune(c.x + 36f, c.y + 10f)
         dropMythic(c)   // v7.69
         // v7.54: and now and then a piece of gear.
         dropGear(c.x - 36f, c.y + 10f)
         dropScroll(c.x, c.y + 40f)   // v7.55
         maybeDropShard925(c)   // v9.25 raw shard (guest rolls its own)
+        pb847MonsterDrop(c)   // v9.38 potion drops (guest rolls its own, like the other loot)
         medLoot(c)   // v7.83 (a guest rolls its own loot)
         if (c.type == MonsterType.LICH) lichLoot(c)   // v7.57
         if (c.type == MonsterType.THORNMAW) plantLoot(c)   // v7.63

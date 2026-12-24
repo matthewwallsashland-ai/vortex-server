@@ -20,12 +20,13 @@ object BossTier {
     const val BONUS = 2
 
     /** HP of a boss at its lowest levels, as a share of the usual curve (grows to 1.0 by RAMP_TO). */
-    val LOW_HP = doubleArrayOf(1.0, 0.2872, 0.2106, 0.1978, 0.2643, 0.2957, 0.2400, 0.2200, 0.2500, 0.2600, 0.2300, 0.2350, 0.2250, 0.2150, 0.2300, 0.2200, 0.2350, 0.2150)   // by boss id 1..13 (v8.17)
+    // v9.38: extended to boss ids 18..23 (Grave Titan, Ancient Treant, Phoenix, Glacier Dragon, Leviathan, Vampire Lord) — the arrays stopped at 17, so spawning those six crashed with ArrayIndexOutOfBounds. Values sit in the same band as ids 6..17, tilted by role (Titan/Leviathan tankier, Phoenix glassier).
+    val LOW_HP = doubleArrayOf(1.0, 0.2872, 0.2106, 0.1978, 0.2643, 0.2957, 0.2400, 0.2200, 0.2500, 0.2600, 0.2300, 0.2350, 0.2250, 0.2150, 0.2300, 0.2200, 0.2350, 0.2150, 0.2200, 0.2350, 0.2150, 0.2300, 0.2250, 0.2200)   // by boss id 1..23 (v9.38)
     /** The same for boss damage (a Lv5 hero has little HP and block). */
-    val LOW_DMG = doubleArrayOf(1.0, 0.3515, 0.5086, 0.3170, 0.6389, 0.5934, 0.4800, 0.4500, 0.5000, 0.4800, 0.4700, 0.4600, 0.4900, 0.4500, 0.4800, 0.4600, 0.4800, 0.4500)
-    /** Balance multipliers per boss id (1..13). */
-    val HP_TUNE = doubleArrayOf(1.0, 0.8689, 0.9610, 1.0072, 0.9609, 0.9358, 0.9500, 1.0000, 0.9400, 0.9200, 0.9800, 0.9600, 0.9900, 1.0000, 0.9700, 0.9500, 1.0000, 0.9400)
-    val DMG_TUNE = doubleArrayOf(1.0, 0.5491, 0.8454, 1.3813, 0.8538, 1.1350, 0.9200, 0.9000, 0.9500, 0.9000, 0.9200, 0.9400, 0.9600, 0.9000, 0.9500, 0.9200, 0.9600, 0.9100)
+    val LOW_DMG = doubleArrayOf(1.0, 0.3515, 0.5086, 0.3170, 0.6389, 0.5934, 0.4800, 0.4500, 0.5000, 0.4800, 0.4700, 0.4600, 0.4900, 0.4500, 0.4800, 0.4600, 0.4800, 0.4500, 0.4600, 0.4500, 0.4900, 0.4800, 0.4700, 0.4800)
+    /** Balance multipliers per boss id (1..23). */
+    val HP_TUNE = doubleArrayOf(1.0, 0.8689, 0.9610, 1.0072, 0.9609, 0.9358, 0.9500, 1.0000, 0.9400, 0.9200, 0.9800, 0.9600, 0.9900, 1.0000, 0.9700, 0.9500, 1.0000, 0.9400, 1.0000, 0.9900, 0.9400, 0.9800, 1.0000, 0.9600)
+    val DMG_TUNE = doubleArrayOf(1.0, 0.5491, 0.8454, 1.3813, 0.8538, 1.1350, 0.9200, 0.9000, 0.9500, 0.9000, 0.9200, 0.9400, 0.9600, 0.9000, 0.9500, 0.9200, 0.9600, 0.9100, 0.9200, 0.9000, 0.9600, 0.9500, 0.9400, 0.9500)
     const val RAMP_FROM = 4
     const val RAMP_TO = 20
     const val HASTE_PER_TIER = 0.02
@@ -46,16 +47,18 @@ object BossTier {
     /** Boss level -> share of the usual HP (boss HP only). */
     fun hpRamp(boss: Int, bossLv: Int): Double {
         val e = ((bossLv - RAMP_FROM).toDouble() / (RAMP_TO - RAMP_FROM)).coerceIn(0.0, 1.0)
-        return LOW_HP[boss] + (1.0 - LOW_HP[boss]) * e
+        val lo = LOW_HP.getOrElse(boss) { 0.23 }   // v9.38: never crash on an untuned boss id
+        return lo + (1.0 - lo) * e
     }
     fun dmgRamp(boss: Int, bossLv: Int): Double {
         val e = ((bossLv - RAMP_FROM).toDouble() / (RAMP_TO - RAMP_FROM)).coerceIn(0.0, 1.0)
-        return LOW_DMG[boss] + (1.0 - LOW_DMG[boss]) * e
+        val lo = LOW_DMG.getOrElse(boss) { 0.47 }   // v9.38
+        return lo + (1.0 - lo) * e
     }
     /** A boss's damage at its level (the usual curve times the low-level ramp). */
-    fun dmg(boss: Int, raw: Int, typeLv: Int, bossLv: Int): Int = if (raw <= 0) raw else max(1, (MonsterLevelRules.dmg(raw, typeLv, bossLv) * dmgRamp(boss, bossLv) * DMG_TUNE[boss]).roundToInt())
+    fun dmg(boss: Int, raw: Int, typeLv: Int, bossLv: Int): Int = if (raw <= 0) raw else max(1, (MonsterLevelRules.dmg(raw, typeLv, bossLv) * dmgRamp(boss, bossLv) * DMG_TUNE.getOrElse(boss) { 0.94 }).roundToInt())   // v9.38 safe index
     /** A boss's HP at its level (before the guest bonus). */
-    fun hp(boss: Int, base: Int, typeLv: Int, bossLv: Int): Int = max(1, (MonsterLevelRules.hp(base, typeLv, bossLv) * hpRamp(boss, bossLv) * HP_TUNE[boss]).roundToInt())
+    fun hp(boss: Int, base: Int, typeLv: Int, bossLv: Int): Int = max(1, (MonsterLevelRules.hp(base, typeLv, bossLv) * hpRamp(boss, bossLv) * HP_TUNE.getOrElse(boss) { 0.97 }).roundToInt())   // v9.38 safe index
     /** Adds a boss calls: one fewer per call at the lowest tiers (boss level under 10), never fewer than 1. */
     fun adds(n: Int, bossLv: Int): Int = if (bossLv < LOW_ADDS_BELOW) max(1, n - 1) else n
     const val LOW_ADDS_BELOW = 10
