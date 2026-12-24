@@ -70,19 +70,19 @@ object PotionAlchemyRules {
 
     private fun nameCore(id: String): String {
         val o = PotionBarRules.OLD_IDS.indexOf(id)
-        if (o >= 0) return listOf("Healing", "Might", "Swiftness", "Stoneskin")[o]
+        if (o >= 0) return listOf("Lantern Healing", "Hull Might", "Tide Swiftness", "Star-Iron Skin")[o]
         val k = PotionBarRules.kindOf(id) ?: return id
-        return PotionBarRules.TIER_NAMES[PotionBarRules.tierOf(id)] + " " + k.name.removeSuffix(" Potion")
+        return PotionBarRules.TIER_NAMES[PotionBarRules.tierOf(id)] + " " + k.name.removeSuffix(" Draught")
     }
     fun mixName(id: String): String {
         val m = mixParts(id) ?: return id
-        return nameCore(m.first) + " + " + nameCore(m.second) + " Elixir"
+        return nameCore(m.first) + " + " + nameCore(m.second) + " Shard Elixir"
     }
     private fun shortCore(id: String): String {
         val o = PotionBarRules.OLD_IDS.indexOf(id)
         if (o >= 0) return listOf("HEAL", "MIGHT", "SWIFT", "STN")[o]
         val k = PotionBarRules.kindOf(id) ?: return "?"
-        return k.name.removeSuffix(" Potion").uppercase().take(5) + (PotionBarRules.tierOf(id) + 1)
+        return k.name.removeSuffix(" Draught").uppercase().take(5) + (PotionBarRules.tierOf(id) + 1)
     }
     fun mixShort(id: String): String {
         val m = mixParts(id) ?: return "MIX"

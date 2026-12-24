@@ -64,40 +64,40 @@ enum class Weapon(
     val kind: WeaponKind
 ) {
     // One weapon for each way of fighting.
-    DAGGER("Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.30f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
-    MACE("Mace", "1d6", 3, 115f, 60f, 0.35f, 5, false, kind = WeaponKind.BLUNT),
-    SPEAR("Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
-    BATTLEAXE("Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
-    LONGSWORD("Longsword", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
-    WHIP("Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.30f, 10, false, finesse = true, kind = WeaponKind.WHIP),
+    DAGGER("Shardfang Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.30f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
+    MACE("Hull Mace", "1d6", 3, 115f, 60f, 0.35f, 5, false, kind = WeaponKind.BLUNT),
+    SPEAR("Rimward Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
+    BATTLEAXE("Redhold Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
+    LONGSWORD("Shardblade", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
+    WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.30f, 10, false, finesse = true, kind = WeaponKind.WHIP),
     // Ranged.
-    SLING("Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.35f, 1, true, kind = WeaponKind.SLING),
-    CHAKRAM("Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
-    BLOWGUN("Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
-    FOCUS_STAFF("Focus staff", "1d6 · channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
-    SHORTBOW("Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.45f, 25, true, kind = WeaponKind.BOW),
-    LIGHT_CROSSBOW("Light crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
+    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.35f, 1, true, kind = WeaponKind.SLING),
+    CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
+    BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
+    FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
+    SHORTBOW("Gallowglass Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.45f, 25, true, kind = WeaponKind.BOW),
+    LIGHT_CROSSBOW("Hull Crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
     // Off-hand.
     // The Vortex Shield: not a book weapon, kept from v2.2.
     // Priced 10 coins, the same as the book's shield.
-    SHIELD("Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.50f, 10, false, kind = WeaponKind.SHIELD),
+    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.50f, 10, false, kind = WeaponKind.SHIELD),
     // v8.28: 16 appended weapons (9 melee, 2 ranged, 5 magic — strictly append-only for 100% save compatibility).
-    GREATSWORD("Greatsword", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.65f, 40, false, heavy = true, kind = WeaponKind.BLADE),
-    KATANA("Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.34f, 35, false, finesse = true, kind = WeaponKind.BLADE),
-    TWIN_DAGGERS("Twin daggers", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.36f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),
-    RAPIER("Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.35f, 25, false, finesse = true, kind = WeaponKind.BLADE),
-    WARHAMMER("Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.58f, 30, false, heavy = true, kind = WeaponKind.BLUNT),
-    GREATAXE("Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.62f, 35, false, heavy = true, kind = WeaponKind.AXE),
-    HALBERD("Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.58f, 30, false, heavy = true, kind = WeaponKind.POLEARM),
-    SCYTHE("Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.48f, 35, false, finesse = true, kind = WeaponKind.POLEARM),
-    FLAIL("Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.48f, 25, false, heavy = true, kind = WeaponKind.BLUNT),
-    LONGBOW("Longbow", "1d10 · long range (150/600)", 5, 840f, 0f, 0.52f, 50, true, kind = WeaponKind.BOW),
-    HEAVY_CROSSBOW("Heavy crossbow", "1d12 · heavy, piercing bolts", 6, 820f, 0f, 0.68f, 55, true, heavy = true, kind = WeaponKind.CROSSBOW),
-    ARCANE_STAFF("Arcane staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.40f, 45, true, channel = true, kind = WeaponKind.STAFF),
-    FIRE_ROD("Fire rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.48f, 55, true, channel = true, kind = WeaponKind.STAFF),
-    FROST_SCEPTER("Frost scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.45f, 50, true, channel = true, kind = WeaponKind.STAFF),
-    STORM_WAND("Storm wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.28f, 55, true, channel = true, kind = WeaponKind.STAFF),
-    SPELLBLADE("Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.38f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);
+    GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.65f, 40, false, heavy = true, kind = WeaponKind.BLADE),
+    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.34f, 35, false, finesse = true, kind = WeaponKind.BLADE),
+    TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.36f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),
+    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.35f, 25, false, finesse = true, kind = WeaponKind.BLADE),
+    WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.58f, 30, false, heavy = true, kind = WeaponKind.BLUNT),
+    GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.62f, 35, false, heavy = true, kind = WeaponKind.AXE),
+    HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.58f, 30, false, heavy = true, kind = WeaponKind.POLEARM),
+    SCYTHE("Grave Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.48f, 35, false, finesse = true, kind = WeaponKind.POLEARM),
+    FLAIL("Covenant Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.48f, 25, false, heavy = true, kind = WeaponKind.BLUNT),
+    LONGBOW("Gallowglass Longbow", "1d10 · long range (150/600)", 5, 840f, 0f, 0.52f, 50, true, kind = WeaponKind.BOW),
+    HEAVY_CROSSBOW("Siege Crossbow", "1d12 · heavy, piercing bolts", 6, 820f, 0f, 0.68f, 55, true, heavy = true, kind = WeaponKind.CROSSBOW),
+    ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.40f, 45, true, channel = true, kind = WeaponKind.STAFF),
+    FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.48f, 55, true, channel = true, kind = WeaponKind.STAFF),
+    FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.45f, 50, true, channel = true, kind = WeaponKind.STAFF),
+    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.28f, 55, true, channel = true, kind = WeaponKind.STAFF),
+    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.38f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);
 
     /** v7.90: basic attacks reach 40% further (melee reach and ranged / thrown range). */
     /** v8.39: the v7.90 +40% reach boost is removed, so Range upgrades and Range affixes are what extend reach. */
@@ -133,78 +133,78 @@ enum class Armor(
 ) {
     NO_ARMOR("No armor", "Unarmored: 8 + Dex + Con", 0, 0, 0, 0, isNone = true),
     // Light armor (full Dexterity bonus).
-    LEATHER("Leather", "Chest · AC 9 + Dex · light · full set 12 + Dex (with the 5-piece bonus)", 10, 11, 99, 0),
-    STUDDED_LEATHER("Studded leather", "Chest · AC 10 + Dex · light · full set 13 + Dex (with the 5-piece bonus)", 45, 12, 99, 0),
-    HARDENED_LEATHERS("Hardened leathers", "Chest · AC 11 + Dex · light · full set 14 + Dex (with the 5-piece bonus)", 60, 13, 99, 0),
+    LEATHER("Scar Leather", "Chest · AC 9 + Dex · light · full set 12 + Dex (with the 5-piece bonus)", 10, 11, 99, 0),
+    STUDDED_LEATHER("Shard-Studded Leather", "Chest · AC 10 + Dex · light · full set 13 + Dex (with the 5-piece bonus)", 45, 12, 99, 0),
+    HARDENED_LEATHERS("Hull Leathers", "Chest · AC 11 + Dex · light · full set 14 + Dex (with the 5-piece bonus)", 60, 13, 99, 0),
     // Medium armor (70% of the Dexterity modifier to AC).
-    HIDE("Hide", "Chest · AC 10 + 70% Dex · medium · full set 13 + 70% Dex (with the 5-piece bonus)", 10, 12, 2, 0),
-    CHAIN_SHIRT("Chain shirt", "Chest · AC 11 + 70% Dex · medium · full set 14 + 70% Dex (with the 5-piece bonus)", 50, 13, 2, 0),
-    SCALE_MAIL("Scale mail", "Chest · AC 12 + 70% Dex · medium · full set 15 + 70% Dex (with the 5-piece bonus)", 120, 14, 2, 0),
+    HIDE("Wyrm Hide", "Chest · AC 10 + 70% Dex · medium · full set 13 + 70% Dex (with the 5-piece bonus)", 10, 12, 2, 0),
+    CHAIN_SHIRT("Redhold Chain Shirt", "Chest · AC 11 + 70% Dex · medium · full set 14 + 70% Dex (with the 5-piece bonus)", 50, 13, 2, 0),
+    SCALE_MAIL("Wyrm Scale Mail", "Chest · AC 12 + 70% Dex · medium · full set 15 + 70% Dex (with the 5-piece bonus)", 120, 14, 2, 0),
     // Heavy armor (40% of the Dexterity modifier to AC, Strength required).
-    CHAIN_MAIL("Chain mail", "Chest · AC 14 + 40% Dex · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 75, 16, 0, 0, strReq = 3),
-    SPLINT("Splint", "Chest · AC 15 + 40% Dex · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 500, 17, 0, 0, strReq = 5),
-    PLATE("Plate", "Chest · AC 16 + 40% Dex · heavy, needs STR 6 · full set 19 (with the 5-piece bonus)", 750, 18, 0, 0, strReq = 5),
+    CHAIN_MAIL("Hull Chain Mail", "Chest · AC 14 + 40% Dex · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 75, 16, 0, 0, strReq = 3),
+    SPLINT("Broken Teeth Splint", "Chest · AC 15 + 40% Dex · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 500, 17, 0, 0, strReq = 5),
+    PLATE("Redhold Plate", "Chest · AC 16 + 40% Dex · heavy, needs STR 6 · full set 19 (with the 5-piece bonus)", 750, 18, 0, 0, strReq = 5),
     NO_SHIELD("No shield", "No shield in your off hand", 0, 0, 0, 0, isShield = true, isNone = true),
     // Shields.
-    BUCKLER("Buckler", "+1 AC", 15, 0, 0, 1, isShield = true),
-    SHIELD_ARMOR("Shield", "+2 AC", 10, 0, 0, 2, isShield = true),
-    TOWER_SHIELD("Tower shield", "+3 AC · needs STR 7", 80, 0, 0, 3, strReq = 3, isShield = true),
+    BUCKLER("Glass Buckler", "+1 AC", 15, 0, 0, 1, isShield = true),
+    SHIELD_ARMOR("Hull Shield", "+2 AC", 10, 0, 0, 2, isShield = true),
+    TOWER_SHIELD("Rimward Tower Shield", "+3 AC · needs STR 7", 80, 0, 0, 3, strReq = 3, isShield = true),
     // v7.56: new armor slots, appended so old ordinals and saves never change.
     // baseAc is the piece's AC (helm and legs +1). Sets: light = Leather,
     // medium = Chain, heavy = Plate. Numbers: ArmorRules.
-    LEATHER_CAP("Leather cap", "Helm · light · +1 AC · 4% glancing blows", 8, 1, 99, 0, slot = ArmorSlot.HELM),
-    CHAIN_COIF("Chain coif", "Helm · medium · +1 AC · 6% glancing blows", 30, 1, 2, 0, slot = ArmorSlot.HELM),
-    GREAT_HELM("Great helm", "Helm · heavy · +1 AC · 8% glancing blows · needs STR 4", 150, 1, 0, 0, strReq = 3, slot = ArmorSlot.HELM),
-    LEATHER_GLOVES("Leather gloves", "Gloves · light · 4% faster attacks", 5, 0, 99, 0, slot = ArmorSlot.GLOVES),
-    CHAIN_GAUNTLETS("Chain gauntlets", "Gloves · medium · 3% faster attacks", 25, 0, 2, 0, slot = ArmorSlot.GLOVES),
-    PLATE_GAUNTLETS("Plate gauntlets", "Gloves · heavy · 2% faster attacks · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.GLOVES),
-    LEATHER_LEGGINGS("Leather leggings", "Legs · light · +1 AC · +2 max HP", 10, 1, 99, 0, slot = ArmorSlot.LEGS),
-    CHAIN_LEGGINGS("Chain leggings", "Legs · medium · +1 AC · +3 max HP", 40, 1, 2, 0, slot = ArmorSlot.LEGS),
-    PLATE_GREAVES("Plate greaves", "Legs · heavy · +1 AC · +4 max HP · needs STR 6", 250, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
-    LEATHER_BOOTS("Leather boots", "Boots · light · +3% move speed", 6, 0, 99, 0, slot = ArmorSlot.BOOTS),
-    CHAIN_BOOTS("Chain boots", "Boots · medium · +1.5% move speed", 25, 0, 2, 0, slot = ArmorSlot.BOOTS),
-    PLATE_SABATONS("Plate sabatons", "Boots · heavy · +1% move speed · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.BOOTS),
-    TRAVELERS_CLOAK("Traveler's cloak", "Cloak · light · +2 max Magic", 10, 0, 99, 0, slot = ArmorSlot.CLOAK),
-    WARDED_CLOAK("Warded cloak", "Cloak · medium · +3 max Magic", 40, 0, 2, 0, slot = ArmorSlot.CLOAK),
-    HEAVY_MANTLE("Heavy mantle", "Cloak · heavy · +4 max Magic · needs STR 4", 150, 0, 0, 0, strReq = 3, slot = ArmorSlot.CLOAK),
+    LEATHER_CAP("Scar Leather Cap", "Helm · light · +1 AC · 4% glancing blows", 8, 1, 99, 0, slot = ArmorSlot.HELM),
+    CHAIN_COIF("Redhold Chain Coif", "Helm · medium · +1 AC · 6% glancing blows", 30, 1, 2, 0, slot = ArmorSlot.HELM),
+    GREAT_HELM("Hull Great Helm", "Helm · heavy · +1 AC · 8% glancing blows · needs STR 4", 150, 1, 0, 0, strReq = 3, slot = ArmorSlot.HELM),
+    LEATHER_GLOVES("Scar Gloves", "Gloves · light · 4% faster attacks", 5, 0, 99, 0, slot = ArmorSlot.GLOVES),
+    CHAIN_GAUNTLETS("Redhold Gauntlets", "Gloves · medium · 3% faster attacks", 25, 0, 2, 0, slot = ArmorSlot.GLOVES),
+    PLATE_GAUNTLETS("Hull Plate Gauntlets", "Gloves · heavy · 2% faster attacks · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.GLOVES),
+    LEATHER_LEGGINGS("Scar Leggings", "Legs · light · +1 AC · +2 max HP", 10, 1, 99, 0, slot = ArmorSlot.LEGS),
+    CHAIN_LEGGINGS("Redhold Leggings", "Legs · medium · +1 AC · +3 max HP", 40, 1, 2, 0, slot = ArmorSlot.LEGS),
+    PLATE_GREAVES("Hull Greaves", "Legs · heavy · +1 AC · +4 max HP · needs STR 6", 250, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
+    LEATHER_BOOTS("Scar Boots", "Boots · light · +3% move speed", 6, 0, 99, 0, slot = ArmorSlot.BOOTS),
+    CHAIN_BOOTS("Redhold Boots", "Boots · medium · +1.5% move speed", 25, 0, 2, 0, slot = ArmorSlot.BOOTS),
+    PLATE_SABATONS("Hull Sabatons", "Boots · heavy · +1% move speed · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.BOOTS),
+    TRAVELERS_CLOAK("Rimward Cloak", "Cloak · light · +2 max Magic", 10, 0, 99, 0, slot = ArmorSlot.CLOAK),
+    WARDED_CLOAK("Lantern Cloak", "Cloak · medium · +3 max Magic", 40, 0, 2, 0, slot = ArmorSlot.CLOAK),
+    HEAVY_MANTLE("Hull Mantle", "Cloak · heavy · +4 max Magic · needs STR 4", 150, 0, 0, 0, strReq = 3, slot = ArmorSlot.CLOAK),
     // v7.61 spell focus, appended (saves and online ordinals keep working). Takes the shield's place.
-    WAND("Wand", "Focus · off hand · spell power · +5% Magic regen", 60, 0, 0, 0, isShield = true, focus = true),
-    ORB("Orb", "Focus · off hand · spell power · +3 max Magic", 120, 0, 0, 0, isShield = true, focus = true),
-    TOME("Tome", "Focus · off hand · spell power · +10% healing", 90, 0, 0, 0, isShield = true, focus = true),
+    WAND("Shard Wand", "Focus · off hand · spell power · +5% Magic regen", 60, 0, 0, 0, isShield = true, focus = true),
+    ORB("Void Orb", "Focus · off hand · spell power · +3 max Magic", 120, 0, 0, 0, isShield = true, focus = true),
+    TOME("Hull Tome", "Focus · off hand · spell power · +10% healing", 90, 0, 0, 0, isShield = true, focus = true),
     // v8.30: 28 appended armor pieces & focuses (strictly append-only for 100% save compatibility).
     // Arcane / Mage set (light cloth, dexCap 99, weight 1)
-    ARCANE_ROBES("Arcane robes", "Chest · light · AC 11 + Dex · +4 max Magic · +10% spell power", 180, 13, 99, 0),
-    WIZARD_HAT("Wizard hat", "Helm · light · +1 AC · +4 max Magic · glancing blows", 90, 1, 99, 0, slot = ArmorSlot.HELM),
+    ARCANE_ROBES("Shardcaster Robes", "Chest · light · AC 11 + Dex · +4 max Magic · +10% spell power", 180, 13, 99, 0),
+    WIZARD_HAT("Shardcaster Hat", "Helm · light · +1 AC · +4 max Magic · glancing blows", 90, 1, 99, 0, slot = ArmorSlot.HELM),
     SPELLWEAVE_GLOVES("Spellweave gloves", "Gloves · light · +5% faster attacks · +6% spell power", 80, 0, 99, 0, slot = ArmorSlot.GLOVES),
-    MYSTIC_LEGGINGS("Mystic leggings", "Legs · light · +1 AC · +4 max Magic", 110, 1, 99, 0, slot = ArmorSlot.LEGS),
-    RUNIC_BOOTS("Runic boots", "Boots · light · +3.5% move speed", 85, 0, 99, 0, slot = ArmorSlot.BOOTS),
-    STARLIGHT_CLOAK("Starlight cloak", "Cloak · light · +5 max Magic · +10% Magic regen", 120, 0, 99, 0, slot = ArmorSlot.CLOAK),
+    MYSTIC_LEGGINGS("Shard Leggings", "Legs · light · +1 AC · +4 max Magic", 110, 1, 99, 0, slot = ArmorSlot.LEGS),
+    RUNIC_BOOTS("Shard Boots", "Boots · light · +3.5% move speed", 85, 0, 99, 0, slot = ArmorSlot.BOOTS),
+    STARLIGHT_CLOAK("Starfall Cloak", "Cloak · light · +5 max Magic · +10% Magic regen", 120, 0, 99, 0, slot = ArmorSlot.CLOAK),
     // Shadow set (high-tier light, dexCap 99, weight 1)
-    SHADOW_TUNIC("Shadow tunic", "Chest · light · AC 12 + Dex · +4% dodge", 260, 14, 99, 0),
-    SHADOW_HOOD("Shadow hood", "Helm · light · +1 AC · glancing blows · +3% dodge", 110, 1, 99, 0, slot = ArmorSlot.HELM),
-    ASSASSIN_GRIPS("Assassin grips", "Gloves · light · faster attacks · +3% attack speed", 110, 0, 99, 0, slot = ArmorSlot.GLOVES),
-    STALKER_LEGGINGS("Stalker leggings", "Legs · light · +1 AC · +HP · +2% move speed", 130, 1, 99, 0, slot = ArmorSlot.LEGS),
-    SILENT_STRIDERS("Silent striders", "Boots · light · swift movement · +2% move speed", 120, 0, 99, 0, slot = ArmorSlot.BOOTS),
-    PHANTOM_CLOAK("Phantom cloak", "Cloak · light · +Magic · +3% dodge", 140, 0, 99, 0, slot = ArmorSlot.CLOAK),
+    SHADOW_TUNIC("Shadow Shard Tunic", "Chest · light · AC 12 + Dex · +4% dodge", 260, 14, 99, 0),
+    SHADOW_HOOD("Shadow Shard Hood", "Helm · light · +1 AC · glancing blows · +3% dodge", 110, 1, 99, 0, slot = ArmorSlot.HELM),
+    ASSASSIN_GRIPS("Shadow Grips", "Gloves · light · faster attacks · +3% attack speed", 110, 0, 99, 0, slot = ArmorSlot.GLOVES),
+    STALKER_LEGGINGS("Scar Stalker Leggings", "Legs · light · +1 AC · +HP · +2% move speed", 130, 1, 99, 0, slot = ArmorSlot.LEGS),
+    SILENT_STRIDERS("Shadow Striders", "Boots · light · swift movement · +2% move speed", 120, 0, 99, 0, slot = ArmorSlot.BOOTS),
+    PHANTOM_CLOAK("Void Cloak", "Cloak · light · +Magic · +3% dodge", 140, 0, 99, 0, slot = ArmorSlot.CLOAK),
     // Dragonscale set (high-tier medium, dexCap 2, weight 2)
-    DRAGONSCALE_MAIL("Dragonscale mail", "Chest · medium · AC 14 + 70% Dex · -10% magic/elem dmg", 420, 16, 2, 0),
-    DRAGONSCALE_HELM("Dragonscale helm", "Helm · medium · +1 AC · glancing blows · -5% magic/elem dmg", 160, 1, 2, 0, slot = ArmorSlot.HELM),
-    WYRMHIDE_GAUNTLETS("Wyrmhide gauntlets", "Gloves · medium · faster attacks · +2% attack speed", 140, 0, 2, 0, slot = ArmorSlot.GLOVES),
-    DRAGONSCALE_LEGGINGS("Dragonscale leggings", "Legs · medium · +1 AC · +HP · +8 max HP", 190, 1, 2, 0, slot = ArmorSlot.LEGS),
-    DRAGONSCALE_BOOTS("Dragonscale boots", "Boots · medium · move speed · -5% magic/elem dmg", 150, 0, 2, 0, slot = ArmorSlot.BOOTS),
-    EMBER_CLOAK("Ember cloak", "Cloak · medium · -10% magic/elem dmg · +Magic", 180, 0, 2, 0, slot = ArmorSlot.CLOAK),
+    DRAGONSCALE_MAIL("Wyrm Scale Mail of the Scar", "Chest · medium · AC 14 + 70% Dex · -10% magic/elem dmg", 420, 16, 2, 0),
+    DRAGONSCALE_HELM("Wyrm Helm", "Helm · medium · +1 AC · glancing blows · -5% magic/elem dmg", 160, 1, 2, 0, slot = ArmorSlot.HELM),
+    WYRMHIDE_GAUNTLETS("Wyrm Gauntlets", "Gloves · medium · faster attacks · +2% attack speed", 140, 0, 2, 0, slot = ArmorSlot.GLOVES),
+    DRAGONSCALE_LEGGINGS("Wyrm Leggings", "Legs · medium · +1 AC · +HP · +8 max HP", 190, 1, 2, 0, slot = ArmorSlot.LEGS),
+    DRAGONSCALE_BOOTS("Wyrm Boots", "Boots · medium · move speed · -5% magic/elem dmg", 150, 0, 2, 0, slot = ArmorSlot.BOOTS),
+    EMBER_CLOAK("Ember Shard Cloak", "Cloak · medium · -10% magic/elem dmg · +Magic", 180, 0, 2, 0, slot = ArmorSlot.CLOAK),
     // Vortex Plate set (high-tier heavy, dexCap 0, weight 3, STR 5 since v8.54)
-    VORTEX_PLATE("Vortex plate", "Chest · heavy · AC 18 + 40% Dex · +12 max HP · needs STR 10, CON 6", 950, 20, 0, 0, strReq = 5),
-    CROWN_OF_VALOR("Crown of valor", "Helm · heavy · +1 AC · glancing blows · +8 max HP · needs STR 8", 320, 1, 0, 0, strReq = 5, slot = ArmorSlot.HELM),
-    TITAN_GAUNTLETS("Titan gauntlets", "Gloves · heavy · faster attacks · +2 weapon damage · needs STR 8", 280, 0, 0, 0, strReq = 5, slot = ArmorSlot.GLOVES),
-    VORTEX_GREAVES("Vortex greaves", "Legs · heavy · +1 AC · +HP · +10 max HP · needs STR 9", 420, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
-    JUGGERNAUT_SABATONS("Juggernaut sabatons", "Boots · heavy · move speed · +8 max HP · needs STR 8", 300, 0, 0, 0, strReq = 5, slot = ArmorSlot.BOOTS),
-    AEGIS_CLOAK("Aegis cloak", "Cloak · heavy · +Magic · -5% magic/elem dmg · needs STR 8", 340, 0, 0, 0, strReq = 5, slot = ArmorSlot.CLOAK),
+    VORTEX_PLATE("Scar Plate", "Chest · heavy · AC 18 + 40% Dex · +12 max HP · needs STR 10, CON 6", 950, 20, 0, 0, strReq = 5),
+    CROWN_OF_VALOR("Oath Crown", "Helm · heavy · +1 AC · glancing blows · +8 max HP · needs STR 8", 320, 1, 0, 0, strReq = 5, slot = ArmorSlot.HELM),
+    TITAN_GAUNTLETS("Grave Titan Gauntlets", "Gloves · heavy · faster attacks · +2 weapon damage · needs STR 8", 280, 0, 0, 0, strReq = 5, slot = ArmorSlot.GLOVES),
+    VORTEX_GREAVES("Scar Greaves", "Legs · heavy · +1 AC · +HP · +10 max HP · needs STR 9", 420, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
+    JUGGERNAUT_SABATONS("Hull Juggernaut Sabatons", "Boots · heavy · move speed · +8 max HP · needs STR 8", 300, 0, 0, 0, strReq = 5, slot = ArmorSlot.BOOTS),
+    AEGIS_CLOAK("Oath Cloak", "Cloak · heavy · +Magic · -5% magic/elem dmg · needs STR 8", 340, 0, 0, 0, strReq = 5, slot = ArmorSlot.CLOAK),
     // New shields & high-tier focuses
-    SPIKED_SHIELD("Spiked shield", "+3 AC · +6 melee thorns · needs STR 7", 160, 0, 0, 3, strReq = 3, isShield = true),
-    MIRROR_SHIELD("Mirror shield", "+3 AC · -15% magic/elem dmg · needs STR 8", 220, 0, 0, 3, strReq = 3, isShield = true),
-    CRYSTAL_GRIMOIRE("Crystal grimoire", "Focus · off hand · high spell power · +15% healing · +8% Magic regen", 280, 0, 0, 0, isShield = true, focus = true),
-    ASTRAL_ORB("Astral orb", "Focus · off hand · high spell power · +8 max Magic", 320, 0, 0, 0, isShield = true, focus = true)
+    SPIKED_SHIELD("Thorn Shield", "+3 AC · +6 melee thorns · needs STR 7", 160, 0, 0, 3, strReq = 3, isShield = true),
+    MIRROR_SHIELD("Glass Mirror Shield", "+3 AC · -15% magic/elem dmg · needs STR 8", 220, 0, 0, 3, strReq = 3, isShield = true),
+    CRYSTAL_GRIMOIRE("Shard Grimoire", "Focus · off hand · high spell power · +15% healing · +8% Magic regen", 280, 0, 0, 0, isShield = true, focus = true),
+    ASTRAL_ORB("Star Orb", "Focus · off hand · high spell power · +8 max Magic", 320, 0, 0, 0, isShield = true, focus = true)
 }
 
 /** v7.26: the weapon list was cut from 73 down to 13 — one per
@@ -273,10 +273,10 @@ private val REMOVED_ARMOR_PRICES = mapOf(
 enum class Potion(
     val id: String, val label: String, val desc: String, val price: Int
 ) {
-    HEAL("heal", "Healing Potion", "Restores half your max HP.", 25),
-    MIGHT("might", "Potion of Might", "More damage on every hit for 30 seconds: +2, and +1 for every 4 levels.", 30),
-    SWIFT("swift", "Potion of Swiftness", "+18% speed for 20 seconds.", 20),
-    STONE("stone", "Potion of Stoneskin", "Bites and blasts deal half damage for 20 seconds.", 30)
+    HEAL("heal", "Lantern Healing Draught", "Restores half your max HP.", 25),
+    MIGHT("might", "Draught of Hull Might", "More damage on every hit for 30 seconds: +2, and +1 for every 4 levels.", 30),
+    SWIFT("swift", "Draught of Tide Swiftness", "+18% speed for 20 seconds.", 20),
+    STONE("stone", "Draught of Star-Iron Skin", "Bites and blasts deal half damage for 20 seconds.", 30)
 }
 
 /** v7.28 — Runes. A rune is a disc that monsters drop.
@@ -741,7 +741,7 @@ enum class HeroClass(
     val spells: Set<SpellType>,
     val skills: Set<SkillType>
 ) {
-    WARRIOR("Warrior", "Tank and melee: rage, shields, shouts.",
+    WARRIOR("Hullguard", "Tank and melee: rage, shields, shouts.",
         "+${ClassRules.WARRIOR_HP} max HP", Color.rgb(0xE0, 0x55, 0x3A),
         emptySet(),
         setOf(SkillType.RAGE, SkillType.WHIRLWIND, SkillType.SHIELD_BASH, SkillType.WAR_CRY, SkillType.IRON_SKIN,
@@ -750,7 +750,7 @@ enum class HeroClass(
             SkillType.FORTIFY, SkillType.LAST_STAND, SkillType.BULWARK, SkillType.RESILIENCE,
             // v7.47
             SkillType.CLEAVE, SkillType.SUNDER_ARMOR, SkillType.BERSERKER)),
-    ROGUE("Rogue", "Traps, ranged shots, crits and grenades.",
+    ROGUE("Shardrunner", "Traps, ranged shots, crits and grenades.",
         "+${ClassRules.ROGUE_HIT} to hit with weapons", Color.rgb(0x6A, 0xD8, 0x6A),
         setOf(SpellType.VENOM_BOLT),
         setOf(SkillType.VENOM_STRIKE, SkillType.SENTRY_GUN, SkillType.DASH, SkillType.POWER_SHOT, SkillType.BLADE_FLURRY, SkillType.BEAR_TRAP,
@@ -759,7 +759,7 @@ enum class HeroClass(
             SkillType.PROXY_GRENADE, SkillType.NAPALM_GRENADE,
             // v7.47
             SkillType.BACKSTAB, SkillType.SHADOW_STEP, SkillType.VANISH, SkillType.FAN_OF_KNIVES, SkillType.AMBUSH)),
-    MAGE("Mage", "Elements and arcane: fire, frost, storm, void.",
+    MAGE("Shardcaster", "Elements and arcane: fire, frost, storm, void.",
         "+${ClassRules.MAGE_MAGIC} max Magic", Color.rgb(0x66, 0x99, 0xFF),
         setOf(SpellType.MAGIC_MISSILE, SpellType.FIREBALL, SpellType.FROST_NOVA, SpellType.CHAIN_LIGHTNING,
             SpellType.ARCANE_FLOW, SpellType.SPELL_MASTERY, SpellType.EMBER_SOUL, SpellType.FORCE_WALL,
@@ -769,7 +769,7 @@ enum class HeroClass(
             SpellType.MIRROR_IMAGE, SpellType.BALL_LIGHTNING, SpellType.BLINK, SpellType.HASTE,
             SpellType.ELEMENTAL_ATTUNEMENT),
         emptySet()),
-    CLERIC("Cleric", "Healing, holy light and protection.",
+    CLERIC("Lanternbearer", "Healing, holy light and protection.",
         "Heal 1 HP every ${ClassRules.CLERIC_REGEN_INTERVAL.toInt()}s in the arena · Radiant spells " + ClassPowerRules.pctText(ClassPowerRules.CLERIC_RADIANT_PM), Color.rgb(0xFF, 0xDD, 0x66),
         setOf(SpellType.RADIANT_MEND, SpellType.BLESS, SpellType.HOLY_SMITE, SpellType.REGENERATION,
             SpellType.SANCTUARY, SpellType.CLEANSE, SpellType.SPIRIT_WARD, SpellType.GRANITE_SKIN,
@@ -779,7 +779,7 @@ enum class HeroClass(
             SpellType.HOLY_NOVA, SpellType.SUNBEAM, SpellType.HOLY_AURA, SpellType.DIVINE_FAVOR,
             SpellType.TURN_UNDEAD, SpellType.HAMMER_OF_JUSTICE, SpellType.HALO, SpellType.MEND_ALLY),
         emptySet()),
-    NECROMANCER("Necromancer", "Undead, curses and life drain.",
+    NECROMANCER("Hollowcaller", "Undead, curses and life drain.",
         "+${ClassRules.NECRO_MAGIC} max Magic, +${ClassRules.NECRO_KILL_HEAL} HP per kill · summons " + ClassPowerRules.pctText(ClassPowerRules.NECRO_SUMMON_DMG_PM) + " dmg, " + ClassPowerRules.pctText(ClassPowerRules.NECRO_SUMMON_HP_PM) + " HP · Necrotic " + ClassPowerRules.pctText(ClassPowerRules.NECRO_NECROTIC_PM), Color.rgb(0xB0, 0x5C, 0xE8),
         setOf(SpellType.LIFE_DRAIN, SpellType.SUMMON_SKELETONS, SpellType.HEX, SpellType.POISON_CLOUD,
             SpellType.SHADOW_BOLT, SpellType.CHARM,
@@ -792,7 +792,7 @@ enum class HeroClass(
     // v7.46 — appended at the end (keep it append-only).
     // No class abilities: every spell and skill caps at
     // ClassRules.APPRENTICE_MAX_LEVEL + rune bonuses.
-    APPRENTICE("Apprentice", "Learns every spell and skill, up to Lv${ClassRules.APPRENTICE_MAX_LEVEL}.",
+    APPRENTICE("Shardling", "Learns every spell and skill, up to Lv${ClassRules.APPRENTICE_MAX_LEVEL}.",
         "+${ClassRules.APPRENTICE_POINTS} ability points", Color.rgb(0xE8, 0x9A, 0xC8),
         emptySet(), emptySet()),
     // v7.67 — six new classes, appended. Saved and sent online by name: an older
@@ -805,7 +805,7 @@ enum class HeroClass(
     BERSERKER(KitRules.BERSERKER),
     ;
     /** v7.67 classes: label, text, bonus, color and abilities from KitRules. */
-    constructor(k: String) : this(k.lowercase().replaceFirstChar { it.uppercase() }, KitRules.descText(k), KitRules.bonusText(k), KitRules.colorOf(k),
+    constructor(k: String) : this(when (k) { "PALADIN" -> "Oathkeeper"; "DRUID" -> "Thornwarden"; "RANGER" -> "Scarstrider"; "MONK" -> "Glassfist"; "BARD" -> "Dirgesinger"; "BERSERKER" -> "Bloodbound"; else -> k.lowercase().replaceFirstChar { it.uppercase() } }, KitRules.descText(k), KitRules.bonusText(k), KitRules.colorOf(k),
         SpellType.values().filter { s -> KitRules.find(s.name)?.let { it.cls == k && it.spell } == true || PoisonRules.spellFor(s.name, k) }.toSet(),
         SkillType.values().filter { s -> KitRules.find(s.name)?.let { it.cls == k && !it.spell } == true || PoisonRules.skillFor(s.name, k) }.toSet())
 }
@@ -1004,7 +1004,7 @@ enum class MonsterType(
     // v7.57: undead (Holy enchantment and the Radiant spells' undead bonus).
     val undead: Boolean = false
 ) {
-    CUSTOMS("Crawler", 2, 21, 12, 4, 3, 200,
+    CUSTOMS("Shard Crawler", 2, 21, 12, 4, 3, 200,
         Color.rgb(0x7A, 0x62, 0x3E), Color.rgb(0x4A, 0x3A, 0x22), 150f),
     SHARD("Crystal Crawler", 3, 31, 15, 5, 6, 300,
         Color.rgb(0x8A, 0x5A, 0xC8), Color.rgb(0x4A, 0x2A, 0x7A), 150f),
@@ -1022,15 +1022,15 @@ enum class MonsterType(
     // bloodied it vents its shard-gut in a searing
     // flash. A creature it bites glows, and glowing
     // bites roll at advantage.
-    RAT("Sparkle Rat", 1, 11, 13, 3, 3, 100,
+    RAT("Shardlight Rat", 1, 11, 13, 3, 3, 100,
         Color.rgb(0x9A, 0x9A, 0x8A), Color.rgb(0x5A, 0x5A, 0x4A), 170f),
     // The pack hounds and wolves (the book's pack
     // hunters). They fight as a pack: a Dire Wolf's
     // bite rolls at advantage when an ally is next
     // to you, and each hound answers the others.
-    DIREWOLF("Big Wolf", 2, 22, 13, 4, 9, 200,
+    DIREWOLF("Gallowglass Wolf", 2, 22, 13, 4, 9, 200,
         Color.rgb(0x5A, 0x4A, 0x3A), Color.rgb(0x2A, 0x22, 0x18), 200f),
-    FERALDOG("Wild Dog", 1, 9, 12, 3, 4, 100,
+    FERALDOG("Scar Hound", 1, 9, 12, 3, 4, 100,
         Color.rgb(0x8A, 0x6A, 0x3A), Color.rgb(0x4A, 0x3A, 0x1A), 190f),
     THORNHOUND("Thorn Hound", 2, 18, 13, 4, 6, 200,
         Color.rgb(0x3A, 0x6B, 0x2A), Color.rgb(0x1A, 0x3A, 0x14), 170f),
@@ -1042,18 +1042,18 @@ enum class MonsterType(
     // that pours out at dusk. It flies, so it passes
     // over walls. A swarm: single-target damage is
     // halved, area effects deal full damage.
-    BAT("Bat Swarm", 1, 12, 13, 3, 3, 100,
+    BAT("Grave Bat Swarm", 1, 12, 13, 3, 3, 100,
         Color.rgb(0x3A, 0x2E, 0x4A), Color.rgb(0x1A, 0x14, 0x26), 300f),
     // A skeleton (ruling — the book has no skeleton
     // creature, but a graveyard arena calls for one).
     // Slow and shambling, with a rusty sword — and it
     // gets back up when you knock it down.
-    SKELETON("Bone Walker", 1, 13, 13, 4, 5, 100,
+    SKELETON("Grave Walker", 1, 13, 13, 4, 5, 100,
         Color.rgb(0xF2, 0xF2, 0xE8), Color.rgb(0x9A, 0x9A, 0x88), 150f, undead = true),
     // A skeleton mage (ruling): a spellcaster in a
     // dark robe. It hurls magic bolts from range, and
     // it raises fallen bones back into skeletons.
-    SKELETON_MAGE("Robe Mage", 2, 14, 12, 4, 3, 200,
+    SKELETON_MAGE("Grave Mage", 2, 14, 12, 4, 3, 200,
         Color.rgb(0x4A, 0x2A, 0x6A), Color.rgb(0x2A, 0x1A, 0x4A), 140f, undead = true),
     // A skeleton archer (ruling): a skeleton with a
     // bow and a quiver. It shoots arrows from range.
@@ -1063,38 +1063,38 @@ enum class MonsterType(
     // Star-Chart Spider and Demonic Dire Wolf): a
     // spider demon with venom fangs and cinder veins.
     // It snares you in webs and its bite burns.
-    DEMON_SPIDER("Spider", 3, 33, 14, 5, 6, 300,
+    DEMON_SPIDER("Shard Spider", 3, 33, 14, 5, 6, 300,
         Color.rgb(0x1A, 0x1A, 0x1A), Color.rgb(0x4A, 0x0A, 0x0A), 180f),
     // ---- v7.57 graveyard undead: appended, never reorder (online sends names).
     // Stats fit the old levels (Lv1 ~ Skeleton, Lv2 ~ Skeleton Mage, Lv3 ~
     // Demon Spider). What they do: UndeadRules and GameView "v7.57".
-    ZOMBIE("Sleepy Shambler", 1, 19, 10, 3, 5, 100,
+    ZOMBIE("Hollow Shambler", 1, 19, 10, 3, 5, 100,
         Color.rgb(0x6A, 0x7A, 0x4A), Color.rgb(0x34, 0x3E, 0x22), 95f, undead = true),
-    CORPSE_CROW("Crow Flock", 1, 9, 13, 3, 2, 100,
+    CORPSE_CROW("Grave Crow Flock", 1, 9, 13, 3, 2, 100,
         Color.rgb(0x2A, 0x2A, 0x32), Color.rgb(0x10, 0x10, 0x16), 290f, undead = true),
-    GHOUL("Pale Prowler", 2, 18, 13, 4, 5, 200,
+    GHOUL("Pale Hollow Prowler", 2, 18, 13, 4, 5, 200,
         Color.rgb(0x8A, 0x86, 0x9A), Color.rgb(0x44, 0x40, 0x52), 195f, undead = true),
-    GHOST("Misty Ghost", 2, 14, 12, 4, 4, 200,
+    GHOST("Hollow Ghost", 2, 14, 12, 4, 4, 200,
         Color.rgb(0xC8, 0xDC, 0xF0), Color.rgb(0x6A, 0x80, 0xA0), 165f, undead = true),
-    PLAGUE_BEARER("Mossy Muddler", 2, 22, 11, 4, 4, 200,
+    PLAGUE_BEARER("Mire Plague Bearer", 2, 22, 11, 4, 4, 200,
         Color.rgb(0x7A, 0x9A, 0x3A), Color.rgb(0x3A, 0x4A, 0x1A), 120f, undead = true),
-    GRAVE_DIGGER("Shovel Keeper", 2, 18, 13, 4, 6, 200,
+    GRAVE_DIGGER("Grave Keeper", 2, 18, 13, 4, 6, 200,
         Color.rgb(0x6A, 0x52, 0x3A), Color.rgb(0x3A, 0x2A, 0x1A), 150f, undead = true),
-    BANSHEE("Singing Spirit", 3, 26, 13, 5, 5, 300,
+    BANSHEE("Hollow Banshee", 3, 26, 13, 5, 5, 300,
         Color.rgb(0xD8, 0xD8, 0xE8), Color.rgb(0x7A, 0x7A, 0x9A), 170f, undead = true),
-    WRAITH("Shadow Spirit", 3, 30, 14, 5, 6, 300,
+    WRAITH("Shadow Wraith", 3, 30, 14, 5, 6, 300,
         Color.rgb(0x3A, 0x2A, 0x4A), Color.rgb(0x14, 0x0E, 0x1E), 160f, undead = true),
-    VAMPIRE("Night Cloak", 3, 32, 14, 5, 7, 300,
+    VAMPIRE("Hollow Vampire", 3, 32, 14, 5, 7, 300,
         Color.rgb(0x8A, 0x10, 0x20), Color.rgb(0x2A, 0x06, 0x0C), 190f, undead = true),
-    BONE_COLOSSUS("Giant Bone Golem", 3, 60, 15, 6, 10, 450,
+    BONE_COLOSSUS("Grave Colossus", 3, 60, 15, 6, 10, 450,
         Color.rgb(0xE0, 0xDA, 0xC4), Color.rgb(0x8A, 0x84, 0x6E), 95f, undead = true),
     // The boss: v7.64 about a 1 in 50 chance on each kill, more HP per guest.
-    LICH("Wizard Boss", 3, LichBoss.BASE_HP, 15, 6, 8, 1500,
+    LICH("Hollow Lich", 3, LichBoss.BASE_HP, 15, 6, 8, 1500,
         Color.rgb(0x4A, 0x2A, 0x6A), Color.rgb(0x1A, 0x0E, 0x2A), 115f, undead = true),
     // v7.63: the plant boss and its saplings (append-only; rooted: speed 0).
     THORNMAW("Thornmaw", PlantBossRules.TYPE_LEVEL, PlantBossRules.BASE_HP, PlantBossRules.BASE_AC, PlantBossRules.BASE_ATK, PlantBossRules.BITE_DMG, PlantBossRules.XP,
         Color.rgb(0x3E, 0x8A, 0x2E), Color.rgb(0x14, 0x2E, 0x10), 0f),
-    SAPLING("Sapling", 1, PlantBossRules.SAPLING_HP, PlantBossRules.SAPLING_AC, PlantBossRules.SAPLING_ATK, PlantBossRules.SAPLING_DMG, PlantBossRules.SAPLING_XP,
+    SAPLING("Thorn Sapling", 1, PlantBossRules.SAPLING_HP, PlantBossRules.SAPLING_AC, PlantBossRules.SAPLING_ATK, PlantBossRules.SAPLING_DMG, PlantBossRules.SAPLING_XP,
         Color.rgb(0x6A, 0xB0, 0x3A), Color.rgb(0x26, 0x4A, 0x16), 135f),
     // v7.65: three bosses (append-only).
     GRAVE_COLOSSUS("Stone Colossus", BossCommon.TYPE_LEVEL, ColossusRules.BASE_HP, BossCommon.BASE_AC, ColossusRules.ATK, ColossusRules.BITE, ColossusRules.XP,
@@ -1104,34 +1104,34 @@ enum class MonsterType(
     SHADOW_TWIN("Mirror Twin", BossCommon.TYPE_LEVEL, TwinRules.BASE_HP, BossCommon.BASE_AC, TwinRules.ATK, TwinRules.BITE, TwinRules.XP,
         Color.rgb(0x2A, 0x22, 0x3A), Color.rgb(0x0C, 0x08, 0x14), TwinRules.SPEED),
     // v7.79: monsters that match the set pieces (append-only), then the three set-piece bosses and the witch's imps.
-    CULTIST("Hooded Mage", 2, 16, 12, 4, 3, 200,
+    CULTIST("Ashen Cultist", 2, 16, 12, 4, 3, 200,
         Color.rgb(0x5E, 0x34, 0x82), Color.rgb(0x1E, 0x0E, 0x2E), 140f),
-    GARGOYLE("Gargoyle", 3, 44, 16, 5, 7, 300,
+    GARGOYLE("Scar Gargoyle", 3, 44, 16, 5, 7, 300,
         Color.rgb(0x8E, 0x90, 0x96), Color.rgb(0x3E, 0x40, 0x48), 120f),
     WILL_O_WISP("Will-o'-Wisp", 1, 8, 14, 3, 3, 100,
         Color.rgb(0x50, 0xA0, 0xFF), Color.rgb(0x1E, 0x4A, 0xB0), 240f),
     BONE_HOUND("Bone Pup", 2, 15, 13, 4, 5, 200,
         Color.rgb(0xE6, 0xDE, 0xC6), Color.rgb(0x7A, 0x70, 0x58), 230f, undead = true),
-    GREAT_WITCH("Great Witch", BossCommon.TYPE_LEVEL, 1700, BossCommon.BASE_AC, 6, 8, 1500,
+    GREAT_WITCH("Ashen Witch", BossCommon.TYPE_LEVEL, 1700, BossCommon.BASE_AC, 6, 8, 1500,
         Color.rgb(0x60, 0xD0, 0x50), Color.rgb(0x14, 0x22, 0x14), SetBoss.WITCH_SPEED),
-    NECROMANCER("Dark Summoner", BossCommon.TYPE_LEVEL, 1800, BossCommon.BASE_AC, 6, 8, 1600,
+    NECROMANCER("Hollow Summoner", BossCommon.TYPE_LEVEL, 1800, BossCommon.BASE_AC, 6, 8, 1600,
         Color.rgb(0x9A, 0x50, 0xE0), Color.rgb(0x14, 0x08, 0x20), SetBoss.NECRO_SPEED),
-    SPECTRAL_SERPENT("Glowing Serpent", BossCommon.TYPE_LEVEL, 2100, BossCommon.BASE_AC, 6, 10, 1700,
+    SPECTRAL_SERPENT("Void Serpent", BossCommon.TYPE_LEVEL, 2100, BossCommon.BASE_AC, 6, 10, 1700,
         Color.rgb(0x50, 0x9C, 0xFF), Color.rgb(0x1E, 0x4A, 0xB0), 0f),
-    IMP("Imp", 1, 8, 12, 3, 2, 50,
+    IMP("Covenant Imp", 1, 8, 12, 3, 2, 50,
         Color.rgb(0xC8, 0x36, 0x2A), Color.rgb(0x6A, 0x16, 0x12), 220f),
     // v7.80: the five remaining set-piece bosses (append-only), then the Void Horror's spawn.
-    GRIM_REAPER("Hooded Harvester", BossCommon.TYPE_LEVEL, 2200, BossCommon.BASE_AC, 7, 10, 1800,
+    GRIM_REAPER("Hollow Reaper", BossCommon.TYPE_LEVEL, 2200, BossCommon.BASE_AC, 7, 10, 1800,
         Color.rgb(0x70, 0xFF, 0x90), Color.rgb(0x14, 0x12, 0x18), SB8.R_SPEED, undead = true),
-    LICH_KING("Frost King", BossCommon.TYPE_LEVEL, 2300, BossCommon.BASE_AC, 7, 10, 1900,
+    LICH_KING("Rime Lich King", BossCommon.TYPE_LEVEL, 2300, BossCommon.BASE_AC, 7, 10, 1900,
         Color.rgb(0xB0, 0xE8, 0xFF), Color.rgb(0x2A, 0x4A, 0x8A), SB8.LK_SPEED, undead = true),
-    BAT_QUEEN("Bat Queen", BossCommon.TYPE_LEVEL, 2200, BossCommon.BASE_AC, 7, 10, 1900,
+    BAT_QUEEN("Grave Bat Queen", BossCommon.TYPE_LEVEL, 2200, BossCommon.BASE_AC, 7, 10, 1900,
         Color.rgb(0xC0, 0x60, 0xE0), Color.rgb(0x3A, 0x22, 0x46), SB8.BQ_SPEED),
-    BONE_DRAGON("Ivory Dragon", BossCommon.TYPE_LEVEL, 2600, BossCommon.BASE_AC, 7, 12, 2100,
+    BONE_DRAGON("Grave Dragon", BossCommon.TYPE_LEVEL, 2600, BossCommon.BASE_AC, 7, 12, 2100,
         Color.rgb(0x70, 0xFF, 0x60), Color.rgb(0xE2, 0xDA, 0xC0), SB8.BD_SPEED, undead = true),
-    VOID_HORROR("Void Beast", BossCommon.TYPE_LEVEL, 3000, BossCommon.BASE_AC, 8, 12, 2400,
+    VOID_HORROR("Void Horror", BossCommon.TYPE_LEVEL, 3000, BossCommon.BASE_AC, 8, 12, 2400,
         Color.rgb(0xB0, 0x60, 0xFF), Color.rgb(0x2A, 0x14, 0x40), 0f),
-    VOID_SPAWN("Void Blob", 1, 10, 12, 3, 3, 50,
+    VOID_SPAWN("Void Spawn", 1, 10, 12, 3, 3, 50,
         Color.rgb(0x7A, 0x4A, 0xAA), Color.rgb(0x30, 0x16, 0x48), 200f),
     // v7.83: medium-sized monsters (append-only; rules in Medium783Rules.kt).
     GRAVEYARD_RAT(Rat783.LABEL, Rat783.LEVEL, Rat783.HP, Rat783.AC, Rat783.ATK, Rat783.BITE, Rat783.XP,
@@ -1150,7 +1150,7 @@ enum class MonsterType(
     // v8.16: 6 new Dark Forest monsters + 2 Dark Forest bosses + Spiderling add (strictly append-only)
     MOSSY_TREANT("Mossy Treant", 3, 52, 15, 5, 8, 320,
         Color.rgb(0x46, 0x5E, 0x36), Color.rgb(0x2A, 0x38, 0x1E), 115f),
-    DIRE_BEAR("Dire Bear", 3, 46, 13, 6, 9, 310,
+    DIRE_BEAR("Gallowglass Bear", 3, 46, 13, 6, 9, 310,
         Color.rgb(0x5E, 0x3E, 0x26), Color.rgb(0x36, 0x22, 0x14), 175f),
     SHADOW_PANTHER("Shadow Panther", 2, 26, 14, 5, 7, 230,
         Color.rgb(0x28, 0x20, 0x38), Color.rgb(0x14, 0x0E, 0x20), 235f),
@@ -1158,13 +1158,13 @@ enum class MonsterType(
         Color.rgb(0xE8, 0xB8, 0x22), Color.rgb(0x26, 0x20, 0x14), 215f),
     SPORE_SHROOM("Spore Shroom", 2, 32, 12, 4, 6, 220,
         Color.rgb(0x48, 0xB8, 0xA8), Color.rgb(0x5E, 0x38, 0x7A), 140f),
-    FOREST_TROLL("Forest Troll", 3, 58, 13, 6, 9, 340,
+    FOREST_TROLL("Gallowglass Troll", 3, 58, 13, 6, 9, 340,
         Color.rgb(0x44, 0x74, 0x3A), Color.rgb(0x22, 0x42, 0x1E), 150f),
     BROODMOTHER("Broodmother", 3, 1850, 15, 7, 10, 1800,
         Color.rgb(0x4E, 0x26, 0x66), Color.rgb(0x20, 0x0E, 0x2C), 165f),
     ELDER_TREANT("Elder Treant", 3, 2100, 16, 7, 11, 1900,
         Color.rgb(0x3E, 0x5A, 0x2C), Color.rgb(0x26, 0x1E, 0x14), 120f),
-    SPIDERLING("Spiderling", 1, 12, 13, 4, 4, 60,
+    SPIDERLING("Shard Spiderling", 1, 12, 13, 4, 4, 60,
         Color.rgb(0x4A, 0x28, 0x5E), Color.rgb(0x1E, 0x0E, 0x28), 210f),
     // v8.17: 5 more Dark Forest monsters + 6 more Dark Forest bosses (strictly append-only)
     BRIAR_SPRITE("Briar Sprite", 1, 16, 13, 4, 4, 130,
@@ -1218,7 +1218,7 @@ enum class MonsterType(
     SWAMP_LURKER("Swamp Lurker", 2, 54, 13, 6, 7, 430, Color.rgb(0x4A,0x7A,0x3A), Color.rgb(0x18,0x2E,0x14), 160f),
     CINDER_HOUND("Cinder Hound", 1, 28, 13, 5, 6, 290, Color.rgb(0x3A,0x2A,0x22), Color.rgb(0xE8,0x5A,0x1A), 245f),
     OBSIDIAN_GOLEM("Obsidian Golem", 3, 110, 16, 7, 10, 720, Color.rgb(0x1E,0x1A,0x24), Color.rgb(0xE8,0x4A,0x1A), 115f),
-    YETI("Yeti", 2, 76, 13, 6, 9, 520, Color.rgb(0xE8,0xEE,0xF4), Color.rgb(0x7A,0x8A,0x9A), 155f),
+    YETI("Frozen Hollow Yeti", 2, 76, 13, 6, 9, 520, Color.rgb(0xE8,0xEE,0xF4), Color.rgb(0x7A,0x8A,0x9A), 155f),
     ICE_WRAITH("Ice Wraith", 3, 56, 15, 7, 9, 640, Color.rgb(0xA8,0xDC,0xF4), Color.rgb(0x24,0x44,0x5E), 190f, undead = true),
     TIDECALLER("Tidecaller", 2, 48, 13, 6, 8, 470, Color.rgb(0x2A,0x7A,0x8A), Color.rgb(0x0E,0x2E,0x3A), 165f),
     PEARL_SIREN("Pearl Siren", 3, 54, 14, 7, 9, 630, Color.rgb(0xE8,0xD8,0xE4), Color.rgb(0x4A,0x3A,0x5E), 185f),
@@ -1237,10 +1237,10 @@ enum class MonsterType(
     HAUNTED_BRIDE("Haunted Bride", 2, 50, 14, 6, 8, 520, Color.rgb(0xEC,0xE4,0xE8), Color.rgb(0x4E,0x3A,0x44), 180f, undead = true),
     GRAVE_TITAN("Grave Titan", 3, 2600, 15, 8, 12, 2200, Color.rgb(0x8A,0x94,0x7A), Color.rgb(0x26,0x2E,0x20), 120f, undead = true),
     ANCIENT_TREANT("Ancient Treant", 3, 2500, 15, 8, 11, 2150, Color.rgb(0x5A,0x7A,0x3A), Color.rgb(0x1E,0x32,0x14), 115f),
-    PHOENIX("Phoenix", 3, 2200, 15, 8, 12, 2250, Color.rgb(0xFF,0x8A,0x2A), Color.rgb(0x4A,0x18,0x06), 210f),
+    PHOENIX("Ember Phoenix", 3, 2200, 15, 8, 12, 2250, Color.rgb(0xFF,0x8A,0x2A), Color.rgb(0x4A,0x18,0x06), 210f),
     GLACIER_DRAGON("Glacier Dragon", 3, 2400, 16, 8, 12, 2300, Color.rgb(0xB8,0xEC,0xFF), Color.rgb(0x2A,0x4E,0x6E), 175f),
-    LEVIATHAN("Leviathan", 3, 2550, 15, 8, 12, 2350, Color.rgb(0x2A,0x8A,0x9A), Color.rgb(0x0A,0x2E,0x3A), 160f),
-    VAMPIRE_LORD("Vampire Lord", 3, 2300, 16, 8, 12, 2400, Color.rgb(0x6E,0x1A,0x2A), Color.rgb(0x1E,0x08,0x12), 200f, undead = true)
+    LEVIATHAN("Tide Leviathan", 3, 2550, 15, 8, 12, 2350, Color.rgb(0x2A,0x8A,0x9A), Color.rgb(0x0A,0x2E,0x3A), 160f),
+    VAMPIRE_LORD("Hollow Vampire Lord", 3, 2300, 16, 8, 12, 2400, Color.rgb(0x6E,0x1A,0x2A), Color.rgb(0x1E,0x08,0x12), 200f, undead = true)
 }
 
 /** The six spells. Each is one of Veyra's schools,
@@ -1265,151 +1265,151 @@ enum class SpellType(
     /** v7.33: always on once learned — no button, no cost. */
     val passive: Boolean = false
 ) {
-    MAGIC_MISSILE("Magic Missile", "Force", 2, "MIS", Color.rgb(0xAA, 0x88, 0xFF),
+    MAGIC_MISSILE("Shardbolt", "Force", 2, "MIS", Color.rgb(0xAA, 0x88, 0xFF),
         "Glowing darts strike the nearest monster — they never miss.", needsTarget = true),
-    RADIANT_MEND("Radiant Mend", "Radiant", 3, "MEND", Color.rgb(0xFF, 0xDD, 0x66),
+    RADIANT_MEND("Lantern Mend", "Radiant", 3, "MEND", Color.rgb(0xFF, 0xDD, 0x66),
         "Restore your health with radiant light."),
-    LIFE_DRAIN("Life Drain", "Necrotic", 3, "DRN", Color.rgb(0x99, 0x33, 0xCC),
+    LIFE_DRAIN("Hollow Drain", "Necrotic", 3, "DRN", Color.rgb(0x99, 0x33, 0xCC),
         "Drain a monster's life to heal yourself.", needsTarget = true),
-    FIREBALL("Fireball", "Ember", 4, "FIRE", Color.rgb(0xFF, 0x66, 0x22),
+    FIREBALL("Emberfall", "Ember", 4, "FIRE", Color.rgb(0xFF, 0x66, 0x22),
         "Hurl an exploding fireball that burns every monster in an area.", needsTarget = true),
-    FROST_NOVA("Frost Nova", "Frost", 2, "NOVA", Color.rgb(0xAA, 0xDD, 0xFF),
+    FROST_NOVA("Rimeburst", "Frost", 2, "NOVA", Color.rgb(0xAA, 0xDD, 0xFF),
         "A burst of cold that slows every monster around you."),
-    CHAIN_LIGHTNING("Chain Lightning", "Storm", 3, "BOLT", Color.rgb(0x66, 0xCC, 0xFF),
+    CHAIN_LIGHTNING("Stormlash", "Storm", 3, "BOLT", Color.rgb(0x66, 0xCC, 0xFF),
         "Lightning that jumps from monster to monster.", needsTarget = true),
     // v7.33 passives — appended so old saves (by
     // ordinal) still line up. Formulas: PassiveRules.
-    ARCANE_FLOW("Arcane Flow", "Arcane", 0, "FLOW", Color.rgb(0x66, 0xAA, 0xFF),
+    ARCANE_FLOW("Shardflow", "Arcane", 0, "FLOW", Color.rgb(0x66, 0xAA, 0xFF),
         "Your Magic refills faster.", passive = true),
-    SPELL_MASTERY("Spell Mastery", "Arcane", 0, "MSTR", Color.rgb(0xDD, 0x99, 0xFF),
+    SPELL_MASTERY("Shard Mastery", "Arcane", 0, "MSTR", Color.rgb(0xDD, 0x99, 0xFF),
         "Your damaging spells can crit for double damage.", passive = true),
     EMBER_SOUL("Ember Soul", "Ember", 0, "SOUL", Color.rgb(0xFF, 0x88, 0x33),
         "Your fire spells leave burning ground that scorches monsters.", passive = true),
     // v7.34 — appended so old saves still line up.
-    FORCE_WALL("Force Wall", "Force", 4, "WALL", Color.rgb(0x33, 0xEE, 0x77),
+    FORCE_WALL("Glasswall", "Force", 4, "WALL", Color.rgb(0x33, 0xEE, 0x77),
         "Raise a wall of green magical fire that blocks and burns monsters."),
     // v7.35 — appended so old saves still line up.
-    SUMMON_SKELETONS("Summon Skeletons", "Necrotic", 5, "SKEL", Color.rgb(0xE8, 0xE4, 0xD0),
+    SUMMON_SKELETONS("Raise the Hull Dead", "Necrotic", 5, "SKEL", Color.rgb(0xE8, 0xE4, 0xD0),
         "Raise a skeleton ally — a warrior, archer or mage — to fight for you."),
     // v7.36 — appended so old saves still line up.
-    BLESS("Bless", "Radiant", 4, "BLES", Color.rgb(0xFF, 0xF0, 0xA8),
+    BLESS("Lantern Blessing", "Radiant", 4, "BLES", Color.rgb(0xFF, 0xF0, 0xA8),
         "You and your skeletons add a d4 to attack rolls and saves for a time."),
-    HEX("Hex", "Necrotic", 3, "HEX", Color.rgb(0xA8, 0x4C, 0xE0),
+    HEX("Covenant Hex", "Necrotic", 3, "HEX", Color.rgb(0xA8, 0x4C, 0xE0),
         "Curse a monster: your hits add necrotic damage and it fights worse.", needsTarget = true),
     // v7.38 — ten new spells, appended so old saves (by
     // ordinal) still line up. Tuning: MeteorRules ...
     // SmiteRules; Regeneration: PassiveRules.
-    METEOR("Meteor", "Ember", 6, "METR", Color.rgb(0xFF, 0x55, 0x11),
+    METEOR("Fallen Star", "Ember", 6, "METR", Color.rgb(0xFF, 0x55, 0x11),
         "Call down a flaming rock. Big blast, burning ground.", needsTarget = true),
-    BLIZZARD("Blizzard", "Frost", 5, "BLIZ", Color.rgb(0xBB, 0xE6, 0xFF),
+    BLIZZARD("Frozen Hollow Storm", "Frost", 5, "BLIZ", Color.rgb(0xBB, 0xE6, 0xFF),
         "An ice storm that hurts and slows monsters.", needsTarget = true),
-    THUNDERSTRIKE("Thunderstrike", "Storm", 3, "THDR", Color.rgb(0xFF, 0xF2, 0x66),
+    THUNDERSTRIKE("Thunder Oath", "Storm", 3, "THDR", Color.rgb(0xFF, 0xF2, 0x66),
         "Lightning from the sky. Damages and stuns.", needsTarget = true),
-    POISON_CLOUD("Poison Cloud", "Venom", 4, "GAS", Color.rgb(0x88, 0xEE, 0x44),
+    POISON_CLOUD("Mire Venom", "Venom", 4, "GAS", Color.rgb(0x88, 0xEE, 0x44),
         "A lingering cloud of poison gas.", needsTarget = true),
-    BLINK("Blink", "Arcane", 2, "BLNK", Color.rgb(0xBB, 0x88, 0xFF),
+    BLINK("Voidstep", "Arcane", 2, "BLNK", Color.rgb(0xBB, 0x88, 0xFF),
         "Teleport a short way. Slips holds."),
-    MANA_SHIELD("Mana Shield", "Arcane", 3, "MSHD", Color.rgb(0x55, 0x99, 0xFF),
+    MANA_SHIELD("Shard Aegis", "Arcane", 3, "MSHD", Color.rgb(0x55, 0x99, 0xFF),
         "Damage drains Magic instead of HP."),
-    HASTE("Haste", "Arcane", 4, "HST", Color.rgb(0xFF, 0xEE, 0x66),
+    HASTE("Tidewind Rush", "Arcane", 4, "HST", Color.rgb(0xFF, 0xEE, 0x66),
         "Move and attack faster for a time."),
-    EARTHQUAKE("Earthquake", "Earth", 5, "QUAK", Color.rgb(0xB0, 0x88, 0x55),
+    EARTHQUAKE("Scar Tremor", "Earth", 5, "QUAK", Color.rgb(0xB0, 0x88, 0x55),
         "The ground shakes, hurting and knocking down monsters."),
-    HOLY_SMITE("Holy Smite", "Radiant", 4, "SMIT", Color.rgb(0xFF, 0xF8, 0xD0),
+    HOLY_SMITE("Oath Smite", "Radiant", 4, "SMIT", Color.rgb(0xFF, 0xF8, 0xD0),
         "A beam of holy light. Double damage to undead.", needsTarget = true),
-    REGENERATION("Regeneration", "Radiant", 0, "REGN", Color.rgb(0x66, 0xEE, 0x88),
+    REGENERATION("Lantern Renewal", "Radiant", 0, "REGN", Color.rgb(0x66, 0xEE, 0x88),
         "You slowly heal over time.", passive = true),
     // v7.41 — seven defensive spells, appended so old saves (by
     // ordinal) still line up. Tuning: DefenseSpellRules; Spirit
     // Ward: PassiveRules. The spell is "Granite Skin" so it never
     // clashes with the Potion of Stoneskin (its own buff, stoneT).
-    GRANITE_SKIN("Granite Skin", "Earth", 4, "GRNT", Color.rgb(0x9A, 0x92, 0x88),
+    GRANITE_SKIN("Broken Teeth Skin", "Earth", 4, "GRNT", Color.rgb(0x9A, 0x92, 0x88),
         "Stone skin: every hit deals less damage."),
-    ICE_ARMOR("Ice Armor", "Frost", 3, "ICE", Color.rgb(0x99, 0xDD, 0xFF),
+    ICE_ARMOR("Rimeplate", "Frost", 3, "ICE", Color.rgb(0x99, 0xDD, 0xFF),
         "A frost shell: more AC, and melee attackers are chilled."),
-    SPELL_REFLECT("Spell Reflect", "Arcane", 4, "RFLC", Color.rgb(0xCC, 0xAA, 0xFF),
+    SPELL_REFLECT("Mirrorward", "Arcane", 4, "RFLC", Color.rgb(0xCC, 0xAA, 0xFF),
         "A mirror barrier. Monster shots and spells go back."),
-    SANCTUARY("Sanctuary", "Radiant", 6, "SANC", Color.rgb(0xFF, 0xE6, 0x88),
+    SANCTUARY("Hollow Chapel Ward", "Radiant", 6, "SANC", Color.rgb(0xFF, 0xE6, 0x88),
         "A holy circle monsters can't enter. You heal inside."),
-    BARRIER("Barrier", "Force", 4, "BARR", Color.rgb(0x66, 0xDD, 0xFF),
+    BARRIER("Force Bubble", "Force", 4, "BARR", Color.rgb(0x66, 0xDD, 0xFF),
         "A bubble that soaks up damage until it pops."),
-    CLEANSE("Cleanse", "Radiant", 2, "CLNS", Color.rgb(0xF4, 0xFF, 0xEE),
+    CLEANSE("Ashen Cleansing", "Radiant", 2, "CLNS", Color.rgb(0xF4, 0xFF, 0xEE),
         "Shake off holds, slows and snares. Brief shield."),
-    SPIRIT_WARD("Spirit Ward", "Arcane", 0, "WARD", Color.rgb(0x77, 0xEE, 0xDD),
+    SPIRIT_WARD("Lantern Ward", "Arcane", 0, "WARD", Color.rgb(0x77, 0xEE, 0xDD),
         "A small shield that refills when you aren't hit.", passive = true),
     // v7.43 — ten more spells, appended so old saves (by
     // ordinal) still line up. Tuning: MysticRules; Elemental
     // Attunement: PassiveRules.
-    BLACK_HOLE("Black Hole", "Void", 6, "HOLE", Color.rgb(0x88, 0x55, 0xEE),
+    BLACK_HOLE("Void Maw", "Void", 6, "HOLE", Color.rgb(0x88, 0x55, 0xEE),
         "A vortex that drags monsters in, crushes them, then implodes.", needsTarget = true),
-    ICE_LANCE("Ice Lance", "Frost", 3, "LNCE", Color.rgb(0xBB, 0xE6, 0xFF),
+    ICE_LANCE("Rime Spear", "Frost", 3, "LNCE", Color.rgb(0xBB, 0xE6, 0xFF),
         "A frozen spear that pierces a line of monsters and chills them.", needsTarget = true),
-    POLYMORPH("Polymorph", "Arcane", 4, "POLY", Color.rgb(0xFF, 0xBB, 0xDD),
+    POLYMORPH("Mireform Curse", "Arcane", 4, "POLY", Color.rgb(0xFF, 0xBB, 0xDD),
         "Turn a monster into a harmless chicken for a while.", needsTarget = true),
-    CHARM("Charm", "Arcane", 5, "CHRM", Color.rgb(0xFF, 0x66, 0xAA),
+    CHARM("Covenant Whisper", "Arcane", 5, "CHRM", Color.rgb(0xFF, 0x66, 0xAA),
         "A monster fights on your side for a while.", needsTarget = true),
-    TIME_WARP("Time Warp", "Arcane", 5, "WARP", Color.rgb(0x77, 0xBB, 0xFF),
+    TIME_WARP("Time Snare", "Arcane", 5, "WARP", Color.rgb(0x77, 0xBB, 0xFF),
         "Monsters and their shots near you slow to a crawl."),
-    MIRROR_IMAGE("Mirror Image", "Arcane", 4, "MIRR", Color.rgb(0xCC, 0xE8, 0xFF),
+    MIRROR_IMAGE("Glass Doubles", "Arcane", 4, "MIRR", Color.rgb(0xCC, 0xE8, 0xFF),
         "Illusion copies of you draw the monsters' attacks."),
-    SHADOW_BOLT("Shadow Bolt", "Necrotic", 4, "SHDW", Color.rgb(0x77, 0x33, 0xAA),
+    SHADOW_BOLT("Shadow Shard", "Necrotic", 4, "SHDW", Color.rgb(0x77, 0x33, 0xAA),
         "A dark bolt that hits hard and keeps eating at the monster.", needsTarget = true),
-    BALL_LIGHTNING("Ball Lightning", "Storm", 5, "BALL", Color.rgb(0xCC, 0xF4, 0xFF),
+    BALL_LIGHTNING("Storm Orb", "Storm", 5, "BALL", Color.rgb(0xCC, 0xF4, 0xFF),
         "A slow orb of lightning that follows the nearest enemy and zaps everything near it."),
-    SPIRIT_WOLVES("Spirit Wolves", "Radiant", 6, "WOLF", Color.rgb(0x88, 0xCC, 0xFF),
+    SPIRIT_WOLVES("Shard-Wolf Pack", "Radiant", 6, "WOLF", Color.rgb(0x88, 0xCC, 0xFF),
         "Call ghostly wolves that hunt monsters for a time."),
-    ELEMENTAL_ATTUNEMENT("Elemental Attunement", "Arcane", 0, "ATUN", Color.rgb(0xFF, 0xAA, 0x66),
+    ELEMENTAL_ATTUNEMENT("Affinity Attunement", "Arcane", 0, "ATUN", Color.rgb(0xFF, 0xAA, 0x66),
         "Your fire, frost and storm spells hit harder.", passive = true),
     // v7.47 — thirteen Necromancer and eleven Cleric spells,
     // appended so old saves (by ordinal) still line up.
     // Tuning: NecroRules and ClericRules.
     BONE_SPEAR("Bone Spear", "Necrotic", 4, "BSPR", Color.rgb(0xF0, 0xEA, 0xD8),
         "Hurl a bone spear that pierces a line of monsters.", needsTarget = true),
-    CORPSE_EXPLOSION("Corpse Explosion", "Necrotic", 4, "CRPS", Color.rgb(0x99, 0xDD, 0x44),
+    CORPSE_EXPLOSION("Grave Burst", "Necrotic", 4, "CRPS", Color.rgb(0x99, 0xDD, 0x44),
         "Blow up a fresh corpse near you, hurting every monster around it."),
     BONE_ARMOR("Bone Armor", "Necrotic", 4, "BARM", Color.rgb(0xE8, 0xE0, 0xC8),
         "Orbiting bones each block a hit, then fly back at the attacker."),
-    CURSE_OF_WEAKNESS("Curse of Weakness", "Necrotic", 3, "WEAK", Color.rgb(0x99, 0x66, 0xCC),
+    CURSE_OF_WEAKNESS("Hollow Curse", "Necrotic", 3, "WEAK", Color.rgb(0x99, 0x66, 0xCC),
         "Monsters around the target deal less damage for a time.", needsTarget = true),
-    TERROR("Terror", "Necrotic", 4, "TRRR", Color.rgb(0x77, 0x44, 0x99),
+    TERROR("King’s Dread", "Necrotic", 4, "TRRR", Color.rgb(0x77, 0x44, 0x99),
         "A wave of dread sends nearby monsters fleeing."),
-    DECAY_AURA("Decay Aura", "Necrotic", 5, "DCAY", Color.rgb(0x88, 0xAA, 0x33),
+    DECAY_AURA("Ash Rot Aura", "Necrotic", 5, "DCAY", Color.rgb(0x88, 0xAA, 0x33),
         "A rotting aura hurts monsters near you for a time."),
-    SOUL_HARVEST("Soul Harvest", "Necrotic", 0, "HRVS", Color.rgb(0x88, 0xDD, 0xFF),
+    SOUL_HARVEST("Shard Harvest", "Necrotic", 0, "HRVS", Color.rgb(0x88, 0xDD, 0xFF),
         "Kills can restore Magic, and HP at higher levels.", passive = true),
-    UNHOLY_FRENZY("Unholy Frenzy", "Necrotic", 4, "FRNZ", Color.rgb(0xDD, 0x33, 0x55),
+    UNHOLY_FRENZY("Covenant Frenzy", "Necrotic", 4, "FRNZ", Color.rgb(0xDD, 0x33, 0x55),
         "Your skeletons heal and hit harder for a time."),
-    BONE_PRISON("Bone Prison", "Necrotic", 3, "PRSN", Color.rgb(0xDD, 0xD4, 0xBB),
+    BONE_PRISON("Grave Cage", "Necrotic", 3, "PRSN", Color.rgb(0xDD, 0xD4, 0xBB),
         "Bones burst up around a monster, hurting and holding it.", needsTarget = true),
-    DEATH_COIL("Death Coil", "Necrotic", 4, "COIL", Color.rgb(0x66, 0xDD, 0x88),
+    DEATH_COIL("Soul Coil", "Necrotic", 4, "COIL", Color.rgb(0x66, 0xDD, 0x88),
         "A shrieking skull hits a monster and heals you for half.", needsTarget = true),
-    PLAGUE("Plague", "Necrotic", 4, "PLAG", Color.rgb(0x77, 0xCC, 0x33),
+    PLAGUE("Mire Plague", "Necrotic", 4, "PLAG", Color.rgb(0x77, 0xCC, 0x33),
         "A sickness that eats at a monster and spreads when it dies.", needsTarget = true),
-    WITHER("Wither", "Necrotic", 3, "WTHR", Color.rgb(0x99, 0x77, 0x55),
+    WITHER("Ash Wither", "Necrotic", 3, "WTHR", Color.rgb(0x99, 0x77, 0x55),
         "Curse a monster to take more damage from everything.", needsTarget = true),
-    DARK_MASTERY("Dark Mastery", "Necrotic", 0, "DARK", Color.rgb(0x88, 0x44, 0xBB),
+    DARK_MASTERY("Hollow Mastery", "Necrotic", 0, "DARK", Color.rgb(0x88, 0x44, 0xBB),
         "Your Necrotic spells hit harder.", passive = true),
-    RENEW("Renew", "Radiant", 3, "RNEW", Color.rgb(0x99, 0xFF, 0xAA),
+    RENEW("Lantern Renewal Stream", "Radiant", 3, "RNEW", Color.rgb(0x99, 0xFF, 0xAA),
         "Heal steadily over several seconds."),
-    CONSECRATE("Consecrate", "Radiant", 5, "CONS", Color.rgb(0xFF, 0xE6, 0x88),
+    CONSECRATE("Hallow the Scar", "Radiant", 5, "CONS", Color.rgb(0xFF, 0xE6, 0x88),
         "Bless the ground: it burns monsters (undead x2) and mends you."),
-    DIVINE_SHIELD("Divine Shield", "Radiant", 6, "DSHD", Color.rgb(0xFF, 0xDD, 0x55),
+    DIVINE_SHIELD("Oath Aegis", "Radiant", 6, "DSHD", Color.rgb(0xFF, 0xDD, 0x55),
         "A golden shell: no damage at all for a moment."),
-    GUARDIAN_ANGEL("Guardian Angel", "Radiant", 5, "ANGL", Color.rgb(0xEE, 0xF4, 0xFF),
+    GUARDIAN_ANGEL("Lantern Guardian", "Radiant", 5, "ANGL", Color.rgb(0xEE, 0xF4, 0xFF),
         "For a time, a killing blow leaves you standing instead."),
-    HOLY_NOVA("Holy Nova", "Radiant", 4, "HNOV", Color.rgb(0xFF, 0xF4, 0xCC),
+    HOLY_NOVA("Dawnburst", "Radiant", 4, "HNOV", Color.rgb(0xFF, 0xF4, 0xCC),
         "A burst of light hurts monsters around you and heals you."),
-    SUNBEAM("Sunbeam", "Radiant", 5, "SUNB", Color.rgb(0xFF, 0xF2, 0xAA),
+    SUNBEAM("Starbeam", "Radiant", 5, "SUNB", Color.rgb(0xFF, 0xF2, 0xAA),
         "A pillar of sunlight burns and slows monsters under it.", needsTarget = true),
-    HOLY_AURA("Holy Aura", "Radiant", 0, "AURA", Color.rgb(0xFF, 0xEE, 0xAA),
+    HOLY_AURA("Lantern Aura", "Radiant", 0, "AURA", Color.rgb(0xFF, 0xEE, 0xAA),
         "Monsters near you are seared by holy light.", passive = true),
-    DIVINE_FAVOR("Divine Favor", "Radiant", 0, "FAVR", Color.rgb(0xFF, 0xCC, 0x88),
+    DIVINE_FAVOR("Oath Favor", "Radiant", 0, "FAVR", Color.rgb(0xFF, 0xCC, 0x88),
         "Your healing spells heal more.", passive = true),
-    TURN_UNDEAD("Turn Undead", "Radiant", 4, "TURN", Color.rgb(0xFF, 0xFA, 0xE0),
+    TURN_UNDEAD("Rebuke the Hollow Dead", "Radiant", 4, "TURN", Color.rgb(0xFF, 0xFA, 0xE0),
         "Undead nearby are hurt and flee; others falter."),
-    HAMMER_OF_JUSTICE("Hammer of Justice", "Radiant", 4, "HMMR", Color.rgb(0xFF, 0xDD, 0x66),
+    HAMMER_OF_JUSTICE("Oath Hammer", "Radiant", 4, "HMMR", Color.rgb(0xFF, 0xDD, 0x66),
         "A spinning holy hammer that hits and stuns.", needsTarget = true),
-    HALO("Halo", "Radiant", 4, "HALO", Color.rgb(0xFF, 0xF8, 0xDD),
+    HALO("Star Halo", "Radiant", 4, "HALO", Color.rgb(0xFF, 0xF8, 0xDD),
         "A ring of light rolls out, hurting monsters and healing you."),
     // v7.67 — the six new classes' spells, appended (saves store ordinals).
     // Name, school, cost, color and text come from KitRules.
@@ -1448,12 +1448,12 @@ enum class SpellType(
     MELODIC_RECOVERY(KitRules.ab("MELODIC_RECOVERY")),
     BARDIC_KNOWLEDGE(KitRules.ab("BARDIC_KNOWLEDGE")),
     // v8.02 poison spells (appended, saves store levels by position).
-    VENOM_BOLT("Venom Bolt", "Venom", 3, "VENM", Color.rgb(0x77, 0xDD, 0x33),
+    VENOM_BOLT("Venom Shard", "Venom", 3, "VENM", Color.rgb(0x77, 0xDD, 0x33),
         "A bolt of venom hits the nearest monster and poisons it: damage every second.", needsTarget = true),
-    NOXIOUS_CLOUD("Noxious Cloud", "Venom", 4, "NOX", Color.rgb(0x55, 0xBB, 0x44),
+    NOXIOUS_CLOUD("Sinking Mire Cloud", "Venom", 4, "NOX", Color.rgb(0x55, 0xBB, 0x44),
         "A cloud of poison around you hurts and poisons every monster nearby."),
     // v8.66 — appended so old saves still line up.
-    MEND_ALLY("Mend Ally", "Radiant", 4, "ALLY", Color.rgb(0x99, 0xFF, 0xBB),
+    MEND_ALLY("Lantern Mend Ally", "Radiant", 4, "ALLY", Color.rgb(0x99, 0xFF, 0xBB),
         "Heal your most wounded ally nearby. Online it heals them on their phone; alone, it heals you."),
     // v9.43 — twelve new spells, appended so old saves line up.
     VOID_RIFT("Void Rift", "Void", 6, "RIFT", Color.rgb(0x88, 0x44, 0xEE),
@@ -1957,110 +1957,110 @@ enum class SkillType(
     /** v7.33: always on once learned — no button, no cost. */
     val passive: Boolean = false
 ) {
-    SENTRY_GUN("Sentry Gun", 0, 15f, "GUN", Color.rgb(0x99, 0xBB, 0xDD),
+    SENTRY_GUN("Shard Sentry", 0, 15f, "GUN", Color.rgb(0x99, 0xBB, 0xDD),
         "Deploy an armored sentry gun that shoots the nearest monster."),
-    RAGE("Rage", 3, 20f, "RAGE", Color.rgb(0xFF, 0x55, 0x33),
+    RAGE("Scar Rage", 3, 20f, "RAGE", Color.rgb(0xFF, 0x55, 0x33),
         "Fly into a rage — your attacks hit harder for a time."),
     // v7.33 passives — appended so old saves (by
     // ordinal) still line up. Formulas: PassiveRules.
-    TOUGHNESS("Toughness", 0, 0f, "TUF", Color.rgb(0xCC, 0x99, 0x66),
+    TOUGHNESS("Hull Toughness", 0, 0f, "TUF", Color.rgb(0xCC, 0x99, 0x66),
         "More max HP.", passive = true),
-    VAMPIRIC_STRIKES("Vampiric Strikes", 0, 0f, "VAMP", Color.rgb(0xDD, 0x22, 0x33),
+    VAMPIRIC_STRIKES("Blood Strikes", 0, 0f, "VAMP", Color.rgb(0xDD, 0x22, 0x33),
         "Your weapon hits heal you a little.", passive = true),
-    SECOND_WIND("Second Wind", 0, 0f, "WIND", Color.rgb(0xAA, 0xEE, 0x55),
+    SECOND_WIND("Lantern Second Wind", 0, 0f, "WIND", Color.rgb(0xAA, 0xEE, 0x55),
         "Once per life, below 30% HP: a big heal and a burst of speed.", passive = true),
     // v7.37 — ten new skills, appended so old saves (by
     // ordinal) still line up. Active tuning: SkillRules;
     // the two passives: PassiveRules. Actives cost Power
     // AND have a cooldown (Dash's shrinks with level).
-    WHIRLWIND("Whirlwind", 3, 6f, "WHRL", Color.rgb(0xCC, 0xDD, 0xFF),
+    WHIRLWIND("Shard Whirlwind", 3, 6f, "WHRL", Color.rgb(0xCC, 0xDD, 0xFF),
         "Spin and hit all monsters around you."),
-    SHIELD_BASH("Shield Bash", 2, 8f, "BASH", Color.rgb(0xD8, 0xB0, 0x5A),
+    SHIELD_BASH("Hull Shield Bash", 2, 8f, "BASH", Color.rgb(0xD8, 0xB0, 0x5A),
         "Charge and stun a monster. Best with a shield."),
-    DASH("Dash", 1, 5f, "DASH", Color.rgb(0x77, 0xDD, 0xFF),
+    DASH("Void Dash", 1, 5f, "DASH", Color.rgb(0x77, 0xDD, 0xFF),
         "Roll away. Nothing can hit you mid-roll."),
-    POWER_SHOT("Power Shot", 3, 7f, "SHOT", Color.rgb(0xFF, 0xC8, 0x44),
+    POWER_SHOT("Shard Shot", 3, 7f, "SHOT", Color.rgb(0xFF, 0xC8, 0x44),
         "A charged shot that pierces monsters."),
-    BLADE_FLURRY("Blade Flurry", 3, 7f, "FLRY", Color.rgb(0xE6, 0xE6, 0xF2),
+    BLADE_FLURRY("Glass Flurry", 3, 7f, "FLRY", Color.rgb(0xE6, 0xE6, 0xF2),
         "Fast stabs. Best with light weapons."),
-    WAR_CRY("War Cry", 3, 18f, "CRY", Color.rgb(0xFF, 0x77, 0x33),
+    WAR_CRY("Redhold War Cry", 3, 18f, "CRY", Color.rgb(0xFF, 0x77, 0x33),
         "Scare monsters off. Skeletons hit harder."),
-    BEAR_TRAP("Bear Trap", 2, 10f, "TRAP", Color.rgb(0xA8, 0xA8, 0xB8),
+    BEAR_TRAP("Thorn Trap", 2, 10f, "TRAP", Color.rgb(0xA8, 0xA8, 0xB8),
         "A trap that bites and holds a monster."),
-    POISON_BLADE("Poison Blade", 3, 20f, "PSN", Color.rgb(0x77, 0xEE, 0x33),
+    POISON_BLADE("Venom Blade", 3, 20f, "PSN", Color.rgb(0x77, 0xEE, 0x33),
         "Your weapon hits poison for a time."),
-    IRON_SKIN("Iron Skin", 0, 0f, "IRON", Color.rgb(0x9A, 0xAA, 0xBB),
+    IRON_SKIN("Star-Iron Skin", 0, 0f, "IRON", Color.rgb(0x9A, 0xAA, 0xBB),
         "More armor class.", passive = true),
-    EVASION("Evasion", 0, 0f, "EVA", Color.rgb(0xAA, 0xFF, 0xDD),
+    EVASION("Shadow Evasion", 0, 0f, "EVA", Color.rgb(0xAA, 0xFF, 0xDD),
         "A chance to dodge a monster's attack.", passive = true),
     // v7.39 — ten more skills, appended so old saves (by
     // ordinal) still line up. Actives: SkillRules2 (Power
     // AND a cooldown); the passives: PassiveRules.
-    GROUND_SLAM("Ground Slam", 3, 9f, "SLAM", Color.rgb(0xC8, 0x96, 0x5A),
+    GROUND_SLAM("Scar Slam", 3, 9f, "SLAM", Color.rgb(0xC8, 0x96, 0x5A),
         "Smash the ground. Knocks monsters back."),
-    LEAP_STRIKE("Leap Strike", 3, 10f, "LEAP", Color.rgb(0xFF, 0xAA, 0x44),
+    LEAP_STRIKE("Scar Leap", 3, 10f, "LEAP", Color.rgb(0xFF, 0xAA, 0x44),
         "Leap onto a far monster and strike."),
-    MULTISHOT("Multishot", 3, 8f, "MULT", Color.rgb(0xFF, 0xD8, 0x77),
+    MULTISHOT("Shard Fan", 3, 8f, "MULT", Color.rgb(0xFF, 0xD8, 0x77),
         "Fire a fan of 3 to 5 arrows."),
-    GRAPPLING_HOOK("Grappling Hook", 2, 9f, "HOOK", Color.rgb(0xAA, 0xAA, 0xBB),
+    GRAPPLING_HOOK("Hull Hook", 2, 9f, "HOOK", Color.rgb(0xAA, 0xAA, 0xBB),
         "Hook a monster and drag it to you."),
-    SMOKE_BOMB("Smoke Bomb", 3, 18f, "SMOK", Color.rgb(0x99, 0x99, 0xA8),
+    SMOKE_BOMB("Ash Bomb", 3, 18f, "SMOK", Color.rgb(0x99, 0x99, 0xA8),
         "Smoke: monsters inside lose you and miss more."),
-    EXECUTE("Execute", 3, 12f, "EXEC", Color.rgb(0xDD, 0x22, 0x22),
+    EXECUTE("Hollow Execution", 3, 12f, "EXEC", Color.rgb(0xDD, 0x22, 0x22),
         "A huge hit. Double damage on hurt monsters."),
-    COUNTERATTACK("Counterattack", 2, 12f, "CNTR", Color.rgb(0xDD, 0xE6, 0xFF),
+    COUNTERATTACK("Oath Counter", 2, 12f, "CNTR", Color.rgb(0xDD, 0xE6, 0xFF),
         "For a moment, monsters that hit you get hit back."),
-    BATTLE_SHOUT("Battle Shout", 3, 20f, "SHT", Color.rgb(0xFF, 0xDD, 0x55),
+    BATTLE_SHOUT("Hull Shout", 3, 20f, "SHT", Color.rgb(0xFF, 0xDD, 0x55),
         "Heal yourself and your skeletons."),
-    CRITICAL_EYE("Critical Eye", 0, 0f, "CRIT", Color.rgb(0xFF, 0xCC, 0x33),
+    CRITICAL_EYE("Glass Eye", 0, 0f, "CRIT", Color.rgb(0xFF, 0xCC, 0x33),
         "Your weapon crits more often.", passive = true),
-    THICK_HIDE("Thick Hide", 0, 0f, "HIDE", Color.rgb(0x8A, 0x6A, 0x4A),
+    THICK_HIDE("Wyrm Hide", 0, 0f, "HIDE", Color.rgb(0x8A, 0x6A, 0x4A),
         "Take less damage from every hit.", passive = true),
     // v7.41 — eight defensive skills, appended so old saves (by
     // ordinal) still line up. Actives: DefenseSkillRules (Power
     // AND a cooldown; Last Stand's shrinks with level); the
     // passives Resilience and Bulwark: PassiveRules.
-    SHIELD_WALL("Shield Wall", 2, 14f, "SWAL", Color.rgb(0xFF, 0xDD, 0x77),
+    SHIELD_WALL("Hull Wall", 2, 14f, "SWAL", Color.rgb(0xFF, 0xDD, 0x77),
         "Brace in place. Far less damage, most from the front."),
-    PARRY_STANCE("Parry Stance", 2, 10f, "PRRY", Color.rgb(0xF4, 0xF4, 0xFF),
+    PARRY_STANCE("Glass Parry", 2, 10f, "PRRY", Color.rgb(0xF4, 0xF4, 0xFF),
         "Block every melee hit for a moment and stagger."),
-    TAUNT("Taunt", 2, 12f, "TNT", Color.rgb(0xFF, 0x55, 0x44),
+    TAUNT("Covenant Taunt", 2, 12f, "TNT", Color.rgb(0xFF, 0x55, 0x44),
         "Pull nearby monsters onto you. More AC."),
-    FORTIFY("Fortify", 3, 30f, "FORT", Color.rgb(0x77, 0xEE, 0x77),
+    FORTIFY("Rimward Fortify", 3, 30f, "FORT", Color.rgb(0x77, 0xEE, 0x77),
         "More max HP for a time, healed at once."),
-    LAST_STAND("Last Stand", 3, 60f, "LAST", Color.rgb(0xFF, 0x44, 0x33),
+    LAST_STAND("Hull Last Stand", 3, 60f, "LAST", Color.rgb(0xFF, 0x44, 0x33),
         "For a few seconds you can't drop below 1 HP."),
-    CALTROPS("Caltrops", 2, 10f, "CALT", Color.rgb(0xB8, 0xBE, 0xCA),
+    CALTROPS("Shard Caltrops", 2, 10f, "CALT", Color.rgb(0xB8, 0xBE, 0xCA),
         "Scatter spikes that hurt and slow monsters."),
-    RESILIENCE("Resilience", 0, 0f, "RSIL", Color.rgb(0xCC, 0xAA, 0x77),
+    RESILIENCE("Scar Resilience", 0, 0f, "RSIL", Color.rgb(0xCC, 0xAA, 0x77),
         "Holds, slows and blindness wear off faster.", passive = true),
-    BULWARK("Bulwark", 0, 0f, "BULW", Color.rgb(0xD8, 0xC8, 0x99),
+    BULWARK("Star-Iron Bulwark", 0, 0f, "BULW", Color.rgb(0xD8, 0xC8, 0x99),
         "A chance to block part of each hit.", passive = true),
     // v7.42 — two grenade skills, appended so old saves (by
     // ordinal) still line up. Power AND a cooldown; every
     // number lives in GrenadeRules.
-    PROXY_GRENADE("Proxy Grenade", 3, 7f, "PROX", Color.rgb(0x8A, 0xA6, 0x5A),
+    PROXY_GRENADE("Shard Mine", 3, 7f, "PROX", Color.rgb(0x8A, 0xA6, 0x5A),
         "Throw a mine that sticks and blows when a monster nears."),
-    NAPALM_GRENADE("Napalm Grenade", 3, 12f, "NPLM", Color.rgb(0xFF, 0x6A, 0x1A),
+    NAPALM_GRENADE("Ember Bomb", 3, 12f, "NPLM", Color.rgb(0xFF, 0x6A, 0x1A),
         "Throw a fire bomb that leaves burning ground."),
     // v7.47 — five Rogue and three Warrior skills, appended so
     // old saves (by ordinal) still line up. Power AND a cooldown;
     // tuning: RogueRules and WarriorRules2.
-    BACKSTAB("Backstab", 2, 6f, "BSTB", Color.rgb(0x88, 0xEE, 0xAA),
+    BACKSTAB("Shadow Fang", 2, 6f, "BSTB", Color.rgb(0x88, 0xEE, 0xAA),
         "A sneaky strike. Double damage on a distracted monster."),
-    SHADOW_STEP("Shadow Step", 2, 10f, "STEP", Color.rgb(0x77, 0x66, 0x99),
+    SHADOW_STEP("Void Step", 2, 10f, "STEP", Color.rgb(0x77, 0x66, 0x99),
         "Step through shadow behind a monster and daze it."),
-    VANISH("Vanish", 3, 20f, "VNSH", Color.rgb(0xAA, 0x99, 0xDD),
+    VANISH("Shadow Vanish", 3, 20f, "VNSH", Color.rgb(0xAA, 0x99, 0xDD),
         "Nearby monsters lose you; your next hit lands hard."),
-    FAN_OF_KNIVES("Fan of Knives", 3, 8f, "FAN", Color.rgb(0xDD, 0xE6, 0xF0),
+    FAN_OF_KNIVES("Glass Fan", 3, 8f, "FAN", Color.rgb(0xDD, 0xE6, 0xF0),
         "Throw knives in every direction."),
-    AMBUSH("Ambush", 0, 0f, "AMBH", Color.rgb(0x66, 0xCC, 0x88),
+    AMBUSH("Scar Ambush", 0, 0f, "AMBH", Color.rgb(0x66, 0xCC, 0x88),
         "Weapon hits on unhurt monsters deal extra damage.", passive = true),
-    CLEAVE("Cleave", 2, 5f, "CLV", Color.rgb(0xFF, 0xBB, 0x88),
+    CLEAVE("Hull Cleave", 2, 5f, "CLV", Color.rgb(0xFF, 0xBB, 0x88),
         "A wide swing that hits every monster in front of you."),
-    SUNDER_ARMOR("Sunder Armor", 2, 9f, "SNDR", Color.rgb(0xBB, 0xBB, 0xC8),
+    SUNDER_ARMOR("Shard Sunder", 2, 9f, "SNDR", Color.rgb(0xBB, 0xBB, 0xC8),
         "A crushing blow that cracks a monster's armor."),
-    BERSERKER("Berserker", 0, 0f, "BSRK", Color.rgb(0xEE, 0x44, 0x33),
+    BERSERKER("Blood Rage", 0, 0f, "BSRK", Color.rgb(0xEE, 0x44, 0x33),
         "The more you're hurt, the harder your weapon hits.", passive = true),
     // v7.67 — the six new classes' skills, appended (saves store ordinals).
     CRUSADER_STRIKE(KitRules.ab("CRUSADER_STRIKE")),
@@ -2138,9 +2138,9 @@ enum class SkillType(
     SCAR_TISSUE(KitRules.ab("SCAR_TISSUE")),
     ADRENALINE(KitRules.ab("ADRENALINE")),
     // v8.02 poison skills (appended).
-    VENOM_STRIKE("Venom Strike", 3, 8f, "VSTK", Color.rgb(0x88, 0xEE, 0x33),
+    VENOM_STRIKE("Mire Strike", 3, 8f, "VSTK", Color.rgb(0x88, 0xEE, 0x33),
         "A poisoned strike on the nearest monster: damage now, then poison every second."),
-    TOXIC_BLADES("Toxic Blades", 3, 25f, "TOXB", Color.rgb(0x66, 0xCC, 0x22),
+    TOXIC_BLADES("Venom Blades", 3, 25f, "TOXB", Color.rgb(0x66, 0xCC, 0x22),
         "Coat your weapons: for a while every hit poisons the monster."),
     // v9.43 — twelve new skills, appended so old saves line up.
     TITAN_LEAP("Titan Leap", 4, 14f, "TITN", Color.rgb(0xFF, 0xAA, 0x44),
@@ -7515,7 +7515,7 @@ class GameView(context: Context) : View(context) {
 
     // ---- v8.01 backpack / shop rows ----
     // ---- v8.37 Backpack: POTIONS and ENCHANTMENTS tabs ----
-    private fun backpackTabLabels() = arrayOf("WEAPONS", "ARMOR", "POTIONS", "ENCHANTS", "RUNES")
+    private fun backpackTabLabels() = arrayOf("BLADES", "ARMOR", "ELIXIRS", "SIGILS", "RUNES")
     /** Largest text size (at most the usual 20) that fits every sub-tab label. */
     private fun backpackTabTextSize(labels: Array<String>): Float {
         val avail = backpackSubTabRect(0).width() - 16f
@@ -15485,7 +15485,7 @@ class GameView(context: Context) : View(context) {
         out.add(RdLine(r.tier.label + " " + r.kind.label + " rune · " + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         out.add(RdLine("Total bonus +" + r.totalBonus + " · sells for " + r.sellPrice + " coins · salvage " + r.salvageDust + " dust", RuneViewRules.metaPx(u), RUNE_GOLD, false, 2f * u))
         if (r.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), RuneForgeRules.MYTHIC_COLOR, true, 10f * u))
-        if (r.kind == RuneKind.CLASS) out.add(RdLine(r.cls.lowercase().replaceFirstChar { it.uppercase() } + " class rune, works for any class.", RuneViewRules.bodyPx(u), Color.rgb(0xE8, 0xC2, 0x3A), false, 8f * u))
+        if (r.kind == RuneKind.CLASS) out.add(RdLine((runCatching { HeroClass.valueOf(r.cls).label }.getOrDefault(r.cls.lowercase().replaceFirstChar { it.uppercase() })) + " class rune, works for any class.", RuneViewRules.bodyPx(u), Color.rgb(0xE8, 0xC2, 0x3A), false, 8f * u))
         out.add(RdLine("Bonuses", RuneViewRules.metaPx(u), RUNE_GREY, true, 14f * u))
         out.addAll(runeSlotLines785(r, u))
         val pw = runePowerPm()
@@ -16328,7 +16328,7 @@ class GameView(context: Context) : View(context) {
     private fun runeHeadDesc(r: Rune): String {
         val parts = ArrayList<String>()
         if (r.isMythic) parts.add("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic])
-        if (r.kind == RuneKind.CLASS) parts.add(r.cls.lowercase().replaceFirstChar { it.uppercase() } + " class rune, works for any class")
+        if (r.kind == RuneKind.CLASS) parts.add((runCatching { HeroClass.valueOf(r.cls).label }.getOrDefault(r.cls.lowercase().replaceFirstChar { it.uppercase() })) + " class rune, works for any class")
         return if (parts.isEmpty()) "" else parts.joinToString(" · ") + " · "
     }
     /** Element riders on a weapon hit: Holy x2 on the undead, Frost may slow; a spark of the main element. */
@@ -32257,14 +32257,14 @@ class GameView(context: Context) : View(context) {
             }
             menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else if (tab >= 6) Color.WHITE else Color.argb(215, 232, 238, 252)
             val label = when (tab) {
-                0 -> "STATS"
+                0 -> "HERO"
                 1 -> "ARMORY"
-                2 -> "BACKPACK"
-                3 -> "SHOP"
-                4 -> "SPELLS"
-                5 -> "SKILLS"
-                6 -> if (voteActive) "VOTE!" else "VOTE"
-                else -> if (tradePendingFrom.isNotEmpty()) "TRADE!" else "TRADE"
+                2 -> "SATCHEL"
+                3 -> "BAZAAR"
+                4 -> "SPELLBOOK"
+                5 -> "TECHNIQUES"
+                6 -> if (voteActive) "COUNCIL!" else "COUNCIL"
+                else -> if (tradePendingFrom.isNotEmpty()) "BARTER!" else "BARTER"
             }
             canvas.drawText(label, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
@@ -32294,8 +32294,8 @@ class GameView(context: Context) : View(context) {
                 val subLabel = when (tab) {
                     0 -> "WEAPONS"
                     1 -> "ARMOR"
-                    2 -> "ENCHANT"
-                    3 -> "SMITH"
+                    2 -> "SIGILS"
+                    3 -> "FORGE"
                     else -> "SHARDS"
                 }
                 canvas.drawText(subLabel, r.centerX(), r.centerY() + 9f, menuTabTextPaint)

@@ -37,47 +37,47 @@ object EnchantRules {
 
     val ALL: List<EnchantDef> = listOf(
         // Weapon (15).
-        EnchantDef("KEEN", "Keen", EnchantKind.WEAPON, c(0xF0, 0xF0, 0xFF), 250, listOf("Crit on 19+", "Crit on 18+", "Crit on 17+")),
-        EnchantDef("CINDER", "Cinder", EnchantKind.WEAPON, c(0xFF, 0x70, 0x20), 300, listOf("+2 fire dmg", "+3 fire dmg", "+5 fire dmg")),
-        EnchantDef("FROST", "Frost", EnchantKind.WEAPON, c(0x99, 0xDD, 0xFF), 300, listOf("Slows 1.5s", "Slows 2.2s", "Slows 3s")),
-        EnchantDef("SHOCK", "Shock", EnchantKind.WEAPON, c(0x66, 0xCC, 0xFF), 400, listOf("20%: 3 dmg arc to 1", "30%: 4 dmg arc to 2", "40%: 6 dmg arc to 3")),
-        EnchantDef("VENOM", "Venom", EnchantKind.WEAPON, c(0x77, 0xEE, 0x33), 300, listOf("25% poison", "40% poison", "55% poison")),
-        EnchantDef("LIFEDRINKER", "Lifedrinker", EnchantKind.WEAPON, c(0xCC, 0x22, 0x44), 400, listOf("Kill heals 5", "Kill heals 8", "Kill heals 12")),
-        EnchantDef("VAMPIRIC", "Vampiric", EnchantKind.WEAPON, c(0x99, 0x11, 0x33), 450, listOf("Hit heals 1", "Hit heals 2", "Hit heals 3")),
-        EnchantDef("DOOMBLADE", "Doomblade", EnchantKind.WEAPON, c(0x66, 0x22, 0x99), 400, listOf("+4 vs under half HP", "+7 vs under half HP", "+10 vs under half HP")),
-        EnchantDef("HEADSMAN", "Headsman", EnchantKind.WEAPON, c(0xDD, 0xDD, 0xDD), 350, listOf("+4 vs full HP", "+7 vs full HP", "+10 vs full HP")),
-        EnchantDef("SWIFT", "Swift", EnchantKind.WEAPON, c(0xFF, 0xFF, 0x88), 450, listOf("8% faster attacks", "14% faster attacks", "20% faster attacks")),
-        EnchantDef("BRUTAL", "Brutal", EnchantKind.WEAPON, c(0xB0, 0x30, 0x20), 350, listOf("+1 dmg per hit", "+2 dmg per hit", "+3 dmg per hit")),
-        EnchantDef("ARCANE", "Arcane", EnchantKind.WEAPON, c(0x88, 0x66, 0xFF), 300, listOf("30%: hit gives 1 Magic", "45%: hit gives 1 Magic", "60%: hit gives 1 Magic")),
-        EnchantDef("FURY", "Fury", EnchantKind.WEAPON, c(0xFF, 0x44, 0x22), 300, listOf("30%: hit gives 1 Power", "45%: hit gives 1 Power", "60%: hit gives 1 Power")),
-        EnchantDef("HOLY", "Holy", EnchantKind.WEAPON, c(0xFF, 0xE8, 0x80), 250, listOf("+3 vs undead", "+5 vs undead", "+8 vs undead")),
-        EnchantDef("THUNDER", "Thunder", EnchantKind.WEAPON, c(0xCC, 0xCC, 0x55), 250, listOf("1.3x knockback", "1.6x knockback", "2x knockback")),
+        EnchantDef("KEEN", "Glass Keen", EnchantKind.WEAPON, c(0xF0, 0xF0, 0xFF), 250, listOf("Crit on 19+", "Crit on 18+", "Crit on 17+")),
+        EnchantDef("CINDER", "Ember Cinder", EnchantKind.WEAPON, c(0xFF, 0x70, 0x20), 300, listOf("+2 fire dmg", "+3 fire dmg", "+5 fire dmg")),
+        EnchantDef("FROST", "Rime Frost", EnchantKind.WEAPON, c(0x99, 0xDD, 0xFF), 300, listOf("Slows 1.5s", "Slows 2.2s", "Slows 3s")),
+        EnchantDef("SHOCK", "Storm Shock", EnchantKind.WEAPON, c(0x66, 0xCC, 0xFF), 400, listOf("20%: 3 dmg arc to 1", "30%: 4 dmg arc to 2", "40%: 6 dmg arc to 3")),
+        EnchantDef("VENOM", "Mire Venom", EnchantKind.WEAPON, c(0x77, 0xEE, 0x33), 300, listOf("25% poison", "40% poison", "55% poison")),
+        EnchantDef("LIFEDRINKER", "Blood Drinker", EnchantKind.WEAPON, c(0xCC, 0x22, 0x44), 400, listOf("Kill heals 5", "Kill heals 8", "Kill heals 12")),
+        EnchantDef("VAMPIRIC", "Hollow Vampiric", EnchantKind.WEAPON, c(0x99, 0x11, 0x33), 450, listOf("Hit heals 1", "Hit heals 2", "Hit heals 3")),
+        EnchantDef("DOOMBLADE", "Hollow Doomblade", EnchantKind.WEAPON, c(0x66, 0x22, 0x99), 400, listOf("+4 vs under half HP", "+7 vs under half HP", "+10 vs under half HP")),
+        EnchantDef("HEADSMAN", "Grave Headsman", EnchantKind.WEAPON, c(0xDD, 0xDD, 0xDD), 350, listOf("+4 vs full HP", "+7 vs full HP", "+10 vs full HP")),
+        EnchantDef("SWIFT", "Tide Swift", EnchantKind.WEAPON, c(0xFF, 0xFF, 0x88), 450, listOf("8% faster attacks", "14% faster attacks", "20% faster attacks")),
+        EnchantDef("BRUTAL", "Scar Brutal", EnchantKind.WEAPON, c(0xB0, 0x30, 0x20), 350, listOf("+1 dmg per hit", "+2 dmg per hit", "+3 dmg per hit")),
+        EnchantDef("ARCANE", "Shard Arcane", EnchantKind.WEAPON, c(0x88, 0x66, 0xFF), 300, listOf("30%: hit gives 1 Magic", "45%: hit gives 1 Magic", "60%: hit gives 1 Magic")),
+        EnchantDef("FURY", "Blood Fury", EnchantKind.WEAPON, c(0xFF, 0x44, 0x22), 300, listOf("30%: hit gives 1 Power", "45%: hit gives 1 Power", "60%: hit gives 1 Power")),
+        EnchantDef("HOLY", "Oath Holy", EnchantKind.WEAPON, c(0xFF, 0xE8, 0x80), 250, listOf("+3 vs undead", "+5 vs undead", "+8 vs undead")),
+        EnchantDef("THUNDER", "Thunder Oath", EnchantKind.WEAPON, c(0xCC, 0xCC, 0x55), 250, listOf("1.3x knockback", "1.6x knockback", "2x knockback")),
         // Body armor (10).
-        EnchantDef("FORTIFIED", "Fortified", EnchantKind.ARMOR, c(0xB8, 0xB8, 0xC8), 400, listOf("+1 AC", "+2 AC", "+3 AC")),
-        EnchantDef("WARDING", "Warding", EnchantKind.ARMOR, c(0x88, 0xBB, 0xFF), 450, listOf("+4% block (cap 54%)", "+7% block (cap 57%)", "+10% block (cap 60%)")),
-        EnchantDef("THORNS", "Thorns", EnchantKind.ARMOR, c(0x55, 0xAA, 0x33), 300, listOf("Melee attackers take 2", "Melee attackers take 4", "Melee attackers take 6")),
-        EnchantDef("REGENERATION", "Regeneration", EnchantKind.ARMOR, c(0x55, 0xFF, 0x88), 400, listOf("1 HP every 6s", "1 HP every 4.5s", "1 HP every 3s")),
-        EnchantDef("VITALITY", "Vitality", EnchantKind.ARMOR, c(0xFF, 0x66, 0x88), 350, listOf("+4 max HP", "+8 max HP", "+12 max HP")),
-        EnchantDef("FLEET", "Fleet", EnchantKind.ARMOR, c(0xCC, 0xFF, 0xEE), 300, listOf("+3% move speed", "+5% move speed", "+7% move speed")),
-        EnchantDef("FIRE_WARD", "Fire Ward", EnchantKind.ARMOR, c(0xFF, 0x99, 0x44), 250, listOf("-20% fire damage", "-35% fire damage", "-50% fire damage")),
-        EnchantDef("FROST_WARD", "Frost Ward", EnchantKind.ARMOR, c(0xAA, 0xEE, 0xFF), 250, listOf("-20% frost damage", "-35% frost damage", "-50% frost damage")),
-        EnchantDef("MANA_WELL", "Mana Well", EnchantKind.ARMOR, c(0x44, 0x88, 0xFF), 300, listOf("+3 max Magic", "+5 max Magic", "+8 max Magic")),
-        EnchantDef("SECOND_WIND_E", "Second Wind", EnchantKind.ARMOR, c(0xFF, 0xFF, 0xFF), 500, listOf("Survive at 1 HP, 120s", "Survive + 1s shield, 90s", "Survive + 2s shield, 60s")),
+        EnchantDef("FORTIFIED", "Hull Fortified", EnchantKind.ARMOR, c(0xB8, 0xB8, 0xC8), 400, listOf("+1 AC", "+2 AC", "+3 AC")),
+        EnchantDef("WARDING", "Lantern Warding", EnchantKind.ARMOR, c(0x88, 0xBB, 0xFF), 450, listOf("+4% block (cap 54%)", "+7% block (cap 57%)", "+10% block (cap 60%)")),
+        EnchantDef("THORNS", "Thornward", EnchantKind.ARMOR, c(0x55, 0xAA, 0x33), 300, listOf("Melee attackers take 2", "Melee attackers take 4", "Melee attackers take 6")),
+        EnchantDef("REGENERATION", "Lantern Regeneration", EnchantKind.ARMOR, c(0x55, 0xFF, 0x88), 400, listOf("1 HP every 6s", "1 HP every 4.5s", "1 HP every 3s")),
+        EnchantDef("VITALITY", "Shard Vitality", EnchantKind.ARMOR, c(0xFF, 0x66, 0x88), 350, listOf("+4 max HP", "+8 max HP", "+12 max HP")),
+        EnchantDef("FLEET", "Tide Fleet", EnchantKind.ARMOR, c(0xCC, 0xFF, 0xEE), 300, listOf("+3% move speed", "+5% move speed", "+7% move speed")),
+        EnchantDef("FIRE_WARD", "Ember Ward", EnchantKind.ARMOR, c(0xFF, 0x99, 0x44), 250, listOf("-20% fire damage", "-35% fire damage", "-50% fire damage")),
+        EnchantDef("FROST_WARD", "Rime Ward", EnchantKind.ARMOR, c(0xAA, 0xEE, 0xFF), 250, listOf("-20% frost damage", "-35% frost damage", "-50% frost damage")),
+        EnchantDef("MANA_WELL", "Shard Well", EnchantKind.ARMOR, c(0x44, 0x88, 0xFF), 300, listOf("+3 max Magic", "+5 max Magic", "+8 max Magic")),
+        EnchantDef("SECOND_WIND_E", "Lantern Second Wind", EnchantKind.ARMOR, c(0xFF, 0xFF, 0xFF), 500, listOf("Survive at 1 HP, 120s", "Survive + 1s shield, 90s", "Survive + 2s shield, 60s")),
         // Shields (6).
-        EnchantDef("REFLECT", "Reflect", EnchantKind.SHIELD, c(0xDD, 0xCC, 0xFF), 400, listOf("15% bounce shots back", "25% bounce shots back", "35% bounce shots back")),
-        EnchantDef("SPIKED", "Spiked", EnchantKind.SHIELD, c(0xAA, 0x88, 0x66), 250, listOf("Shield Bash +3", "Shield Bash +6", "Shield Bash +9")),
-        EnchantDef("ABSORB", "Absorb", EnchantKind.SHIELD, c(0x66, 0x99, 0xFF), 300, listOf("Hits taken give 1 Magic", "Hits taken give 2 Magic", "Hits taken give 3 Magic")),
-        EnchantDef("STALWART", "Stalwart", EnchantKind.SHIELD, c(0xC8, 0xA8, 0x60), 300, listOf("Held/slowed 35% shorter", "Held/slowed 65% shorter", "Can't be held or slowed")),
-        EnchantDef("GUARDIAN", "Guardian", EnchantKind.SHIELD, c(0xFF, 0xDD, 0x55), 450, listOf("Friends near you -5% dmg", "Friends near you -8% dmg", "Friends near you -12% dmg")),
-        EnchantDef("BULWARK_E", "Bulwark", EnchantKind.SHIELD, c(0xD8, 0xC8, 0x99), 350, listOf("Braced: +6% block", "Braced: +10% block", "Braced: +15% block")),
+        EnchantDef("REFLECT", "Glass Reflect", EnchantKind.SHIELD, c(0xDD, 0xCC, 0xFF), 400, listOf("15% bounce shots back", "25% bounce shots back", "35% bounce shots back")),
+        EnchantDef("SPIKED", "Thorn Spiked", EnchantKind.SHIELD, c(0xAA, 0x88, 0x66), 250, listOf("Hull Shield Bash +3", "Hull Shield Bash +6", "Hull Shield Bash +9")),
+        EnchantDef("ABSORB", "Void Absorb", EnchantKind.SHIELD, c(0x66, 0x99, 0xFF), 300, listOf("Hits taken give 1 Magic", "Hits taken give 2 Magic", "Hits taken give 3 Magic")),
+        EnchantDef("STALWART", "Hull Stalwart", EnchantKind.SHIELD, c(0xC8, 0xA8, 0x60), 300, listOf("Held/slowed 35% shorter", "Held/slowed 65% shorter", "Can't be held or slowed")),
+        EnchantDef("GUARDIAN", "Lantern Guardian", EnchantKind.SHIELD, c(0xFF, 0xDD, 0x55), 450, listOf("Friends near you -5% dmg", "Friends near you -8% dmg", "Friends near you -12% dmg")),
+        EnchantDef("BULWARK_E", "Star-Iron Bulwark", EnchantKind.SHIELD, c(0xD8, 0xC8, 0x99), 350, listOf("Braced: +6% block", "Braced: +10% block", "Braced: +15% block")),
         // v8.10 Focus (7): wand, tome, orb. A focus also keeps its body-armor enchantments.
-        EnchantDef("SPELLWEAVE", "Spellweave", EnchantKind.FOCUS, c(0xC0, 0x7A, 0xFF), 400, listOf("+6% spell damage", "+10% spell damage", "+15% spell damage")),
-        EnchantDef("LEY_FONT", "Ley Font", EnchantKind.FOCUS, c(0x55, 0xC8, 0xFF), 300, listOf("Magic regen 10% faster", "Magic regen 18% faster", "Magic regen 25% faster")),
-        EnchantDef("QUICKENED", "Quickened", EnchantKind.FOCUS, c(0xFF, 0xE0, 0x66), 400, listOf("Spell cooldowns 5% shorter", "Spell cooldowns 8% shorter", "Spell cooldowns 12% shorter")),
-        EnchantDef("FOCUSED_MIND", "Focused Mind", EnchantKind.FOCUS, c(0xFF, 0x9A, 0xE0), 400, listOf("+4% spell crit chance", "+7% spell crit chance", "+10% spell crit chance")),
-        EnchantDef("RECLAIM", "Reclaim", EnchantKind.FOCUS, c(0x66, 0xEE, 0xCC), 350, listOf("10%: spell refunds its Magic", "16%: spell refunds its Magic", "24%: spell refunds its Magic")),
-        EnchantDef("CASTING_WARD", "Casting Ward", EnchantKind.FOCUS, c(0xDD, 0xEE, 0xFF), 350, listOf("Cast: shield 4 for 2.5s", "Cast: shield 7 for 2.5s", "Cast: shield 11 for 2.5s")),
-        EnchantDef("SUNDER_SIGIL", "Sunder Sigil", EnchantKind.FOCUS, c(0xFF, 0x88, 0x55), 350, listOf("+12% spell dmg vs shielded/elemental", "+20% spell dmg vs shielded/elemental", "+30% spell dmg vs shielded/elemental"))
+        EnchantDef("SPELLWEAVE", "Shardweave", EnchantKind.FOCUS, c(0xC0, 0x7A, 0xFF), 400, listOf("+6% spell damage", "+10% spell damage", "+15% spell damage")),
+        EnchantDef("LEY_FONT", "Shard Font", EnchantKind.FOCUS, c(0x55, 0xC8, 0xFF), 300, listOf("Magic regen 10% faster", "Magic regen 18% faster", "Magic regen 25% faster")),
+        EnchantDef("QUICKENED", "Time Quickened", EnchantKind.FOCUS, c(0xFF, 0xE0, 0x66), 400, listOf("Spell cooldowns 5% shorter", "Spell cooldowns 8% shorter", "Spell cooldowns 12% shorter")),
+        EnchantDef("FOCUSED_MIND", "Glass Mind", EnchantKind.FOCUS, c(0xFF, 0x9A, 0xE0), 400, listOf("+4% spell crit chance", "+7% spell crit chance", "+10% spell crit chance")),
+        EnchantDef("RECLAIM", "Unbound Reclaim", EnchantKind.FOCUS, c(0x66, 0xEE, 0xCC), 350, listOf("10%: spell refunds its Magic", "16%: spell refunds its Magic", "24%: spell refunds its Magic")),
+        EnchantDef("CASTING_WARD", "Shard Casting Ward", EnchantKind.FOCUS, c(0xDD, 0xEE, 0xFF), 350, listOf("Cast: shield 4 for 2.5s", "Cast: shield 7 for 2.5s", "Cast: shield 11 for 2.5s")),
+        EnchantDef("SUNDER_SIGIL", "Scar Sigil", EnchantKind.FOCUS, c(0xFF, 0x88, 0x55), 350, listOf("+12% spell dmg vs shielded/elemental", "+20% spell dmg vs shielded/elemental", "+30% spell dmg vs shielded/elemental"))
     )
     private val BY_ID = ALL.associateBy { it.id }
     fun byId(id: String): EnchantDef? = BY_ID[id]
@@ -199,10 +199,10 @@ object EnchantRules {
     fun sunderPct(r: Int) = when (r) { 1 -> 12; 2 -> 20; 3 -> 30; else -> 0 }
     /** v8.10: the scroll's name by gear kind, for display only. */
     fun scrollWord(k: EnchantKind?) = when (k) {
-        EnchantKind.WEAPON -> "Weapon Scroll"
-        EnchantKind.ARMOR -> "Armor Scroll"
-        EnchantKind.SHIELD -> "Shield Scroll"
-        EnchantKind.FOCUS -> "Focus Scroll"
+        EnchantKind.WEAPON -> "Blade Sigil Scroll"
+        EnchantKind.ARMOR -> "Armor Sigil Scroll"
+        EnchantKind.SHIELD -> "Shield Sigil Scroll"
+        EnchantKind.FOCUS -> "Focus Sigil Scroll"
         null -> "Scroll"
     }
 

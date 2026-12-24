@@ -1363,3 +1363,6 @@ The 12 v9.43 spells and 12 skills are in the rune pools (Spell/Skill/Combo drops
 
 ## v9.45 — 12 more runewords
 Ashfall, Winter's Grasp, Plaguebringer, Grave Tithe, Dawnbreaker, Thornward, Stormchaser, Trapmaster, Executioner, Mindreaver, Bulwark of Stars and Song of Ending join the runeword book (now 34), built from spell/skill/weapon/armor/element tokens no earlier word used.
+
+## v9.46 — Veyra-inspired names everywhere
+Display names renamed across the game to Veyra/shard/Hollow King themes: spells (Magic Missile -> Shardbolt, Fireball -> Emberfall), skills, weapons (Longsword -> Shardblade), armor, enchantments, potions (now draughts), classes (Warrior -> Hullguard, Mage -> Shardcaster, Cleric -> Lanternbearer, Paladin -> Oathkeeper, Druid -> Thornwarden, Ranger -> Scarstrider, Monk -> Glassfist, Bard -> Dirgesinger, Berserker -> Bloodbound), generic monsters, and menu tabs (SPELLBOOK / TECHNIQUES / BAZAAR / BARTER / COUNCIL). Display labels only — enum/internal names, saves, runes and trade are untouched.

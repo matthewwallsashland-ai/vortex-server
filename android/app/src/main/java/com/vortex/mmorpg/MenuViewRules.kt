@@ -11,7 +11,7 @@ import kotlin.math.min
  * weapon and no spell or skill refuses to work without one. What exists is a handful of soft rules:
  *  - Power Shot and Multishot fire a ranged weapon's own ammo (Power Shot 2x its damage); anything else fires an energy arrow.
  *  - Blade Flurry: a light weapon (Dagger or any finesse weapon) stabs for full damage and +1 stab; others stab at half damage.
- *  - Shield Bash, Shield Wall and Bulwark are stronger with a shield (the Shield weapon or a shield in the off hand).
+ *  - Hull Shield Bash, Hull Wall and Star-Iron Bulwark are stronger with a shield (the Shield weapon or a shield in the off hand).
  *  - Parry Stance lasts 1.5x longer with a parrying weapon (the Dagger).
  *  - Cleave: a melee weapon adds its reach; a ranged weapon adds none.
  *  - Class bonuses: Rogue +1 to hit with every weapon; Ranger +1 to hit with bows and crossbows; Marksman (Ranger) adds damage to
@@ -173,7 +173,7 @@ object MenuViewRules {
         if (t.isShield) {
             out.add(Note("MONK", "A shield cancels the no-shield bonus (+" + KitRules.MONK_AC + " AC, +" + KitRules.MONK_ATKSPD_PM / 10 + "% attack speed)."))
             out.add(Note("BERSERKER", "A shield cancels the +" + KitRules.BERSERKER_NOSHIELD_PM / 10 + "% attack speed of an empty off hand (and Dual Wield)."))
-            out.add(Note("WARRIOR", "Shield Bash, Shield Wall and Bulwark are at full strength with a shield."))
+            out.add(Note("WARRIOR", "Hull Shield Bash, Hull Wall and Star-Iron Bulwark are at full strength with a shield."))
         } else {
             out.add(Note("MONK", "Keeps the no-shield bonus (+" + KitRules.MONK_AC + " AC, +" + KitRules.MONK_ATKSPD_PM / 10 + "% attack speed) with light or no armor."))
             out.add(Note("BERSERKER", "Keeps the +" + KitRules.BERSERKER_NOSHIELD_PM / 10 + "% attack speed of an empty off hand (and Dual Wield)."))
@@ -181,7 +181,7 @@ object MenuViewRules {
         if (t.kind == "STAFF") out.add(Note("SPELLCASTER", "Counts as a spell focus: its Smith level raises spell power."))
         return out
     }
-    fun classWord(c: String) = c.lowercase().replaceFirstChar { it.uppercase() }
+    fun classWord(c: String) = when (c) { "WARRIOR" -> "Hullguard"; "ROGUE" -> "Shardrunner"; "MAGE" -> "Shardcaster"; "CLERIC" -> "Lanternbearer"; "NECROMANCER" -> "Hollowcaller"; "APPRENTICE" -> "Shardling"; "PALADIN" -> "Oathkeeper"; "DRUID" -> "Thornwarden"; "RANGER" -> "Scarstrider"; "MONK" -> "Glassfist"; "BARD" -> "Dirgesinger"; "BERSERKER" -> "Bloodbound"; else -> c.lowercase().replaceFirstChar { it.uppercase() } }
 
     /** The stat a weapon attacks with (as the game: finesse = Grace, channel = Charisma, both = the better, else Strength). */
     fun attackStat(t: Traits): String = when {
@@ -296,7 +296,7 @@ object MenuViewRules {
         val out = ArrayList<Note>()
         if (focus) { out.add(Note("SPELLCASTER", "Spell focus: raises spell power. It takes the shield's place, so no AC and no block.")); return out }
         if (isShield) {
-            out.add(Note("WARRIOR", "Shield Bash, Shield Wall and Bulwark are at full strength with a shield."))
+            out.add(Note("WARRIOR", "Hull Shield Bash, Hull Wall and Star-Iron Bulwark are at full strength with a shield."))
             out.add(Note("MONK", "A shield cancels the no-shield bonus (+" + KitRules.MONK_AC + " AC, +" + KitRules.MONK_ATKSPD_PM / 10 + "% attack speed)."))
             out.add(Note("BERSERKER", "A shield cancels the +" + KitRules.BERSERKER_NOSHIELD_PM / 10 + "% attack speed of an empty off hand (and Dual Wield)."))
             return out

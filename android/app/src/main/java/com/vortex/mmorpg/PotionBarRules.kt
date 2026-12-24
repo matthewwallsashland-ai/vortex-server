@@ -8,12 +8,12 @@ package com.vortex.mmorpg
  */
 object PotionBarRules {
     const val SLOTS = 4
-    val TIER_NAMES = listOf("Minor", "Normal", "Greater", "Supreme")
+    val TIER_NAMES = listOf("Lesser", "Shard", "Greater", "Hollow")
     val TIER_LEVEL = listOf(1, 8, 18, 30)
     /** Cooldown (seconds) of the kind after drinking: higher tiers wait longer. */
     val TIER_CD = listOf(10f, 15f, 20f, 30f)
     val OLD_IDS = listOf("heal", "might", "swift", "stone")
-    val OLD_NAMES = listOf("Healing Potion", "Potion of Might", "Potion of Swiftness", "Potion of Stoneskin")
+    val OLD_NAMES = listOf("Lantern Healing Draught", "Draught of Hull Might", "Draught of Tide Swiftness", "Draught of Star-Iron Skin")
     val OLD_PRICES = listOf(25, 30, 20, 30)
     /** The old potions count as the Normal tier for their cooldown. */
     const val OLD_CD = 15f
@@ -22,25 +22,25 @@ object PotionBarRules {
     class Kind(val id: String, val name: String, val desc: String, val basePrice: Int, val color: Int)
     private fun rgb(r: Int, g: Int, b: Int) = (255 shl 24) or (r shl 16) or (g shl 8) or b
     val KINDS = listOf(
-        Kind("health", "Vitality Potion", "Raises max HP and heals that much for 30 seconds.", 30, rgb(0xE0, 0x30, 0x40)),
-        Kind("magic", "Magic Potion", "Restores Magic at once.", 25, rgb(0x40, 0x80, 0xFF)),
-        Kind("power", "Power Potion", "Restores Power at once.", 25, rgb(0xF0, 0xA0, 0x20)),
-        Kind("regen", "Regeneration Potion", "Slowly heals you over 15 seconds.", 30, rgb(0x40, 0xD0, 0x70)),
-        Kind("crit", "Crit Potion", "More chance to crit for 20 seconds.", 35, rgb(0xFF, 0xE0, 0x40)),
-        Kind("atkspd", "Attack Speed Potion", "Attack faster for 20 seconds.", 35, rgb(0xFF, 0x90, 0x30)),
-        Kind("cdr", "Cooldown Potion", "Spells and skills come back sooner for 20 seconds.", 40, rgb(0x70, 0xC0, 0xFF)),
-        Kind("leech", "Lifesteal Potion", "Heal a share of the damage you deal for 20 seconds.", 40, rgb(0xC0, 0x20, 0x60)),
-        Kind("thorns", "Thorns Potion", "Monsters that bite you take damage back for 20 seconds.", 35, rgb(0x80, 0xA0, 0x40)),
-        Kind("fireres", "Fire Resist Potion", "Fire hurts less for 30 seconds.", 30, rgb(0xFF, 0x60, 0x20)),
-        Kind("iceres", "Ice Resist Potion", "Ice hurts less for 30 seconds.", 30, rgb(0x90, 0xE0, 0xFF)),
-        Kind("invis", "Invisibility Potion", "Monsters lose sight of you for a few seconds.", 50, rgb(0xB0, 0xB0, 0xD0)),
-        Kind("luck", "Luck Potion", "Coin piles are worth more for 60 seconds.", 40, rgb(0x30, 0xC0, 0x50)),
-        Kind("xp", "XP Potion", "Kills give more XP for 60 seconds.", 45, rgb(0xC0, 0x70, 0xFF)),
-        Kind("shield", "Shield Potion", "A shield soaks up damage.", 40, rgb(0x60, 0xD0, 0xF0)),
-        Kind("haste", "Evasion Potion", "Chance to dodge monster attacks for 15 seconds.", 40, rgb(0xFF, 0xF0, 0x90)),
-        Kind("giant", "Cleave Potion", "Your hits also splash nearby monsters for 20 seconds.", 45, rgb(0xC0, 0x80, 0x50)),
-        Kind("poisonres", "Poison Resist Potion", "Poison hurts less for 30 seconds.", 30, rgb(0x70, 0xC0, 0x30)),
-        Kind("cleanse", "Cleanse Potion", "Removes poison, Weakened, slows, holds and other bad effects.", 35, rgb(0xF0, 0xF0, 0xFF))
+        Kind("health", "Hull Vitality Draught", "Raises max HP and heals that much for 30 seconds.", 30, rgb(0xE0, 0x30, 0x40)),
+        Kind("magic", "Shard Magic Draught", "Restores Magic at once.", 25, rgb(0x40, 0x80, 0xFF)),
+        Kind("power", "Scar Power Draught", "Restores Power at once.", 25, rgb(0xF0, 0xA0, 0x20)),
+        Kind("regen", "Lantern Regeneration Draught", "Slowly heals you over 15 seconds.", 30, rgb(0x40, 0xD0, 0x70)),
+        Kind("crit", "Glass Crit Draught", "More chance to crit for 20 seconds.", 35, rgb(0xFF, 0xE0, 0x40)),
+        Kind("atkspd", "Storm Draught", "Attack faster for 20 seconds.", 35, rgb(0xFF, 0x90, 0x30)),
+        Kind("cdr", "Time Draught", "Spells and skills come back sooner for 20 seconds.", 40, rgb(0x70, 0xC0, 0xFF)),
+        Kind("leech", "Blood Draught", "Heal a share of the damage you deal for 20 seconds.", 40, rgb(0xC0, 0x20, 0x60)),
+        Kind("thorns", "Thorn Draught", "Monsters that bite you take damage back for 20 seconds.", 35, rgb(0x80, 0xA0, 0x40)),
+        Kind("fireres", "Ember Ward Draught", "Fire hurts less for 30 seconds.", 30, rgb(0xFF, 0x60, 0x20)),
+        Kind("iceres", "Rime Ward Draught", "Ice hurts less for 30 seconds.", 30, rgb(0x90, 0xE0, 0xFF)),
+        Kind("invis", "Shadow Draught", "Monsters lose sight of you for a few seconds.", 50, rgb(0xB0, 0xB0, 0xD0)),
+        Kind("luck", "Luck Shard Draught", "Coin piles are worth more for 60 seconds.", 40, rgb(0x30, 0xC0, 0x50)),
+        Kind("xp", "Shard Memory Draught", "Kills give more XP for 60 seconds.", 45, rgb(0xC0, 0x70, 0xFF)),
+        Kind("shield", "Oath Shield Draught", "A shield soaks up damage.", 40, rgb(0x60, 0xD0, 0xF0)),
+        Kind("haste", "Shadow Evasion Draught", "Chance to dodge monster attacks for 15 seconds.", 40, rgb(0xFF, 0xF0, 0x90)),
+        Kind("giant", "Hull Cleave Draught", "Your hits also splash nearby monsters for 20 seconds.", 45, rgb(0xC0, 0x80, 0x50)),
+        Kind("poisonres", "Mire Ward Draught", "Poison hurts less for 30 seconds.", 30, rgb(0x70, 0xC0, 0x30)),
+        Kind("cleanse", "Lantern Cleanse Draught", "Removes poison, Weakened, slows, holds and other bad effects.", 35, rgb(0xF0, 0xF0, 0xFF))
     )
     // 17 kinds listed? see count below
 
@@ -62,7 +62,7 @@ object PotionBarRules {
         val o = OLD_IDS.indexOf(id)
         if (o >= 0) return listOf("HEAL", "MIGHT", "SWIFT", "STONE")[o]
         val k = kindOf(id) ?: return "?"
-        return k.name.removeSuffix(" Potion").uppercase().take(7)
+        return k.name.removeSuffix(" Draught").uppercase().take(7)
     }
     fun price(id: String): Int {
         val o = OLD_IDS.indexOf(id)
