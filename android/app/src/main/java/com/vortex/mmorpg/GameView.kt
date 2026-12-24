@@ -6089,7 +6089,7 @@ class GameView(context: Context) : View(context) {
             }
             if (currentMap.isInvasionMap()) {
                 val mmMon = ArrayList<Triple<Float, Float, Boolean>>(crawlers.size)
-                for (c in crawlers) mmMon.add(Triple(c.x, c.y, isAnyBoss(c.type.name)))
+                for (c in crawlers.toList()) mmMon.add(Triple(c.x, c.y, isAnyBoss(c.type.name)))
                 InvasionArt.drawMinimap(canvas, mmL, mmT, mmW, mmH, hx, hz, mmRem, mmMon)
             } else {
                 DarkForestArt.drawMinimap(canvas, currentMap, mmL, mmT, mmW, mmH, hx, hz, mmRem)
@@ -7737,11 +7737,11 @@ class GameView(context: Context) : View(context) {
     private fun targetMonsterCount() = PopPlan.target(level, if (netHost()) netGuestsInArena() else 0, setBossRunT)   // v7.83: ~1.75x (PopPlan)
 
     /** v7.83: the monsters that count toward the cap: not the eight set-piece bosses, the kill-roll bosses or what they summon. */
-    private fun normalMonsterCount(): Int { var n = 0; for (c in crawlers) if (!c.b65Add && !isAnyBoss(c.type.name)) n++; return n }
+    private fun normalMonsterCount(): Int { var n = 0; for (c in crawlers.toList()) if (!c.b65Add && !isAnyBoss(c.type.name)) n++; return n }
     /** v7.83: normal monsters per room (Mon779.ROOMS), so spawns can fill the emptiest room first. */
     private fun popRoomCounts(): IntArray {
         val a = IntArray(Mon779.ROOMS.size)
-        for (c in crawlers) { if (c.b65Add || isAnyBoss(c.type.name)) continue; val r = Mon779.roomOf(c.x, c.y); if (r >= 0) a[r]++ }
+        for (c in crawlers.toList()) { if (c.b65Add || isAnyBoss(c.type.name)) continue; val r = Mon779.roomOf(c.x, c.y); if (r >= 0) a[r]++ }
         return a
     }
     /** v7.83: a random open spot in room [room] (as Mon779.ROOMS), or null. */
@@ -9063,7 +9063,7 @@ class GameView(context: Context) : View(context) {
             }
             Med784K.HOWL -> {
                 var n = 0
-                for (o in crawlers) if (o.type == MonsterType.GHOUL_HOUND && o.hp > 0 && dist2(o.x, o.y, c.x, c.y) < Hound784.HOWL_R * Hound784.HOWL_R) {
+                for (o in crawlers.toList()) if (o.type == MonsterType.GHOUL_HOUND && o.hp > 0 && dist2(o.x, o.y, c.x, c.y) < Hound784.HOWL_R * Hound784.HOWL_R) {
                     o.speedBoostT = max(o.speedBoostT, Hound784.HOWL_BUFF_T); o.aggroed = true; n++
                 }
                 spawnRing(c.x, c.y, Color.rgb(0xB8, 0xE8, 0x50), 140f); spawnRing(c.x, c.y, Color.rgb(0xB8, 0xE8, 0x50), 240f, 0.6f)
@@ -10572,7 +10572,7 @@ class GameView(context: Context) : View(context) {
     /** Every frame on every phone: hide the set pieces whose boss is up, swing the bell, spin up the portal. */
     private fun set780Visuals() {
         var reaper = false; var dragon = false; var voidUp = false; var tolling = false
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             when (c.type) {
                 MonsterType.GRIM_REAPER -> reaper = true
@@ -11625,7 +11625,7 @@ class GameView(context: Context) : View(context) {
                 if (!dead && c.aggroed && c.abilCd <= 0f && d < 360f) {
                     c.abilCd = 6.5f
                     spawnRing(c.x, c.y, Color.rgb(0x99, 0xDD, 0xFF), 220f, 0.55f)
-                    for (ally in crawlers) {
+                    for (ally in crawlers.toList()) {
                         if (ally.hp > 0 && dist2(c.x, c.y, ally.x, ally.y) < 320f * 320f &&
                             ally.type in setOf(MonsterType.MOON_WOLF, MonsterType.DIREWOLF, MonsterType.FERALDOG, MonsterType.THORNHOUND, MonsterType.ASHHOUND, MonsterType.GHOUL_HOUND, MonsterType.HOUND, MonsterType.FENRIR)) {
                             ally.speedBoostT = max(ally.speedBoostT, 3.0f)
@@ -13043,7 +13043,7 @@ class GameView(context: Context) : View(context) {
     private fun bossAnnounceTick() {
         if (state != GameState.ARENA) { if (bossSeen.isNotEmpty()) bossSeen.clear(); return }
         if (bossSeen.isNotEmpty()) bossSeen.keys.removeAll { k -> k.hp <= 0 || crawlers.none { it === k } }
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || !isAnyBoss(c.type.name) || bossSeen.containsKey(c)) continue
             val late = netMirror() && time - bossWelcomeT < 5f   // a guest who joins while one is up: pointer, no shout-out
             bossSeen[c] = if (late) time - 99f else time
@@ -13104,7 +13104,7 @@ class GameView(context: Context) : View(context) {
     /** An arrow at the screen edge for every living boss that is off screen: name, distance, pulsing just after it spawns. */
     private fun drawBossPointers(canvas: Canvas, w: Float, h: Float) {
         if (dead || state != GameState.ARENA) return
-        for (b in crawlers) {
+        for (b in crawlers.toList()) {
             if (b.hp <= 0 || !isAnyBoss(b.type.name)) continue
             val pt = SpawnPlan.pointer(w, h, b.x - camX, b.y - camY) ?: continue
             val born = bossSeen[b] ?: continue
@@ -13489,7 +13489,7 @@ class GameView(context: Context) : View(context) {
         val sh = ench("SHOCK")
         if (sh > 0 && Random.nextFloat() < EnchantRules.shockChance(sh)) {
             var n = EnchantRules.shockTargets(sh)
-            for (o in crawlers) {
+            for (o in crawlers.toList()) {
                 if (n <= 0 || pendingReflects.size >= PENDING_V41_MAX) break
                 if (o === c || !aliveMonster(o)) continue
                 if (dist2(o.x, o.y, c.x, c.y) > EnchantRules.SHOCK_RANGE * EnchantRules.SHOCK_RANGE) continue
@@ -16542,7 +16542,7 @@ class GameView(context: Context) : View(context) {
             sk.y += my * dt
             // Skeletons never stand inside a monster, and
             // walk through your Force Wall (they are yours).
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 val dx = sk.x - c.x
                 val dy = sk.y - c.y
                 val d = sqrt(dx * dx + dy * dy)
@@ -16622,7 +16622,7 @@ class GameView(context: Context) : View(context) {
     private fun drawSkeletons(canvas: Canvas) {
         val p = skelPaint
         // Purple hex on monsters slowed by a skeleton mage.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hexT <= 0f || c.hiddenT > 0f) continue
             val a = min(1f, c.hexT / 0.4f)
             p.style = Paint.Style.FILL
@@ -16861,7 +16861,7 @@ class GameView(context: Context) : View(context) {
         // Monsters caught where it rises are pushed out to
         // the nearer side; everyone remembers their side.
         val r = ForceWallRules.HALF_THICK + CRAWLER_R
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             val sd = w.side(c.x, c.y)
             c.wallSide = if (sd >= 0f) 1 else -1
             if (w.dist(c.x, c.y) < r) {
@@ -17324,7 +17324,7 @@ class GameView(context: Context) : View(context) {
         }
         var best: Crawler? = null
         var bd = reach * reach
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = (c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz)
             if (d < bd && hasLineOfSight(hx, hz, c.x, c.y)) { bd = d; best = c }
@@ -17447,7 +17447,7 @@ class GameView(context: Context) : View(context) {
     private fun skillWarCry(lv: Int) {
         val r = SkillRules.cryRadius(lv)
         val fear = SkillRules.cryFear(lv)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             val d = sqrt((c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz))
             if (d < r) {
@@ -17539,7 +17539,7 @@ class GameView(context: Context) : View(context) {
             if (Random.nextFloat() < dt * 50f) fxSpark(hx, hz + 12f, -bashVX * 0.06f, -bashVY * 0.06f, 0.35f, 4f,
                 Color.rgb(0xFF, 0xDD, 0x88), 2, drag = 4f)
             var hit: Crawler? = null
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.hiddenT > 0f) continue
                 val d = sqrt((c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz))
                 if (d < HERO_R + CRAWLER_R + 6f) { hit = c; break }
@@ -17663,7 +17663,7 @@ class GameView(context: Context) : View(context) {
                 continue
             }
             var hit: Crawler? = null
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.hiddenT > 0f || b.hit.any { it === c }) continue
                 val dx = c.x - b.x
                 val dy = c.y - 10f - b.y
@@ -17822,7 +17822,7 @@ class GameView(context: Context) : View(context) {
      *  the War Cry glow on skeletons. Over the monsters. */
     private fun drawSkillMarks(canvas: Canvas) {
         val p = skillPaint
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hiddenT > 0f) continue
             val top = c.y - CRAWLER_R - 16f
             if (c.poisonT > 0f || c.netVisP > 0f) {
@@ -19257,7 +19257,7 @@ class GameView(context: Context) : View(context) {
         val range = SkillRules2.leapRange(lv)
         var best: Crawler? = null
         var bd = range * range
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = dist2(c.x, c.y, hx, hz)
             if (d < SkillRules2.LEAP_MIN * SkillRules2.LEAP_MIN || d >= bd) continue
@@ -19273,7 +19273,7 @@ class GameView(context: Context) : View(context) {
         val near = HERO_R + CRAWLER_R + 30f
         var best: Crawler? = null
         var bd = range * range
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = dist2(c.x, c.y, hx, hz)
             if (d < near * near || d >= bd) continue
@@ -19622,7 +19622,7 @@ class GameView(context: Context) : View(context) {
             s.t -= dt
             if (s.t <= 0f) { it.remove(); continue }
             val reach = s.r + CRAWLER_R * 0.5f
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp > 0 && dist2(c.x, c.y, s.x, s.y) < reach * reach) c.smokeT = max(c.smokeT, SkillRules2.SMOKE_HOLD)
             }
             if (Random.nextFloat() < dt * 5f) {
@@ -19669,7 +19669,7 @@ class GameView(context: Context) : View(context) {
             p.color = Color.argb((40 * fade).toInt(), 0xA0, 0xA0, 0xAA)
             canvas.drawCircle(s.x, s.y, s.r * 0.5f, p)
         }
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.smokeT <= 0f || c.stunT > 0f || c.fearT > 0f || c.hiddenT > 0f) continue
             v9Mark.color = Color.argb(220, 0xCC, 0xCC, 0xD8)
             canvas.drawText("?", c.x + sin(time * 5f + c.x) * 4f, c.y - CRAWLER_R - 12f, v9Mark)
@@ -19912,7 +19912,7 @@ class GameView(context: Context) : View(context) {
         pendingRipostes.clear()
         hitNegated = false
         v41Acc = 0f
-        for (c in crawlers) c.tauntT = 0f
+        for (c in crawlers.toList()) c.tauntT = 0f
     }
 
     /** Ice Armor and Taunt AC (added in armorClass). */
@@ -20204,7 +20204,7 @@ class GameView(context: Context) : View(context) {
     private fun skillTaunt(lv: Int) {
         val r = DefenseSkillRules.tauntRadius(lv)
         val t = DefenseSkillRules.tauntTime(lv)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             if (dist2(c.x, c.y, hx, hz) > r * r) continue
             c.tauntT = max(c.tauntT, t)
@@ -20309,7 +20309,7 @@ class GameView(context: Context) : View(context) {
         val range = if (proxy) GrenadeRules.PROXY_RANGE else GrenadeRules.NAPALM_RANGE
         var best: Crawler? = null
         var bd = range * range
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = dist2(c.x, c.y, hx, hz)
             if (d < bd && hasLineOfSight(hx, hz, c.x, c.y)) { bd = d; best = c }
@@ -20451,7 +20451,7 @@ class GameView(context: Context) : View(context) {
                     if (m.armT <= 0f) sound.play("click", 0.5f, 1.6f)
                     continue
                 }
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     if (c.hp <= 0 || c.hiddenT > 0f) continue
                     if (dist2(c.x, c.y, m.x, m.y) < reach * reach) {
                         if (tripped == null) tripped = mutableListOf()
@@ -20705,7 +20705,7 @@ class GameView(context: Context) : View(context) {
 
     private fun pushFromSanctuary() {
         if (sanctuary == null) return
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             if (sanctuaryBlock(c) && c.type != MonsterType.BAT) {
                 val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R)
@@ -20845,7 +20845,7 @@ class GameView(context: Context) : View(context) {
             }
             var hit: Crawler? = null
             val reach = CRAWLER_R + 12f
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.hiddenT > 0f) continue
                 if (dist2(c.x, c.y, b.x, b.y) < reach * reach) { hit = c; break }
             }
@@ -20903,7 +20903,7 @@ class GameView(context: Context) : View(context) {
             val tick = p.tickT <= 0f
             if (tick) p.tickT += DefenseSkillRules.CALTROP_TICK
             var victims: MutableList<Crawler>? = null
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.type == MonsterType.BAT) continue
                 if (dist2(c.x, c.y, p.x, p.y) >= reach * reach) continue
                 c.slowT = max(c.slowT, DefenseSkillRules.CALTROP_SLOW)
@@ -21219,7 +21219,7 @@ class GameView(context: Context) : View(context) {
         }
         // Taunted monsters: a red "!" over their heads.
         v41Mark.color = Color.rgb(0xFF, 0x44, 0x33)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.tauntT <= 0f || c.hp <= 0 || c.hiddenT > 0f) continue
             val bob = sin(time * 8f + c.x * 0.01f) * 3f
             canvas.drawText("!", c.x, c.y - 58f + bob, v41Mark)
@@ -21495,7 +21495,7 @@ class GameView(context: Context) : View(context) {
         shadowBolts.clear()
         ballOrbs.clear()
         warpT = 0f
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             c.polyT = 0f
             c.shadowT = 0f
         }
@@ -21896,7 +21896,7 @@ class GameView(context: Context) : View(context) {
         val oy = sk.y
         sk.x += mx * dt
         sk.y += my * dt
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             val dx = sk.x - c.x
             val dy = sk.y - c.y
             val d = sqrt(dx * dx + dy * dy)
@@ -22119,7 +22119,7 @@ class GameView(context: Context) : View(context) {
         var tx = 0f
         var ty = 0f
         var found = false
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = dist2(c.x, c.y, gx, gy)
             if (d < best) { best = d; tx = c.x; ty = c.y; found = true }
@@ -22846,7 +22846,7 @@ class GameView(context: Context) : View(context) {
         vanishT = 0f
         vanishStrike = false
         decayT = 0f
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             c.weakT = 0f; c.witherT = 0f; c.plagueT = 0f; c.sunderT = 0f; c.prisonT = 0f
         }
     }
@@ -22901,7 +22901,7 @@ class GameView(context: Context) : View(context) {
         val r = RogueRules.stepRange(lv)
         var best: Crawler? = null
         var bd = r * r
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c.hiddenT > 0f) continue
             val d = dist2(c.x, c.y, hx, hz)
             if (d < bd && hasLineOfSight(hx, hz, c.x, c.y)) { bd = d; best = c }
@@ -23024,7 +23024,7 @@ class GameView(context: Context) : View(context) {
 
     private fun castCurseOfWeakness(lv: Int, t: Crawler) {
         val r = NecroRules.weakRadius(lv)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || dist2(c.x, c.y, t.x, t.y) > r * r) continue
             c.weakT = NecroRules.weakTime(lv)
             c.weakCut = NecroRules.weakCut(lv)
@@ -23038,7 +23038,7 @@ class GameView(context: Context) : View(context) {
 
     private fun castTerror(lv: Int) {
         val r = NecroRules.terrorRadius(lv)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || dist2(c.x, c.y, hx, hz) > r * r) continue
             var ft = NecroRules.terrorTime(lv)
             if (c.type.level >= 3) ft *= NecroRules.TERROR_TOUGH
@@ -23288,7 +23288,7 @@ class GameView(context: Context) : View(context) {
         vanishLv = lv
         vanishStrike = true
         val r2 = RogueRules.VANISH_RADIUS * RogueRules.VANISH_RADIUS
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || dist2(c.x, c.y, hx, hz) > r2) continue
             c.smokeT = max(c.smokeT, vanishT)
             c.telegraphT = -1f
@@ -23755,7 +23755,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawOval(v47Oval, p)
         }
         // Monster marks on the ground: plague, bone prison.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.plagueT > 0f) {
                 p.style = Paint.Style.FILL
                 p.color = Color.argb(60, 0x77, 0xCC, 0x33)
@@ -23900,7 +23900,7 @@ class GameView(context: Context) : View(context) {
             if (Random.nextFloat() < 0.3f) fxSpark(hx + (Random.nextFloat() - 0.5f) * 40f, hz - 10f, 0f, -40f, 0.6f, 8f, Color.rgb(0x22, 0x1C, 0x2A), 4, drag = 1f, grow = 10f)
         }
         // Monster marks above the head: weak, wither, sunder.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             val top = c.y - CRAWLER_R - 30f
             var ox = -14f
             if (c.weakT > 0f) {
@@ -24155,7 +24155,7 @@ class GameView(context: Context) : View(context) {
         if (hexT <= 0f) { endHex(); return }
         var best: Crawler? = null
         var bd = HexRules.JUMP_RANGE * HexRules.JUMP_RANGE
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0 || c === hexTarget) continue
             val d = (c.x - fromX) * (c.x - fromX) + (c.y - fromY) * (c.y - fromY)
             if (d < bd) { bd = d; best = c }
@@ -25031,7 +25031,7 @@ class GameView(context: Context) : View(context) {
     private fun drawKitMarks(canvas: Canvas) {
         if (state != GameState.ARENA) return
         val p = kitPaint
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             val top = c.y - CRAWLER_R - 30f
             if (c.kVulnT > 0f) {
@@ -25415,7 +25415,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun spellSlowAll(dur: Float, perLv: Float, lv: Int, color: Int) {
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             if (!rollSpellHit(crawlerWisDef(c))) { accMissText(c.x, c.y, true); continue }   // v8.41
             c.slowT = max(1f, dur + perLv * (lv - 1) + statModF(statCha))
@@ -25425,7 +25425,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun spellFleeAllNear(radius: Float, dur: Float, color: Int) {
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             val d = sqrt((c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz))
             if (d < radius) { if (!rollSpellHit(crawlerWisDef(c))) { accMissText(c.x, c.y, true); continue }; c.fleeT = max(c.fleeT, dur + statModF(statCha)) }
@@ -25434,7 +25434,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun spellBiteDelayAllNear(radius: Float, delay: Float, color: Int) {
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
             val d = sqrt((c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz))
             if (d < radius) { if (!rollSpellHit(crawlerWisDef(c))) { accMissText(c.x, c.y, true); continue }; c.biteCd = max(c.biteCd, delay + statModF(statCha)) }
@@ -26164,6 +26164,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun damageCrawler(c: Crawler, dmg: Int, crit: Boolean, fromX: Float, fromY: Float, knockMult: Float = 1f, area: Boolean = false, ally: Boolean = false, skillAcc: Int = 0) {
+        if (c.hp <= 0 && c !in crawlers) return   // v9.32: already dead/removed (snapshot loops, pack multi-kills)
         // v8.41: skills roll vs AC, spells roll vs Wisdom Defense
         if (!ally && c.hp > 0) {
             if (skillAcc > 0) {
@@ -26294,7 +26295,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (!netHost() || state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
+            if (!netHost() || state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
             sound.play("death", 0.8f)
             if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
@@ -26330,7 +26331,7 @@ class GameView(context: Context) : View(context) {
             // Salvage Sniff (Scrap Hound, when a creature
             // drops a metal item): it dashes to the
             // nearest dropped coins and stands over them.
-            for (a in crawlers) {
+            for (a in crawlers.toList()) {
                 if (a.type == MonsterType.SCRAPHOUND && a.hp > 0) {
                     a.speedBoostT = 2f
                 }
@@ -26494,7 +26495,7 @@ class GameView(context: Context) : View(context) {
         val combo917Hit = inSwing917 && swingCombo917 % 3 == 0 && swingCombo917 > 0
         val wRange = weaponEffectiveRange(w) * (if (combo917Hit) 1.3f else 1f)   // v9.17 combo reach
         val inArc = mutableListOf<Crawler>()
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.hiddenT > 0f) continue
             val dx = c.x - hx
             val dy = c.y - hz
@@ -26725,7 +26726,7 @@ class GameView(context: Context) : View(context) {
             // a creature within 30 ft): the ash hound
             // bites the same creature — it rushes in now.
             if (c.type == MonsterType.DIREWOLF) {
-                for (a in crawlers) {
+                for (a in crawlers.toList()) {
                     if (a.type == MonsterType.ASHHOUND && a.hp > 0 && distBetween(a, c) < 420f) {
                         a.biteCd = 0f
                         a.nextBiteAdv = true
@@ -26739,7 +26740,7 @@ class GameView(context: Context) : View(context) {
             // Pack Bleed-Chase: when an ally draws blood,
             // a hound within 60 ft sprints for the wound.
             if (c.type != MonsterType.HOUND) {
-                for (h in crawlers) {
+                for (h in crawlers.toList()) {
                     if (h.type == MonsterType.HOUND && h.bleedCd <= 0f && distBetween(h, c) < 840f) {
                         h.bleedCd = 6f
                         h.chaseT = 1.5f
@@ -26824,15 +26825,15 @@ class GameView(context: Context) : View(context) {
             WeaponKind.BLADE -> aoe(230f, 1.2f, 1.6f)                       // spin cleave all around
             WeaponKind.DAGGER -> { dash(150f); aoe(150f, 1.6f) }            // dash-stab
             WeaponKind.AXE -> aoe(200f, 1.8f, 2.4f)                         // executioner chop
-            WeaponKind.BLUNT -> { aoe(240f, 1.1f, 2.2f); for (c in crawlers) if (WeaponMastery917.dist(hx, hz, c.x, c.y) <= 240f) c.stunT = max(c.stunT, 0.8f) } // quake
+            WeaponKind.BLUNT -> { aoe(240f, 1.1f, 2.2f); for (c in crawlers.toList()) if (WeaponMastery917.dist(hx, hz, c.x, c.y) <= 240f) c.stunT = max(c.stunT, 0.8f) } // quake
             WeaponKind.POLEARM -> { dash(110f); aoe(210f, 1.5f, 1.8f) }     // impaling lunge
             WeaponKind.BOW -> for (off in listOf(-0.22f, -0.11f, 0f, 0.11f, 0.22f)) { val a = facing + off; bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * BOLT_SPEED, sin(a) * BOLT_SPEED, 0f, w, pierce = 2, special917 = true, combo917 = swingCombo917)) } // piercing volley
             WeaponKind.CROSSBOW -> bolts.add(Bolt(hx + cos(facing) * 40f, hz + sin(facing) * 40f, cos(facing) * BOLT_SPEED * 1.3f, sin(facing) * BOLT_SPEED * 1.3f, 0f, w, speed = BOLT_SPEED * 1.3f, pierce = 5, dmgScale = 1.8f, special917 = true, combo917 = swingCombo917)) // siege bolt
             WeaponKind.STAFF -> aoe(300f, 1.3f, 1.8f)                       // arcane nova
             WeaponKind.SHIELD -> { dash(190f); aoe(190f, 1.2f, 3f) }         // shield charge
-            WeaponKind.WHIP -> { for (c in crawlers) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 340f) { val d = WeaponMastery917.dist(hx, hz, c.x, c.y).coerceAtLeast(1f); c.x += (hx - c.x) / d * 110f; c.y += (hz - c.y) / d * 110f; val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy }; aoe(220f, 1.1f) } // whip vortex pull
+            WeaponKind.WHIP -> { for (c in crawlers.toList()) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 340f) { val d = WeaponMastery917.dist(hx, hz, c.x, c.y).coerceAtLeast(1f); c.x += (hx - c.x) / d * 110f; c.y += (hz - c.y) / d * 110f; val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy }; aoe(220f, 1.1f) } // whip vortex pull
             WeaponKind.SLING -> aoe(280f, 1.0f, 1.4f)                       // stone rain
-            WeaponKind.BLOWGUN -> { aoe(260f, 0.7f); for (c in crawlers) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 260f) poisonMonster(c, level + 2) } // venom burst
+            WeaponKind.BLOWGUN -> { aoe(260f, 0.7f); for (c in crawlers.toList()) if (c.hp > 0 && WeaponMastery917.dist(hx, hz, c.x, c.y) <= 260f) poisonMonster(c, level + 2) } // venom burst
             WeaponKind.RING -> for (i in 0 until 8) { val a = facing + i * (PI.toFloat() / 4f); bolts.add(Bolt(hx + cos(a) * 40f, hz + sin(a) * 40f, cos(a) * BOLT_SPEED, sin(a) * BOLT_SPEED, 0f, w, pierce = 1, special917 = true, combo917 = swingCombo917)) } // chakram storm
         }
     }
@@ -27274,7 +27275,7 @@ class GameView(context: Context) : View(context) {
             if (b.weapon.kind == WeaponKind.STAFF) {
                 var nearest: Crawler? = null
                 var nd = Float.MAX_VALUE
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     if (c.hiddenT > 0f) continue
                     if (!hasLineOfSight(b.x, b.y, c.x, c.y)) continue
                     val dx = c.x - b.x
@@ -27322,7 +27323,7 @@ class GameView(context: Context) : View(context) {
                 }
             }
             var hit: Crawler? = null
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hiddenT > 0f || c === b.lastHit) continue
                 val dx = c.x - b.x
                 val dy = c.y - b.y
@@ -27485,7 +27486,7 @@ class GameView(context: Context) : View(context) {
             gunFireCd -= dt
             var nearest: Crawler? = null
             var nd = Float.MAX_VALUE
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.hiddenT > 0f) continue
                 if (!hasLineOfSight(gunX, gunY, c.x, c.y)) continue
                 val dx = c.x - gunX
@@ -27533,7 +27534,7 @@ class GameView(context: Context) : View(context) {
                     continue
                 }
                 var hit: Crawler? = null
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     if (c.hp <= 0) continue
                     val dx = c.x - b.x
                     val dy = c.y - b.y
@@ -28014,10 +28015,11 @@ class GameView(context: Context) : View(context) {
         heroNode = heroNodeBase
         distToHero = distToHeroBase
         undeadWorld(dt)   // v7.57 raises, plague clouds, graves, the Lich
-        for (i in (if (netMirror()) IntRange.EMPTY else crawlers.indices)) {
-            for (j in i + 1 until crawlers.size) {
-                val a = crawlers[i]
-                val b = crawlers[j]
+        val sepList932 = if (netMirror()) emptyList() else crawlers.toList()   // v9.32 snapshot: kills/spawns mutate crawlers
+        for (i in sepList932.indices) {
+            for (j in i + 1 until sepList932.size) {
+                val a = sepList932[i]
+                val b = sepList932[j]
                 val dx = b.x - a.x
                 val dy = b.y - a.y
                 val d = sqrt(dx * dx + dy * dy)
@@ -28036,7 +28038,7 @@ class GameView(context: Context) : View(context) {
         // A shove never pushes a monster through a wall.
         // Bats fly over walls, so they only stay inside
         // the arena itself.
-        for (c in (if (netMirror()) emptyList() else crawlers)) {
+        for (c in (if (netMirror()) emptyList() else crawlers.toList())) {
             wallBlock(c)
             if (flies(c) && gameMode != GameMode.INVASION) {
                 c.x = c.x.coerceIn(CRAWLER_R, ARENA_W - CRAWLER_R)
@@ -28109,7 +28111,7 @@ class GameView(context: Context) : View(context) {
                 // Ooh, Shiny (Shard-Touched Rat, reaction,
                 // when a creature reveals a coin): every
                 // rat's next bite has advantage.
-                for (a in crawlers) {
+                for (a in crawlers.toList()) {
                     if (a.type == MonsterType.RAT && a.hp > 0) a.nextBiteAdv = true
                 }
             }
@@ -28761,7 +28763,7 @@ class GameView(context: Context) : View(context) {
         paint.strokeCap = Paint.Cap.ROUND
         // Frost: a frosty tint and twinkle on every monster
         // still slowed by Frost Nova.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.frostT <= 0f) continue
             val a = (min(1f, c.frostT / 0.5f) * 255).toInt()
             paint.style = Paint.Style.FILL
@@ -30023,13 +30025,13 @@ class GameView(context: Context) : View(context) {
                 // shard-touched ally within 60 ft surges.
                 if (!c.howlUsed && c.hp * 4 <= mhp(c) * 3) {
                     c.howlUsed = true
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (a !== c && distBetween(a, c) < 840f) a.speedBoostT = 2f
                     }
                     // The howl rings out and every ally it
                     // reaches flares gold as it surges.
                     spawnRing(c.x, c.y, Color.rgb(0xF2, 0xCC, 0x33), 260f)
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (a !== c && distBetween(a, c) < 840f) spawnBurst(a.x, a.y, Color.rgb(0xF2, 0xCC, 0x33), 6, 150f)
                     }
                 }
@@ -30077,11 +30079,11 @@ class GameView(context: Context) : View(context) {
                 // next attack. The kill is on.
                 if (!c.bloodhowlUsed && heroHp > 0 && heroHp * 2 <= maxHp()) {
                     c.bloodhowlUsed = true
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (a.hp > 0) a.nextBiteAdv = true
                     }
                     spawnRing(c.x, c.y, Color.rgb(0xF2, 0xCC, 0x33), 260f)
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (a.hp > 0) spawnBurst(a.x, a.y, Color.rgb(0xF2, 0xCC, 0x33), 4, 140f)
                     }
                 }
@@ -30102,7 +30104,7 @@ class GameView(context: Context) : View(context) {
                 if (!c.splitUsed && d < 350f) {
                     c.splitUsed = true
                     spawnRing(c.x, c.y, Color.rgb(0xF2, 0xCC, 0x33), 220f)
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (isPackMonster(a.type) && a.hp > 0 && distBetween(a, c) < 420f) {
                             a.speedBoostT = 2f
                         }
@@ -30117,7 +30119,7 @@ class GameView(context: Context) : View(context) {
                 if (!c.chorusUsed && d < 350f) {
                     c.chorusUsed = true
                     spawnRing(c.x, c.y, Color.rgb(0xF2, 0xCC, 0x33), 220f)
-                    for (a in crawlers) {
+                    for (a in crawlers.toList()) {
                         if (a !== c && a.type == MonsterType.FERALDOG && a.hp > 0 && distBetween(a, c) < 840f) {
                             a.speedBoostT = 2f
                             a.biteCd = 0f
@@ -32648,7 +32650,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         // Shed husks: hollow pale shells.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.huskT > 0f) {
                 paint.style = Paint.Style.STROKE
                 paint.color = Color.argb(160, 0xD8, 0xC8, 0xF0)
@@ -36201,7 +36203,7 @@ class GameView(context: Context) : View(context) {
     /** Host: a new wall from another player - monsters where it rises step out to the nearer side. */
     private fun netWallRise(w: ForceWall) {
         val r = ForceWallRules.HALF_THICK + CRAWLER_R
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.nid == 0) c.nid = netNextNid++
             val side = if (w.side(c.x, c.y) >= 0f) 1 else -1
             w.netSides[c.nid] = side
@@ -36244,7 +36246,7 @@ class GameView(context: Context) : View(context) {
         if (netRole != 1 || netObjs.isEmpty()) return
         for (o in netObjs.values) {
             val b = o.hole ?: continue
-            for (c in crawlers) {
+            for (c in crawlers.toList()) {
                 if (c.hp <= 0) continue
                 val dx = b.x - c.x
                 val dy = b.y - c.y
@@ -36378,7 +36380,7 @@ class GameView(context: Context) : View(context) {
         quake?.let { o.put("qk", encQuake(it)) }
         // Our poison, shadow rot and plague on shared monsters (they tick on our phone).
         val md = JSONArray()
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.nid == 0 || (c.poisonT <= 0f && c.shadowT <= 0f && c.plagueT <= 0f)) continue
             md.put(ja(c.nid, r1(max(0f, c.poisonT)), r1(max(0f, c.shadowT)), r1(max(0f, c.plagueT))))
             if (md.length() >= 32) break
@@ -36505,7 +36507,7 @@ class GameView(context: Context) : View(context) {
         }
         if (!show) return
         // Others' poison, rot and plague on monsters: the same bubbles and puffs.
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.netVisP > 0f) {
                 c.netVisP -= dt
                 if (c.poisonT <= 0f && Random.nextFloat() < dt * 8f)
@@ -37486,7 +37488,7 @@ class GameView(context: Context) : View(context) {
         } else {
             if (old == 2) {
                 // We take over the monsters we were drawing.
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     c.aggroed = true
                     c.spawnX = c.x; c.spawnY = c.y
                     c.wanderX = c.x; c.wanderY = c.y
@@ -37532,7 +37534,7 @@ class GameView(context: Context) : View(context) {
         val m = JSONArray()
         val n = JSONArray()
         val alive = HashSet<Int>()
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             if (c.nid == 0) c.nid = netNextNid++
             alive.add(c.nid)
             val ix = c.x.roundToInt()
@@ -37733,7 +37735,7 @@ class GameView(context: Context) : View(context) {
 
     /** Guest: effects we put on monsters since last frame go to the host. */
     private fun netGuestDetect() {
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             val nm = netMons[c.nid] ?: continue
             var o: JSONObject? = null
             for (i in 0 until NET_FX_SEND) {
@@ -37764,7 +37766,7 @@ class GameView(context: Context) : View(context) {
     /** Guest: glide the monsters toward where the host says they are. */
     private fun netGuestGlide(dt: Float) {
         val k = 1f - kotlin.math.exp(-dt * 14f)
-        for (c in crawlers) {
+        for (c in crawlers.toList()) {
             val nm = netMons[c.nid] ?: continue
             if (!nm.placed) continue
             if (abs(nm.tx - c.x) + abs(nm.ty - c.y) > 500f) { c.x = nm.tx; c.y = nm.ty }
@@ -37903,7 +37905,7 @@ class GameView(context: Context) : View(context) {
         if (state != GameState.ARENA) return
         sound.play("death", 0.8f)
         onV747Kill(c)
-        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
+        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || e.optString(3) == online.myId) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
         coinPiles.add(CoinPile(c.x, c.y, drop))
@@ -38879,7 +38881,7 @@ class GameView(context: Context) : View(context) {
                 // v8.24: BFS Flow-Field lane marching, LOS hero aggro, Base Crystal Core siege & wall-unstuck rescue
                 val aggro2 = InvasionRules.HERO_AGGRO_RANGE * InvasionRules.HERO_AGGRO_RANGE
                 val baseR2 = InvasionRules.BASE_ATTACK_RANGE * InvasionRules.BASE_ATTACK_RANGE
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     if (c.invLane < 0) continue
                     // Instant escape if a monster ever overlaps a solid wall tile (e.g. from knockback or separation)
                     if (solidAt(c.x, c.y)) {
@@ -38957,7 +38959,7 @@ class GameView(context: Context) : View(context) {
                 }
 
                 // v8.42: monsters standing still (moved < 12px) for 10s respawn at their gate, unless fighting in range.
-                for (c in crawlers) {
+                for (c in crawlers.toList()) {
                     if (c.invLane < 0 || c.hp <= 0) continue
                     if (!c.invStillInit) { c.invLastX = c.x; c.invLastZ = c.y; c.invStillInit = true; c.invStillT = 0f; continue }
                     if (dist2(c.x, c.y, c.invLastX, c.invLastZ) >= 12f * 12f) {

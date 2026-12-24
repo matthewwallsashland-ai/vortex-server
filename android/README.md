@@ -1321,3 +1321,6 @@ Online guests now build killing sprees too, so spree monster levels and loot sca
 
 ## v9.31 — Spree reset fix
 Killing spree resets at run start and only counts in PvM/FFA.
+
+## v9.32 — Bone Pup crash fix
+Killing Bone Pups (clustered packs, multi-kill frames) could crash the game: loops iterated the live monster list while kill/spawn code mutated it. All 75 monster-list loops now iterate a snapshot, the separation pass uses a snapshot list, and damageCrawler ignores already-dead/removed targets.
