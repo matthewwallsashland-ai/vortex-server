@@ -1351,3 +1351,6 @@ Every monster type now has a proper named special ability (no more "<name> SPECI
 
 ## v9.41 — Scaling stat labels
 Spell and skill cards and list rows now show what stat they scale with (e.g. "Scales: INT + CHA (higher full, lower half)", "Scales: CHA (healing)", "Scales: weapon stat (STR, Grace finesse, CHA channel)", or "Scales: ability level only"), audited against the actual cast/use code for all 101 spells and 119 skills.
+
+## v9.42 — Healing scales with WIS
+Radiant Mend, Renew and Mend Ally scale with WIS + CHA (higher full, lower half, like INT/CHA spell damage). Labels updated.

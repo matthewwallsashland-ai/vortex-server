@@ -10,7 +10,7 @@ object Scaling941 {
             SpellType.MAGIC_MISSILE, SpellType.LIFE_DRAIN, SpellType.FIREBALL, SpellType.CHAIN_LIGHTNING, SpellType.METEOR, SpellType.THUNDERSTRIKE, SpellType.HOLY_SMITE, SpellType.SHADOW_BOLT -> "Scales: INT + CHA (higher full, lower half)"
             SpellType.FROST_NOVA, SpellType.BLIZZARD, SpellType.POISON_CLOUD, SpellType.EARTHQUAKE, SpellType.ICE_LANCE, SpellType.BALL_LIGHTNING, SpellType.BONE_SPEAR, SpellType.CORPSE_EXPLOSION, SpellType.BONE_ARMOR, SpellType.BONE_PRISON, SpellType.DEATH_COIL, SpellType.PLAGUE, SpellType.VENOM_BOLT -> "Scales: INT"
             SpellType.CONSECRATE, SpellType.HOLY_NOVA, SpellType.SUNBEAM, SpellType.TURN_UNDEAD, SpellType.HAMMER_OF_JUSTICE, SpellType.HALO -> "Scales: CHA"
-            SpellType.RADIANT_MEND, SpellType.RENEW, SpellType.MEND_ALLY -> "Scales: CHA (healing)"
+            SpellType.RADIANT_MEND, SpellType.RENEW, SpellType.MEND_ALLY -> "Scales: WIS + CHA (healing, higher full, lower half)"
             SpellType.JUDGMENT, SpellType.WRATH, SpellType.ENTANGLING_ROOTS, SpellType.DISSONANCE, SpellType.SHATTERING_NOTE, SpellType.VICIOUS_MOCKERY -> "Scales: best of INT / WIS / CHA"
             SpellType.BLACK_HOLE -> "Scales: INT (tick) + INT/CHA (implode)"
             SpellType.SPIRIT_WOLVES -> "Scales: best of INT / WIS / CHA (wolves, half)"

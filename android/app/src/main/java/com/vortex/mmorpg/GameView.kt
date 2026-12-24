@@ -8095,6 +8095,7 @@ class GameView(context: Context) : View(context) {
     /** Luck crit chance: 5% + 1.5% per Luck above 10 (10 = 5% ... 20 = 20%). v8.41 */
     /** v8.41: higher of INT/CHA mod + half the lower one (was INT + CHA). */
     private fun spellStatBonus(i: Int, c: Int): Int = max(i, c) + Math.floorDiv(min(i, c), 2)
+    private fun healStatBonus942(): Int = spellStatBonus(statModR(statWis), statModR(statCha))   // v9.42 healing scales WIS + CHA
     private fun luckCritChance() = 0.05f + 0.015f * (statLuck - STAT_BASE).coerceAtLeast(0)   // v8.41: was 2.5% per point
 
     /** HP: hit die max + full CON score, + level-up rolls. */
@@ -15702,7 +15703,7 @@ class GameView(context: Context) : View(context) {
                 val darts = 3 + lv / 4
                 "Lv$lv: $darts darts, each " + CasterRules.spellCardDmg(2 + spellStatBonus(intMod, chaMod) + lv / 4) + " (2+INT/CHA bonus)."
             }
-            SpellType.RADIANT_MEND -> if (text.isEmpty() && lv > 0) "Lv$lv: heals " + favor(8 + 2 * lv + chaMod) + " (8+2 per level+CHA)." else text   // v7.93
+            SpellType.RADIANT_MEND -> if (text.isEmpty() && lv > 0) "Lv$lv: heals " + favor(8 + 2 * lv + healStatBonus942()) + " (8+2 per level+WIS/CHA)." else text   // v7.93
             SpellType.LIFE_DRAIN -> "Lv$lv: " + CasterRules.spellCardDmg(CasterRules.boostInt(necro(6 + spellStatBonus(intMod, chaMod) + lv / 2), CasterRules.LIFE_DRAIN_BOOST)) + " (6+INT/CHA bonus, +15%), heal half."
             SpellType.FIREBALL -> "Lv$lv: " + CasterRules.spellCardDmg(attune(4 + spellStatBonus(intMod, chaMod) + lv, s)) + " (4+INT/CHA bonus), radius " + (200f + 5f * lv).toInt() + "."
             SpellType.FROST_NOVA -> "Lv$lv: " + CasterRules.spellCardDmg(attune(3 + intMod + lv / 2, s)) + " (3+INT)."
@@ -23408,7 +23409,7 @@ class GameView(context: Context) : View(context) {
 
     private fun castRenew(lv: Int) {
         renewT = ClericRules.RENEW_TIME
-        renewRate = favor(ClericRules.renewTotal(lv) + statModR(statCha)) / ClericRules.RENEW_TIME   // v7.93: favor() adds the heal boost
+        renewRate = favor(ClericRules.renewTotal(lv) + healStatBonus942()) / ClericRules.RENEW_TIME   // v7.93: favor() adds the heal boost
         renewAcc = 0f
         v7Ring(hx, hz, 70f, Color.rgb(0x99, 0xFF, 0xAA))
         fxBurst(hx, hz - 20f, 12, 140f, 0.6f, 4f, Color.rgb(0xBB, 0xFF, 0xCC), 3, drag = 2f, gravity = -80f)
@@ -25839,7 +25840,7 @@ class GameView(context: Context) : View(context) {
                 // Lv20. It cannot overheal — the spell
                 // refuses to cast at full health, so no
                 // Magic is wasted.
-                val heal = favor(8 + 2 * lv + chaMod)   // v7.93: favor() adds the heal boost
+                val heal = favor(8 + 2 * lv + healStatBonus942())   // v7.93: favor() adds the heal boost
                 heroHp = min(heroHp + heal, maxHp())
                 spawnBurst(hx, hz, s.color, 16, 260f)
                 spawnRing(hx, hz, s.color, 160f)
@@ -26021,7 +26022,7 @@ class GameView(context: Context) : View(context) {
             SpellType.SOUL_HARVEST, SpellType.DARK_MASTERY, SpellType.HOLY_AURA, SpellType.DIVINE_FAVOR -> {}
             SpellType.VENOM_BOLT -> castVenomBolt(lv)   // v8.02
             SpellType.NOXIOUS_CLOUD -> castNoxiousCloud(lv)
-            SpellType.MEND_ALLY -> castMendAlly(lv, chaMod)   // v8.66
+            SpellType.MEND_ALLY -> castMendAlly(lv)   // v8.66
             else -> {}   // v7.67: kit abilities run above
         }
     }
@@ -38309,8 +38310,8 @@ class GameView(context: Context) : View(context) {
     }
 
     /** v8.66: heal an ally online (their phone applies it), or ourselves when alone. */
-    private fun castMendAlly(lv: Int, chaMod: Int) {
-        val heal = favor(10 + 3 * lv + chaMod)
+    private fun castMendAlly(lv: Int) {
+        val heal = favor(10 + 3 * lv + healStatBonus942())
         val t = allyHealTarget()
         if (t == null) {
             val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB))
