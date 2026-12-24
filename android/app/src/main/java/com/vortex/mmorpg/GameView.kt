@@ -4546,6 +4546,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun resetRun() {
+        spreeKills927 = 0   // v9.31 spree resets each run
         heroHp = maxHp()
         secondWindUsed = false
         secondWindT = 0f
@@ -26293,7 +26294,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (!netHost() || state == GameState.ARENA) { kills++; spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
+            if (!netHost() || state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }
             sound.play("death", 0.8f)
             if (weaponKill918) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
@@ -37902,7 +37903,7 @@ class GameView(context: Context) : View(context) {
         if (state != GameState.ARENA) return
         sound.play("death", 0.8f)
         onV747Kill(c)
-        kills++; spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
+        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || e.optString(3) == online.myId) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
         coinPiles.add(CoinPile(c.x, c.y, drop))

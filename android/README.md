@@ -1318,3 +1318,6 @@ Raw shards can be offered in player trade: ADD SHARD picker by affinity with own
 
 ## v9.30 — Guest spree fix
 Online guests now build killing sprees too, so spree monster levels and loot scaling apply for everyone in the room.
+
+## v9.31 — Spree reset fix
+Killing spree resets at run start and only counts in PvM/FFA.
