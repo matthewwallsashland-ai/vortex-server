@@ -9251,6 +9251,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** v7.64 host/solo: roll for a boss after an ordinary kill (BossSpawnRules). */
+    private var conRegenAcc935 = 0f
     private var spreeKills927 = 0   // v9.27 monster kill spree, +1 monster level per 5
     /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
     private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927 / 5 else 0
@@ -13550,6 +13551,11 @@ class GameView(context: Context) : View(context) {
             regenAcc += dt
             if (regenAcc >= EnchantRules.regenEvery(rg)) { regenAcc = 0f; heroHp = min(maxHp(), heroHp + 1) }
         } else regenAcc = 0f
+        // v9.35 CON regen: +0.15 HP/s per CON point
+        if (!dead && heroHp > 0 && heroHp < maxHp() && statCon > 0) {
+            conRegenAcc935 += dt * 0.15f * statCon
+            if (conRegenAcc935 >= 1f) { val h = conRegenAcc935.toInt(); conRegenAcc935 -= h; heroHp = min(maxHp(), heroHp + h) }
+        } else conRegenAcc935 = 0f
         // A spark off the enchanted weapon now and then (shared with friends).
         val tint = myWeaponTint()
         if (tint != 0 && !dead) {

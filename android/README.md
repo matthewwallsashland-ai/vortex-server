@@ -1330,3 +1330,6 @@ Guests now process kill events before monster cleanup, so shared PvM XP and loot
 
 ## v9.34 — Monster damage balance (one-hit fix)
 Found it: boss/special damage was level-scaled TWICE (mdmg() into hurtHero(), which scales again), so damage grew quadratically — a Lv22 boss hit a Lv20 hero for ~750 (335% of HP). All pre-scaled damage now goes through hurtHeroPre (24 sites + ability AoE + 8 fireball types + guest relay). Also: gentler late-game damage ease (1.45 -> 1.10 at Lv20+, HP ease unchanged), damage curve soft-caps past monster Lv30 (square-root growth, so huge sprees stay dangerous but can't delete a full-HP hero), and the generic special is mdmg x1.25+4 instead of mdmg+4+level. Monster identities unchanged: brutes/bosses still hit hardest, rats weakest.
+
+## v9.35 — CON HP regen
++0.15 HP/s per Constitution point.
