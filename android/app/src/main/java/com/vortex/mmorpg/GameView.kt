@@ -7906,7 +7906,7 @@ class GameView(context: Context) : View(context) {
 
     /** How many monsters the arena holds: 5 to start,
      *  +1 per 2 hero levels, capped at 8. */
-    private fun targetMonsterCount() = PopPlan.target(level, if (netHost()) netGuestsInArena() else 0, setBossRunT)   // v7.83: ~1.75x (PopPlan)
+    private fun targetMonsterCount() = PopPlan.target(level, if (netHost()) netGuestsInArena() else 0, setBossRunT) + spreeSpawnBonus950()   // v7.83: ~1.75x (PopPlan); v9.50: + spree cap bonus (past PopPlan.HARD_MAX, uncapped)
 
     /** v7.83: the monsters that count toward the cap: not the eight set-piece bosses, the kill-roll bosses or what they summon. */
     private fun normalMonsterCount(): Int { var n = 0; for (c in crawlers.toList()) if (!c.b65Add && !isAnyBoss(c.type.name)) n++; return n }
@@ -9534,6 +9534,18 @@ class GameView(context: Context) : View(context) {
     private fun effSpree939() = if (netMirror() && hostSpree939 >= 0) hostSpree939 else spreeKills927
     /** v9.28: spree steps (5 kills each) driving loot scaling in PvM/FFA. */
     private fun spreeSteps928() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) effSpree939() / 5 else 0
+    /** v9.50: every +10 spree kills (every 2 spree steps) raises the monster
+     *  cap by 1, uncapped like spree monster levels. Host-authoritative:
+     *  only the host/solo spawns (netMirror guests never refill), and guests
+     *  adopt the host spree via "ms" (effSpree939), so their cap agrees. */
+    private fun spreeSpawnBonus950() = if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) effSpree939() / 10 else 0
+    /** v9.50: chat + float note when the spree raises the monster cap. */
+    private fun spreeCapNote950(spree: Int) {
+        if (spree <= 0 || spree % 10 != 0) return
+        if (gameMode != GameMode.PVM && gameMode != GameMode.FFA) return
+        addChat("👹 Spree x" + spree + " — monster cap +1 (now " + targetMonsterCount() + " on the map)!", Color.rgb(0xFF, 0x8A, 0x3A))
+        if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 110f, "MONSTER CAP +1 → " + targetMonsterCount(), 2.4f, Color.rgb(0xFF, 0x8A, 0x3A), true))
+    }
     private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
@@ -26820,7 +26832,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)) }   // v9.39: arena-only, same eligibility as guests
+            if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(spreeKills927) }   // v9.39: arena-only, same eligibility as guests
             sound.play("death", 0.8f)
             if (weaponKill918 && state == GameState.ARENA) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only; v9.39 arena only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
@@ -38458,7 +38470,7 @@ class GameView(context: Context) : View(context) {
         if (state != GameState.ARENA) return
         sound.play("death", 0.8f)
         onV747Kill(c)
-        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); if (effSp939 > 0 && effSp939 % 5 == 0) addChat("🔥 Killing spree x" + effSp939 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A))   // v9.39 host spree
+        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); if (effSp939 > 0 && effSp939 % 5 == 0) addChat("🔥 Killing spree x" + effSp939 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(effSp939)   // v9.39 host spree
         val killerMine938 = e.optString(3) == online.myId
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || killerMine938) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         // v9.38: mirror the host kill block — guests never earned mastery/legendaries/potion drops.

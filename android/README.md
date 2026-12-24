@@ -1376,3 +1376,6 @@ Base move speed restored (v9.37 comment swallowed it, speed ~1). Speed floor, ru
 ## v9.49 — Unequip refunds upgrade points free
 Unequipping a weapon automatically resets its Weapon Upgrade Points back to the pool, free — no coins. Same for every armor piece (chest, shield/focus, helm, gloves, legs, boots, cloak): taking a piece off or swapping it for another refunds its Armor Upgrade Points. Manual RESET on the upgrade cards is labelled RESET FREE.
 Selling a weapon/armor piece also refunds its spent upgrade points free (gear has no discard button; trading away the last copy refunds too).
+
+## v9.50 — Spree spawns more monsters
+In PvM/FFA, every +10 killing-spree kills raises the monster cap by 1 (spree kills / 10, uncapped like spree monster levels, added past the old hard cap). Chat and a float note announce each cap rise with the new total. Online the host's spree drives spawning; guests adopt it and see the same cap. Dying resets the spree and the cap with it (monsters already up stay until killed).
