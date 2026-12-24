@@ -4653,8 +4653,11 @@ class GameView(context: Context) : View(context) {
         // facing the middle of the arena.
         var (sx, sy) = randomSpawn()
         for (i in 0 until 30) { if (SetBoss.startSafe(sx, sy)) break; val p = randomSpawn(); sx = p.first; sy = p.second }   // v7.80 never next to a set-piece boss
-        hx = sx
-        hz = sy
+        // v9.48: never start a run movement-locked or inside a wall
+        heldT = 0f; dashT = 0f; bashT = 0f; leapT = 0f; shieldWallT = 0f; slowedT = 0f
+        val (spawnX, spawnY) = pushOutWalls(sx, sy, HERO_R)
+        hx = spawnX
+        hz = spawnY
         facing = atan2(ARENA_H / 2f - hz, ARENA_W / 2f - hx)
         camX = hx
         camY = hz
@@ -27729,12 +27732,14 @@ class GameView(context: Context) : View(context) {
         blocking = weapon == Weapon.SHIELD && attackPointer != -1 && time - attackPressStart > 0.2f && heldT <= 0f
         // Speed: 30 ft + 2.5 ft × Grace modifier (v8.44, was 5 ft). Held means
         // prone or restrained: no movement at all.
-        val speed = min(HERO_SPEED * 1.85f,   // v9.37 cap raised so Grace 14-20 counts (HERO_SPEED + SPEED_PER_FT * 2.5f * statModF(statGrace)) *
+        // v9.48: base speed restored (v9.37 put it inside a // comment, speed was ~1)
+        val speedRaw = min(HERO_SPEED * 1.85f, (HERO_SPEED + SPEED_PER_FT * 2.5f * statModF(statGrace)) *
             (if (blocking) 0.5f else 1f) * (if (slowedT > 0f) 0.5f else 1f) *
             (if (swiftT > 0f) 1.18f else 1f) *
             (if (secondWindT > 0f) PassiveRules.WIND_SPEED else 1f) *
             hasteMove() * kitMoveMult() *
-            ArmorRules.moveMult(moveBonus()))   // v7.55 Fleet, v7.56 boots + Leather set; v8.44 cap 1.55x HERO_SPEED
+            ArmorRules.moveMult(moveBonus()))
+        val speed = if (speedRaw.isNaN() || speedRaw < 50f) 50f else speedRaw   // v9.48 defensive floor
         val len = sqrt(joyX * joyX + joyY * joyY)
         if (len > 0.08f && heldT <= 0f && dashT <= 0f && bashT <= 0f && leapT <= 0f && shieldWallT <= 0f) {
             val nx = joyX / maxOf(len, 1f)

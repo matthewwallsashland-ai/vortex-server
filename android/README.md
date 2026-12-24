@@ -1369,3 +1369,6 @@ Display names renamed across the game to Veyra/shard/Hollow King themes: spells 
 
 ## v9.47 — Rename leftovers
 Messages now point to COUNCIL/BARTER/SATCHEL/FORGE/BAZAAR.
+
+## v9.48 — Movement fix
+Base move speed restored (v9.37 comment swallowed it, speed ~1). Speed floor, run start clears movement locks and spawns out of walls.
