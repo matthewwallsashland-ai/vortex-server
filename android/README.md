@@ -1360,3 +1360,6 @@ Spells: Void Rift, Shard Storm, Hollow King's Grasp, Starfall, Blood Nova, Time 
 
 ## v9.44 — New spells/skills in runes
 The 12 v9.43 spells and 12 skills are in the rune pools (Spell/Skill/Combo drops, forge reroll, fuse and Mythic rolls all draw from the full spell/skill lists), so runes can raise their levels like any other ability. Eight new runewords (Riftcaller, Shardfall, Hollow Crown, Star Oath, Phoenix Thorn, Frost Crown, Titan Wall, Viper Hunt) cover all 24 new abilities, three to a word.
+
+## v9.45 — 12 more runewords
+Ashfall, Winter's Grasp, Plaguebringer, Grave Tithe, Dawnbreaker, Thornward, Stormchaser, Trapmaster, Executioner, Mindreaver, Bulwark of Stars and Song of Ending join the runeword book (now 34), built from spell/skill/weapon/armor/element tokens no earlier word used.

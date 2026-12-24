@@ -293,7 +293,32 @@ object RuneForgeRules {
         Runeword("TITAN_WALL", "Titan Wall", "Any", listOf("K:TITAN_LEAP", "K:EARTHSHATTER", "K:PHALANX_WALL"),
             "Leap like a titan, shatter earth, become the wall.", "+6% max HP, -3% damage taken", listOf(X_HPPM to 60, KitRules.B_CUT to 30)),
         Runeword("VIPER_HUNT", "Viper Hunt", "Any", listOf("K:SHADOW_EXECUTION", "K:VIPER_DANCE", "K:HUNTERS_VOLLEY"),
-            "Execute from shadow, dance with vipers, loose the volley.", "critical hits +30% damage, +6% attack speed", listOf(X_CRIT to 300, KitRules.B_ATKSPD to 60))
+            "Execute from shadow, dance with vipers, loose the volley.", "critical hits +30% damage, +6% attack speed", listOf(X_CRIT to 300, KitRules.B_ATKSPD to 60)),
+        // v9.45 — twelve more runewords from tokens no word used yet.
+        Runeword("ASHFALL", "Ashfall", "Any", listOf("S:METEOR", "S:EARTHQUAKE", "K:GROUND_SLAM"),
+            "Fire from the sky, earth split, ground slammed.", "+8% spell damage, melee attackers take 3 damage", listOf(KitRules.B_SPELL to 80, KitRules.B_THORNS to 3)),
+        Runeword("WINTERS_GRASP", "Winter's Grasp", "Any", listOf("S:BLIZZARD", "S:ICE_LANCE", "A:EVASION"),
+            "Blizzard and lance, and feet that never slip.", "+6% spell damage, +3% dodge", listOf(KitRules.B_SPELL to 60, KitRules.B_DODGE to 30)),
+        Runeword("PLAGUEBRINGER", "Plaguebringer", "Any", listOf("S:PLAGUE", "S:POISON_CLOUD", "E:POISON"),
+            "Plague, cloud and venom on the blade.", "+8% spell damage, weapon hits heal 1%", listOf(KitRules.B_SPELL to 80, KitRules.B_LEECH to 10)),
+        Runeword("GRAVE_TITHE", "Grave Tithe", "Necromancer", listOf("S:SOUL_HARVEST", "S:CORPSE_EXPLOSION", "S:SUMMON_SKELETONS"),
+            "Harvest the soul, burst the corpse, raise the bones.", "companions +15% damage and HP, +5% spell damage", listOf(KitRules.B_PET to 150, KitRules.B_SPELL to 50)),
+        Runeword("DAWNBREAKER", "Dawnbreaker", "Any", listOf("S:SUNBEAM", "S:HOLY_NOVA", "K:SMITE"),
+            "Sunbeam, nova and the smiting blow.", "+10% damage to undead, +10% healing", listOf(KitRules.B_UNDEAD to 100, KitRules.B_HEAL to 100)),
+        Runeword("THORNWARD", "Thornward", "Druid", listOf("S:THORNS", "S:ENTANGLING_ROOTS", "A:WARDING"),
+            "Thorns, roots and a warded hide.", "melee attackers take 15% of the damage they deal, +3% max HP", listOf(X_REFLECT to 150, X_HPPM to 30)),
+        Runeword("STORMCHASER", "Stormchaser", "Any", listOf("K:DASH", "K:LEAP_STRIKE", "S:HASTE"),
+            "Dash, leap, and outrun the storm.", "+8% move speed, +6% attack speed", listOf(KitRules.B_SPEED to 80, KitRules.B_ATKSPD to 60)),
+        Runeword("TRAPMASTER", "Trapmaster", "Ranger", listOf("K:BEAR_TRAP", "K:FROST_TRAP", "K:EXPLOSIVE_TRAP"),
+            "Bear, frost and fire, all set and waiting.", "+20% trap damage, +5% ranged weapon damage", listOf(KitRules.B_TRAP to 200, KitRules.B_RANGED to 50)),
+        Runeword("EXECUTIONER", "Executioner", "Any", listOf("K:EXECUTE", "K:SKULL_SPLITTER", "W:GREATAXE"),
+            "The sentence, the splitter, the great axe.", "critical hits +30% damage, +10% finisher damage", listOf(X_CRIT to 300, KitRules.B_FINISH to 100)),
+        Runeword("MINDREAVER", "Mindreaver", "Any", listOf("S:CHARM", "S:TERROR", "S:HEX"),
+            "Charm them, terrify them, hex what is left.", "+7% spell damage, 5% chance a spell is free and ready again", listOf(KitRules.B_SPELL to 70, X_ECHO to 50)),
+        Runeword("BULWARK_OF_STARS", "Bulwark of Stars", "Any", listOf("K:SHIELD_WALL", "K:LAST_STAND", "A:VITALITY"),
+            "A wall of shields at the last stand, full of life.", "+5% max HP, -3% damage taken, +1 AC", listOf(X_HPPM to 50, KitRules.B_CUT to 30, KitRules.B_AC to 1)),
+        Runeword("SONG_OF_ENDING", "Song of Ending", "Bard", listOf("S:DIRGE", "S:CRESCENDO", "S:RESONANCE"),
+            "A dirge that swells until the world resonates.", "songs +15% stronger, +10% Magic regen", listOf(KitRules.B_SONG to 150, KitRules.B_MREGEN to 100))
     )
     fun word(id: String) = WORDS.firstOrNull { it.id == id }
     fun activeWords(tokens: Set<String>): List<Runeword> = WORDS.filter { w -> w.req.all { it in tokens } }
