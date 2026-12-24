@@ -1372,3 +1372,7 @@ Messages now point to COUNCIL/BARTER/SATCHEL/FORGE/BAZAAR.
 
 ## v9.48 — Movement fix
 Base move speed restored (v9.37 comment swallowed it, speed ~1). Speed floor, run start clears movement locks and spawns out of walls.
+
+## v9.49 — Unequip refunds upgrade points free
+Unequipping a weapon automatically resets its Weapon Upgrade Points back to the pool, free — no coins. Same for every armor piece (chest, shield/focus, helm, gloves, legs, boots, cloak): taking a piece off or swapping it for another refunds its Armor Upgrade Points. Manual RESET on the upgrade cards is labelled RESET FREE.
+Selling a weapon/armor piece also refunds its spent upgrade points free (gear has no discard button; trading away the last copy refunds too).

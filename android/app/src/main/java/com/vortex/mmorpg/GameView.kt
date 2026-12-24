@@ -4977,6 +4977,10 @@ class GameView(context: Context) : View(context) {
      *  Armor, shield and focus are cleared the way the gear screen clears them (null / removed from the slot map).
      *  The weapon becomes "fists" (no weapon), saved as "weapon" = "NONE", which loads back as no weapon. */
     private fun unequipAllGearForStatReset() {
+        refundWeaponPoints949(weapon)   // v9.49: unequip refunds upgrade points free
+        refundArmorPoints949(equippedArmor)
+        refundArmorPoints949(equippedShield)
+        for (piece949 in equippedPieces.values.toList()) refundArmorPoints949(piece949)
         fistsOnly = true
         weapon = null
         equippedArmor = null
@@ -14808,15 +14812,36 @@ class GameView(context: Context) : View(context) {
     }
     // ======================= end v8.49 =======================
 
-    /** v8.79: take a copy off (weapon goes to fists; armor slot empties). */
+    /** v9.49: unequipping a weapon automatically resets its Weapon Upgrade Points
+     *  back to the pool, free (no coins). Same for armor pieces below. Points are
+     *  derived from the spent map, so removing the entry is the refund. */
+    private fun refundWeaponPoints949(w: Weapon?, why: String = "unequipped") {
+        if (w == null) return
+        val pts = weaponTotalSpent(w)
+        if (pts <= 0) return
+        weaponUpgrades.remove(w.name)
+        addChat(w.label + " " + why + ": +" + pts + " Weapon Pts refunded (free)", Color.rgb(0xC8, 0xF5, 0xC8))
+    }
+    private fun refundArmorPoints949(a: Armor?, why: String = "unequipped") {
+        if (a == null || a.isNone) return
+        val pts = armorTotalSpent(a)
+        if (pts <= 0) return
+        armorUpgrades.remove(a.name)
+        addChat(a.label + " " + why + ": +" + pts + " Armor Pts refunded (free)", Color.rgb(0xC8, 0xF5, 0xC8))
+    }
+
+    /** v8.79: take a copy off (weapon goes to fists; armor slot empties).
+     *  v9.49: its upgrade points reset/refund automatically, free. */
     private fun giUnequip(g: GearInstance) {
         if (g.isWeapon) {
+            refundWeaponPoints949(weapon ?: giWeaponOf(g))
             weapon = null
             fistsOnly = true
             gearEq.remove("W")
         } else {
             val a = giArmorOf(g) ?: return
             val oldMaxE = maxHp()
+            refundArmorPoints949(a)
             if (a.isShield) equippedShield = null
             else if (a.slot == ArmorSlot.CHEST) equippedArmor = null
             else equippedPieces.remove(a.slot)
@@ -14834,18 +14859,21 @@ class GameView(context: Context) : View(context) {
             val w = giWeaponOf(g) ?: return
             if (weaponLocked(w) && w != weapon) { sound.play("error", 0.6f); addChat("Can't equip " + w.label + ": " + weaponLockReason(w), Color.rgb(0xFF, 0x88, 0x66)); return }
             val prev917 = weapon
+            if (prev917 != w) refundWeaponPoints949(prev917)   // v9.49: swapping out = unequip, points refund free
             weapon = w
             fistsOnly = false
             if (prev917 != null && prev917 != w && !prev917.ranged && !prev917.heavy && prev917.kind != WeaponKind.SHIELD) offhand917 = prev917
             if (offhand917 == w) offhand917 = null
             addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
-            if (w == Weapon.SHIELD) equippedShield = null
+            if (w == Weapon.SHIELD) { refundArmorPoints949(equippedShield); equippedShield = null }
             gearEq["W"] = g.id
         } else {
             val a = giArmorOf(g) ?: return
             if (armorLocked(a)) { sound.play("error", 0.6f); addChat("Can't equip " + a.label + ": " + armorLockReason(a), Color.rgb(0xFF, 0x88, 0x66)); return }
             val oldMaxE = maxHp()
             val slot = giSlotOf(a)
+            val prevPiece949 = pieceIn(a.slot)
+            if (prevPiece949 != a) refundArmorPoints949(prevPiece949)   // v9.49: replaced piece refunds free
             if (a.isShield) equippedShield = a
             else if (a.slot == ArmorSlot.CHEST) equippedArmor = a
             else equippedPieces[a.slot] = a
@@ -14879,9 +14907,12 @@ class GameView(context: Context) : View(context) {
         }
         val key = (if (isWeapon) "W:" else "A:") + name
         gearLevels.remove(key); gearEnchants.remove(key)
+        if (isWeapon) refundWeaponPoints949(runCatching { Weapon.valueOf(name) }.getOrNull(), "gone")   // v9.49: last copy traded/discarded refunds free
+        else refundArmorPoints949(runCatching { Armor.valueOf(name) }.getOrNull(), "gone")
     }
     private fun giSell(g: GearInstance): Boolean {
         if (giIsEquipped(g)) { sound.play("error", 0.6f); return false }
+        if (g.isWeapon) refundWeaponPoints949(giWeaponOf(g), "sold") else refundArmorPoints949(giArmorOf(g), "sold")   // v9.49: selling refunds spent points free
         val v = giSellValue(g)
         gearInst.remove(g)
         coins += v
@@ -14899,6 +14930,7 @@ class GameView(context: Context) : View(context) {
             ownedWeapons.add(w.name)
         }
         val prev917b = weapon
+        if (prev917b != w) refundWeaponPoints949(prev917b)   // v9.49
         weapon = w
         fistsOnly = false   // v8.12
         if (prev917b != null && prev917b != w && !prev917b.ranged && !prev917b.heavy && prev917b.kind != WeaponKind.SHIELD) offhand917 = prev917b
@@ -14906,12 +14938,13 @@ class GameView(context: Context) : View(context) {
         addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
         // Picking up the Shield weapon means putting down
         // any book shield you were wearing.
-        if (w == Weapon.SHIELD) equippedShield = null
+        if (w == Weapon.SHIELD) { refundArmorPoints949(equippedShield); equippedShield = null }
         saveGear()
     }
 
     private fun buyOrEquipArmor(a: Armor) {
         if (armorLocked(a)) return
+        val prevPiece949b = pieceIn(a.slot)
         val oldMaxE = maxHp()   // v7.55: Vitality comes and goes with the armor
         if (!isOwnedArmor(a)) {
             if (coins < a.price) return
@@ -14922,6 +14955,7 @@ class GameView(context: Context) : View(context) {
         else if (a.slot == ArmorSlot.CHEST) equippedArmor = if (a.isNone) null else a
         // v7.56: a helm, gloves, legs, boots or cloak: tap the one you wear to take it off.
         else if (equippedPieces[a.slot] == a) equippedPieces.remove(a.slot) else equippedPieces[a.slot] = a
+        if (prevPiece949b != null && pieceIn(a.slot) != prevPiece949b) refundArmorPoints949(prevPiece949b)   // v9.49: taken off/replaced refunds free
         if (isEquippedArmor(a)) announceArmor919(a)   // v9.19
         maxHpChanged(oldMaxE)
         curMagic = min(curMagic, magicPool())
@@ -15644,7 +15678,7 @@ class GameView(context: Context) : View(context) {
         val avail = weaponPointsAvail(); val total = weaponPointsTotal(); val wSpent = weaponTotalSpent(w)
         val lines = ArrayList<RdLine>()
         lines.add(RdLine("Weapon Pts: $avail available of $total (2 per hero level) · $wSpent spent on ${w.label}", RuneViewRules.bodyPx(u), RUNE_GOLD, true, 8f * u))
-        lines.add(RdLine("Each point adds +1 level up to ${WeaponUpgradeRules.STAT_CAP}. Equipped Weapon & Combo runes add bonus levels on top once learned.", RuneViewRules.metaPx(u), Color.rgb(0xB8, 0xC8, 0xE0), false, 8f * u))
+        lines.add(RdLine("Each point adds +1 level up to ${WeaponUpgradeRules.STAT_CAP}. Equipped Weapon & Combo runes add bonus levels on top once learned. Unequipping refunds all Weapon Pts free.", RuneViewRules.metaPx(u), Color.rgb(0xB8, 0xC8, 0xE0), false, 8f * u))
         for (st in WeaponUpgradeRules.STATS) {
             val sp = weaponStatSpent(w, st)
             val rn = equippedWeaponRuneStatBonus(w, st)
@@ -15659,7 +15693,7 @@ class GameView(context: Context) : View(context) {
             val label = if (maxed) "${st.shortLabel} MAX" else "+1 ${st.shortLabel}"
             btns.add(MBtn(label, if (maxed) Color.rgb(0x66, 0x66, 0x77) else CARD_GREEN, enabled = !maxed && avail > 0) { upgradeWeaponStat(w, st) })
         }
-        btns.add(MBtn("RESET ($wSpent pts)", RUNE_RED, enabled = wSpent > 0) { resetWeaponUpgrades(w) })
+        btns.add(MBtn("RESET FREE ($wSpent pts)", RUNE_RED, enabled = wSpent > 0) { resetWeaponUpgrades(w) })
         return MCard("${weaponName(w)} · Upgrades", "WEAPON UPGRADES", RUNE_GOLD, lines, btns)
     }
 
@@ -15713,7 +15747,7 @@ class GameView(context: Context) : View(context) {
         val avail = armorPointsAvail(); val total = armorPointsTotal(); val aSpent = armorTotalSpent(a)
         val lines = ArrayList<RdLine>()
         lines.add(RdLine("Armor Pts: $avail available of $total (5 per hero level) · $aSpent spent on ${a.label}", RuneViewRules.bodyPx(u), RUNE_GOLD, true, 8f * u))
-        lines.add(RdLine("Each point adds +1 level up to ${ArmorUpgradeRules.STAT_CAP}. Equipped Armor & Combo runes for this piece add bonus levels on top once learned.", RuneViewRules.metaPx(u), Color.rgb(0xB8, 0xC8, 0xE0), false, 8f * u))
+        lines.add(RdLine("Each point adds +1 level up to ${ArmorUpgradeRules.STAT_CAP}. Equipped Armor & Combo runes for this piece add bonus levels on top once learned. Unequipping refunds all Armor Pts free.", RuneViewRules.metaPx(u), Color.rgb(0xB8, 0xC8, 0xE0), false, 8f * u))
         for (st in ArmorUpgradeRules.STATS) {
             val sp = armorStatSpent(a, st)
             val rn = equippedArmorRuneStatBonus(a, st)
@@ -15728,7 +15762,7 @@ class GameView(context: Context) : View(context) {
             val label = if (maxed) "${st.shortLabel} MAX" else "+1 ${st.shortLabel}"
             btns.add(MBtn(label, if (maxed) Color.rgb(0x66, 0x66, 0x77) else CARD_GREEN, enabled = !maxed && avail > 0) { upgradeArmorStat(a, st) })
         }
-        btns.add(MBtn("RESET ($aSpent pts)", RUNE_RED, enabled = aSpent > 0) { resetArmorUpgrades(a) })
+        btns.add(MBtn("RESET FREE ($aSpent pts)", RUNE_RED, enabled = aSpent > 0) { resetArmorUpgrades(a) })
         return MCard("${armorName(a)} · Upgrades", "ARMOR UPGRADES", RUNE_GOLD, lines, btns)
     }
 
