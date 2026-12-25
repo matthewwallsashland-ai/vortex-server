@@ -34933,7 +34933,15 @@ class GameView(context: Context) : View(context) {
         canvas.drawCircle(pcx, pcy, pr, paint)
         paint.style = Paint.Style.FILL
         val sc = (pr / (HERO_R * 2.1f)).coerceIn(1f, 4.2f)
-        drawClassPreview(canvas, pcx, pcy, sc, cls, mainColor(), trimColor(), time * 0.7f, 0f)
+        // v9.55: preview the painted sprite with the outfit tint applied,
+        // so the colours picked here match what shows in the arena.
+        // Sprite centre sits 0.28 of its height above its anchor.
+        val sprScale = sc * 0.75f
+        val sprDrawn = HeroSprites.draw(canvas, cls.name, pcx, pcy + 31.4f * sprScale, time,
+            false, context.resources, false, cos(time * 0.7f),
+            mainColor(), trimColor(), OutfitRules.defaultMain(cls), OutfitRules.defaultTrim(cls),
+            sprScale)
+        if (!sprDrawn) drawClassPreview(canvas, pcx, pcy, sc, cls, mainColor(), trimColor(), time * 0.7f, 0f)
         shopDescPaint.color = Color.argb(210, 255, 255, 255)
         val cap = "${OutfitRules.nameOf(mainColor())} / ${OutfitRules.nameOf(trimColor())}"
         val ctw = shopDescPaint.measureText(cap)
@@ -35105,7 +35113,9 @@ class GameView(context: Context) : View(context) {
         val main = mainColor()
         val trim = trimColor()
         // v8.87 painted hero sprite (weapon still drawn over it); drawn figure is the fallback
-        val heroSprite887 = HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing))
+        // v9.55: outfit colours tint the painted sprite (defaults = unchanged).
+        val heroSprite887 = HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing),
+            main, trim, OutfitRules.defaultMain(cls), OutfitRules.defaultTrim(cls))
         if (!heroSprite887) {
             canvas.save()
             canvas.translate(hx, hz)

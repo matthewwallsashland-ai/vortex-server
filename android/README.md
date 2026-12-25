@@ -1391,3 +1391,6 @@ Upgrade points refund only when a weapon leaves both hands, armor leaves its slo
 
 ## v9.54 — Off-hand promotion
 Unequipping your main weapon while dual-wielding promotes the off-hand weapon to main hand (its upgrade points stay), clears the off-hand, and refunds the unequipped weapon's points free.
+
+## v9.55 — Outfit colours tint the class art
+The clothes/trim colours picked at creation (or later) now tint the painted hero sprite in the arena, not just the old drawn figure: a subtle per-channel shift from the class default colours, main stronger than trim. Picking the class defaults leaves the art exactly as painted. The outfit screen previews the tinted sprite, and other players' colours show online too.
