@@ -1415,3 +1415,6 @@ New transformation spells (Shard Golem, Hollow Wraith, Dragon) and skills (Dire 
 
 ## v9.62 — Forms visible online
 Transformation forms are broadcast in the existing "ov" owner-visuals channel as "fm": [form code, whole seconds left] (kit bear/wolf toggles send 0 seconds and last until absent), so other players see the creature sprite and it reverts on expiry; older clients ignore the unknown key. Kit Bear/Wolf forms now wear the bear/wolf sprites locally too.
+
+## v9.63 — Organize sigils
+SIGILS (enchantments) tab gains an ORGANIZE button: identical sigils are grouped together in the bag with ready 3-of-a-kind triples first, glowing and badged "★ TRIPLE 3→1" (button shows ★ ORGANIZE ×N when triples are ready); a new TRIPLES sort keeps that order. The combine picker lists sigils in the same organized order with ★ and stack counts, and has its own ORGANIZE button.

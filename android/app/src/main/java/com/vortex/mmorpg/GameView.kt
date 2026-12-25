@@ -6981,11 +6981,13 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val gap = 10f
         val total = p.right - p.left - 48f
-        val w0 = total * 0.40f; val w1 = total * 0.32f; val w2 = total - w0 - w1 - gap * 2f
+        // v9.63: count | combine | organize | sort
+        val w0 = total * 0.30f; val w1 = total * 0.24f; val w2 = total * 0.24f; val w3 = total - w0 - w1 - w2 - gap * 3f
         val l0 = p.left + 24f
         return when (i) { 0 -> RectF(l0, enchActTop851(), l0 + w0, enchActTop851() + enchActH851())
             1 -> RectF(l0 + w0 + gap, enchActTop851(), l0 + w0 + gap + w1, enchActTop851() + enchActH851())
-            else -> RectF(p.right - 24f - w2, enchActTop851(), p.right - 24f, enchActTop851() + enchActH851()) }
+            2 -> RectF(l0 + w0 + w1 + gap * 2f, enchActTop851(), l0 + w0 + w1 + gap * 2f + w2, enchActTop851() + enchActH851())
+            else -> RectF(p.right - 24f - w3, enchActTop851(), p.right - 24f, enchActTop851() + enchActH851()) }
     }
     private fun enchFilRect851(i: Int): RectF {
         val p = statsPanelRect()
@@ -7097,10 +7099,21 @@ class GameView(context: Context) : View(context) {
         hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 20f
         hintPaint.color = if (glow) Color.rgb(0x1A, 0x12, 0x04) else MenuUiArt.GOLD_BRIGHT
         canvas.drawText("COMBINE 3→1", r1.centerX(), r1.centerY() + 7f, hintPaint)
+        // v9.63 ORGANIZE: identical sigils together, ready triples first/highlighted
+        val triples963 = EnchantTabRules.tripleCount(enchScrolls)
         val r2 = enchActRect851(2)
-        MenuUiArt.drawButton(canvas, r2, 16f, gold, MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
+        if (triples963 > 0) {
+            val pu = 0.6f + 0.4f * sin(time * 4f)
+            paint.style = Paint.Style.FILL; paint.color = Color.argb((70 * pu).toInt(), 0x60, 0xE8, 0xFF)
+            canvas.drawRoundRect(RectF(r2.left - 5f, r2.top - 5f, r2.right + 5f, r2.bottom + 5f), 18f, 18f, paint)
+        }
+        MenuUiArt.drawButton(canvas, r2, 16f, if (triples963 > 0) MenuUiArt.CYAN_ARCANE else gold, MenuUiArt.GOLD_BRIGHT, enabled = enchScrolls.isNotEmpty(), primary = triples963 > 0)
+        hintPaint.color = if (triples963 > 0) Color.rgb(0x04, 0x14, 0x1A) else MenuUiArt.GOLD_BRIGHT
+        canvas.drawText(if (triples963 > 0) "★ ORGANIZE ×" + triples963 else "ORGANIZE", r2.centerX(), r2.centerY() + 7f, hintPaint)
+        val r3 = enchActRect851(3)
+        MenuUiArt.drawButton(canvas, r3, 16f, gold, MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
         hintPaint.color = MenuUiArt.GOLD_BRIGHT
-        canvas.drawText("SORT: " + EnchantTabRules.SORT_LABELS[enchSort851], r2.centerX(), r2.centerY() + 7f, hintPaint)
+        canvas.drawText("SORT: " + EnchantTabRules.SORT_LABELS[enchSort851], r3.centerX(), r3.centerY() + 7f, hintPaint)
         // filters
         for (i in 0..4) {
             val r = enchFilRect851(i)
@@ -7134,7 +7147,12 @@ class GameView(context: Context) : View(context) {
         val d = EnchantRules.byId(g.id)
         val col = d?.color ?: Color.WHITE
         val up = EnchantTabRules.canUpgradeSame(enchScrolls, g.id, g.rank)
-        MenuUiArt.drawRowCard(canvas, r, 18f, col, false)
+        if (up) {   // v9.63: ready triple glows
+            val pu = 0.6f + 0.4f * sin(time * 4f)
+            paint.style = Paint.Style.FILL; paint.color = Color.argb((55 * pu).toInt(), 0x60, 0xE8, 0xFF)
+            canvas.drawRoundRect(RectF(r.left - 4f, r.top - 4f, r.right + 4f, r.bottom + 4f), 20f, 20f, paint)
+        }
+        MenuUiArt.drawRowCard(canvas, r, 18f, if (up) MenuUiArt.CYAN_ARCANE else col, false)
         drawEnchantScroll(canvas, r.left + 54f, r.centerY(), 76f, col, g.rank)
         val tx = r.left + 104f
         hintPaint.textAlign = Paint.Align.LEFT
@@ -7151,13 +7169,13 @@ class GameView(context: Context) : View(context) {
         }
         badge("RANK " + EnchantRules.roman(g.rank), enchRankColor851(g.rank))
         badge(enchKindTag851(d?.kind), MenuUiArt.GOLD_RIM)
-        if (up) badge("3→1", MenuUiArt.CYAN_ARCANE)
+        if (up) badge("★ TRIPLE 3→1", MenuUiArt.CYAN_ARCANE)
         hintPaint.textSize = 20f; hintPaint.color = Color.argb(225, 225, 225, 235)
         canvas.drawText(d?.ranks?.getOrNull(g.rank - 1) ?: "Enchantment scroll", tx, r.top + 70f, hintPaint)
         hintPaint.textSize = 17f; hintPaint.color = Color.argb(170, 200, 200, 210)
         canvas.drawText("Tap to apply, upgrade, combine or sell", tx, r.top + 96f, hintPaint)
         hintPaint.textAlign = Paint.Align.RIGHT
-        hintPaint.textSize = 30f; hintPaint.color = Color.WHITE
+        hintPaint.textSize = 30f; hintPaint.color = if (up) MenuUiArt.CYAN_ARCANE else Color.WHITE
         canvas.drawText("×" + g.count, r.right - 22f, r.top + 48f, hintPaint)
         hintPaint.textSize = 18f; hintPaint.color = MenuUiArt.EMERALD
         canvas.drawText("APPLY", r.right - 22f, r.top + 80f, hintPaint)
@@ -7170,9 +7188,25 @@ class GameView(context: Context) : View(context) {
             else { cbSel.clear(); openCard("CB:0", 1) }
             return true
         }
-        if (enchActRect851(2).contains(x, y)) { enchSort851 = EnchantTabRules.nextSort(enchSort851); backpackScrollY = 0f; sound.play("click"); return true }
+        if (enchActRect851(2).contains(x, y)) { enchOrganize963(); return true }
+        if (enchActRect851(3).contains(x, y)) { enchSort851 = EnchantTabRules.nextSort(enchSort851); backpackScrollY = 0f; sound.play("click"); return true }
         for (i in 0..4) if (enchFilRect851(i).contains(x, y)) { enchFilter851 = i; backpackScrollY = 0f; sound.play("click"); return true }
         return false
+    }
+    /** v9.63 ORGANIZE: reorder the sigil bag so identical sigils sit together,
+     *  ready triples first; show all, triples sort, scroll to top. */
+    private fun enchOrganize963() {
+        if (enchScrolls.isEmpty()) { sound.play("error"); enchSay851("No sigils to organize."); return }
+        val out = EnchantTabRules.organized(enchScrolls)
+        enchScrolls.clear(); enchScrolls.addAll(out)
+        prefs.edit().putString("enchant_scrolls", enchScrolls.joinToString(",")).apply()
+        cbSel.clear()
+        enchFilter851 = EnchantTabRules.FILTER_ALL
+        enchSort851 = EnchantTabRules.SORT_ORGANIZED
+        backpackScrollY = 0f
+        sound.play("click")
+        val t = EnchantTabRules.tripleCount(enchScrolls)
+        enchSay851(if (t > 0) "Organized — ★ " + t + " triple" + (if (t == 1) "" else "s") + " ready at the top!" else "Organized — identical sigils grouped together.")
     }
     private fun enchRowTap851(y: Float) {
         if (y < enchantsListTop() || y > armoryListBottom()) return
@@ -7640,13 +7674,18 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine("Tap a scroll to select or unselect it. Pick 3 scrolls of the same rank (any kinds). You get 1 new random scroll, with a 15% chance of a higher rank (rank III stays rank III). Kind (weapon, armor, shield or focus) comes from the ones used (3 same = always, 2+1 = 67/33); the enchantment is random.", body, Color.WHITE, false, 4f * u))
         if (cbSel.size == 3 && !cbReady()) lines.add(RdLine("The 3 selected scrolls must all be the same rank.", body, RUNE_RED, true, 4f * u))
         if (enchScrolls.isEmpty()) lines.add(RdLine("No scrolls.", body, Color.WHITE, false, 4f * u))
-        for (i in enchScrolls.indices) {
+        // v9.63: combine picker lists sigils organized — identical together, ready triples first and starred
+        for (i in EnchantTabRules.organizedIndices(enchScrolls)) {
             val pr = EnchantRules.parse(enchScrolls[i]) ?: continue
             val on = i in cbSel
-            lines.add(RdLine((if (on) "\u2611  " else "\u2610  ") + scrollLabel(pr.first, pr.second), body, if (on) CARD_GREEN else Color.WHITE, on, 6f * u))
+            val star = EnchantTabRules.canUpgradeSame(enchScrolls, pr.first, pr.second)
+            lines.add(RdLine((if (on) "\u2611  " else "\u2610  ") + (if (star) "★ " else "") + scrollLabel(pr.first, pr.second) +
+                "  ×" + EnchantTabRules.countSame(enchScrolls, pr.first, pr.second),
+                body, if (on) CARD_GREEN else if (star) MenuUiArt.CYAN_ARCANE else Color.WHITE, on || star, 6f * u))
             cbRows.add(i)
         }
         val btns = ArrayList<MBtn>()
+        btns.add(MBtn("★ ORGANIZE", MenuUiArt.CYAN_ARCANE, enabled = enchScrolls.isNotEmpty()) { enchOrganize963() })
         btns.add(MBtn("COMBINE (" + cbSel.size + "/3)", CARD_GREEN, enabled = cbReady()) { cbCombine() })
         return MCard("Combine scrolls", "SCROLLS", CARD_GREEN, lines, btns)
     }

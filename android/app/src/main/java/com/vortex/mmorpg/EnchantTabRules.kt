@@ -16,9 +16,10 @@ object EnchantTabRules {
     const val SORT_RANK = 0
     const val SORT_TARGET = 1
     const val SORT_NAME = 2
-    val SORT_LABELS = listOf("RANK ↓", "TARGET", "NAME")
+    const val SORT_ORGANIZED = 3   // v9.63: ready triples first, then biggest stacks
+    val SORT_LABELS = listOf("RANK ↓", "TARGET", "NAME", "TRIPLES")
 
-    fun nextSort(s: Int) = (s.coerceIn(0, 2) + 1) % 3
+    fun nextSort(s: Int) = (s.coerceIn(0, 3) + 1) % 4
 
     class Group(val id: String, val rank: Int, val idx: Int, val count: Int)
 
@@ -52,6 +53,10 @@ object EnchantTabRules {
         return when (sort) {
             SORT_TARGET -> out.sortedWith(compareBy<Group> { kindOrder(it.id) }.thenByDescending { it.rank }.thenBy { name(it) })
             SORT_NAME -> out.sortedWith(compareBy<Group> { name(it) }.thenByDescending { it.rank })
+            SORT_ORGANIZED -> out.sortedWith(
+                compareByDescending<Group> { it.count >= 3 && it.rank < EnchantRules.MAX_RANK }
+                    .thenByDescending { it.count }.thenByDescending { it.rank }
+                    .thenBy { kindOrder(it.id) }.thenBy { name(it) })
             else -> out.sortedWith(compareByDescending<Group> { it.rank }.thenBy { kindOrder(it.id) }.thenBy { name(it) })
         }
     }
@@ -82,5 +87,31 @@ object EnchantTabRules {
         }
         out.add(EnchantRules.encode(id, rank + 1))
         return out
+    }
+
+    /** v9.63 ORGANIZE: indices ordered so identical sigils sit together,
+     *  ready triples (3+ of a kind below max rank) first, then biggest stacks,
+     *  then kind, name, rank. Used by the tab and the combine picker. */
+    fun organizedIndices(scrolls: List<String>): List<Int> {
+        val counts = HashMap<String, Int>()
+        for (sc in scrolls) { val p = EnchantRules.parse(sc) ?: continue; val k = p.first + ":" + p.second; counts[k] = (counts[k] ?: 0) + 1 }
+        fun name(id: String) = EnchantRules.byId(id)?.label ?: id
+        return scrolls.indices.sortedWith(compareByDescending<Int> { i ->
+                val p = EnchantRules.parse(scrolls[i]); p != null && (counts[p.first + ":" + p.second] ?: 0) >= 3 && p.second < EnchantRules.MAX_RANK }
+            .thenByDescending { i -> EnchantRules.parse(scrolls[i])?.let { counts[it.first + ":" + it.second] ?: 0 } ?: 0 }
+            .thenBy { i -> EnchantRules.parse(scrolls[i])?.let { kindOrder(it.first) } ?: 4 }
+            .thenBy { i -> EnchantRules.parse(scrolls[i])?.let { name(it.first) } ?: scrolls[i] }
+            .thenByDescending { i -> EnchantRules.parse(scrolls[i])?.second ?: 0 }
+            .thenBy { it })
+    }
+
+    /** v9.63: the scroll list itself reorganized (identical sigils together, triples first). */
+    fun organized(scrolls: List<String>): List<String> = organizedIndices(scrolls).map { scrolls[it] }
+
+    /** v9.63: how many 3-of-a-kind upgrades are ready right now. */
+    fun tripleCount(scrolls: List<String>): Int {
+        val counts = HashMap<String, Int>()
+        for (sc in scrolls) { val p = EnchantRules.parse(sc) ?: continue; if (p.second >= EnchantRules.MAX_RANK) continue; val k = p.first + ":" + p.second; counts[k] = (counts[k] ?: 0) + 1 }
+        return counts.values.sumOf { it / 3 }
     }
 }
