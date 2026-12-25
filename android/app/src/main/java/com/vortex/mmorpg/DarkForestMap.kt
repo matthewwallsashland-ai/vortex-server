@@ -200,11 +200,9 @@ object DarkForestMap {
         // 3. Apply exact solid core tiles for the World Tree Shrine & all 6 Boss Landmarks (and keep clear buffers around them)
         val landmarkClear = Array(H) { BooleanArray(W) }
         for (lm in LANDMARKS) {
+            // v9.59: landmarks no longer drawn, so their cores are open floor (no invisible walls).
             for ((sx, sy) in lm.solidTiles) {
-                if (sx in 2 until W - 2 && sy in 2 until H - 2) {
-                    solid[sy][sx] = true
-                    trail[sy][sx] = false
-                }
+                if (sx in 2 until W - 2 && sy in 2 until H - 2) trail[sy][sx] = false
             }
             val ltx = floor(lm.cx / TILE).toInt()
             val lty = floor(lm.cy / TILE).toInt()
@@ -352,65 +350,20 @@ object DarkForestArt {
     private val rf = RectF()
 
     fun drawFloorAndBorders(canvas: Canvas, camX: Float, camY: Float, viewW: Float, viewH: Float, time: Float) {
+        // v9.59: flat floor + solid border only; per-tile scatter (grass, trail
+        // stones, bog ripples, border canopies) removed for lag. The painted
+        // floor is drawn over this in GameView.
         val tile = DarkForestMap.TILE
-        val arenaW = DarkForestMap.W * tile
-        val arenaH = DarkForestMap.H * tile
-
         p.style = Paint.Style.FILL
         p.shader = null
         p.color = Color.rgb(0x1E, 0x33, 0x22)
-        canvas.drawRect(0f, 0f, arenaW, arenaH, p)
-
-        val tx0 = max(0, ((camX - viewW / 2f - tile) / tile).toInt())
-        val tx1 = min(DarkForestMap.W - 1, ((camX + viewW / 2f + tile) / tile).toInt())
-        val ty0 = max(0, ((camY - viewH / 2f - tile) / tile).toInt())
-        val ty1 = min(DarkForestMap.H - 1, ((camY + viewH / 2f + tile) / tile).toInt())
-
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                val x = tx * tile
-                val y = ty * tile
-                val h = (tx * 73856093) xor (ty * 19349663)
-                if (tx < 2 || ty < 2 || tx >= DarkForestMap.W - 2 || ty >= DarkForestMap.H - 2) {
-                    // Dense shadowed outer border woods
-                    p.color = Color.rgb(0x10, 0x20, 0x15)
-                    canvas.drawRect(x, y, x + tile, y + tile, p)
-                    p.color = if ((h and 1) == 0) Color.rgb(0x18, 0x34, 0x20) else Color.rgb(0x13, 0x2A, 0x1B)
-                    canvas.drawCircle(x + tile * 0.5f, y + tile * 0.45f, tile * 0.48f, p)
-                    continue
-                }
-                if (DarkForestMap.water[ty][tx]) {
-                    p.color = Color.rgb(0x1A, 0x34, 0x26)
-                    canvas.drawRect(x, y, x + tile, y + tile, p)
-                    val rip = sin(time * 2.0f + (tx + ty) * 0.8f) * 2.5f
-                    p.color = Color.argb(65, 0x55, 0x99, 0x66)
-                    canvas.drawCircle(x + tile * 0.5f, y + tile * 0.5f, 14f + rip, p)
-                    continue
-                }
-                if (DarkForestMap.trail[ty][tx]) {
-                    p.color = Color.rgb(0x36, 0x2C, 0x20)
-                    canvas.drawRect(x, y, x + tile, y + tile, p)
-                    p.color = Color.rgb(0x46, 0x39, 0x2A)
-                    canvas.drawCircle(x + 15f + (h and 15), y + 16f + ((h ushr 4) and 15), 4.5f, p)
-                    canvas.drawCircle(x + 40f - ((h ushr 8) and 11), y + 40f - ((h ushr 12) and 11), 3f, p)
-                } else {
-                    val shade = (h ushr 3) and 3
-                    p.color = when (shade) {
-                        0 -> Color.rgb(0x23, 0x3C, 0x27)
-                        1 -> Color.rgb(0x1C, 0x30, 0x20)
-                        2 -> Color.rgb(0x25, 0x3E, 0x2C)
-                        else -> Color.rgb(0x1F, 0x36, 0x23)
-                    }
-                    canvas.drawRect(x + 2f, y + 2f, x + tile - 2f, y + tile - 2f, p)
-                    val sway = sin(time * 1.4f + (h and 63)) * 1.5f
-                    p.color = Color.rgb(0x32, 0x58, 0x36)
-                    p.strokeWidth = 2f
-                    val bx = x + 16f + (h and 23)
-                    val by = y + 22f + ((h ushr 6) and 23)
-                    canvas.drawLine(bx, by, bx + sway, by - 8f, p)
-                }
-            }
-        }
+        canvas.drawRect(0f, 0f, DarkForestMap.W * tile, DarkForestMap.H * tile, p)
+        p.color = Color.rgb(0x10, 0x20, 0x15)
+        val bw = 2 * tile
+        canvas.drawRect(0f, 0f, DarkForestMap.W * tile, bw, p)
+        canvas.drawRect(0f, (DarkForestMap.H - 2) * tile, DarkForestMap.W * tile, DarkForestMap.H * tile, p)
+        canvas.drawRect(0f, 0f, bw, DarkForestMap.H * tile, p)
+        canvas.drawRect((DarkForestMap.W - 2) * tile, 0f, DarkForestMap.W * tile, DarkForestMap.H * tile, p)
     }
 
     /** Ground bases of all landmarks (walkable stone dais, glowing runes, mire pool, web carpet) drawn behind heroes/monsters. */

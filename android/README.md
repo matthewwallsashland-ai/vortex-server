@@ -1403,3 +1403,6 @@ The six Invasion maps no longer borrow PvM themes — each has its own synthesiz
 
 ## v9.58 — Music follows the map
 Periodic check re-asserts the current arena's track every 2s; no map-change path can leave the graveyard loop playing elsewhere.
+
+## v9.59 — Scenery decor removed
+The extra rocks/trees/crystals/scenery layer is gone from every map for lag: Graveyard scenery props, set pieces, painted room features and floor scatter (grass, flowers, mushrooms, rubble, fireflies, bones, dead trees, mist); Dark Forest trees/props, boss landmarks and wisps; Ashen/Frozen/Sunken/Scar painted decor and Manor furniture; biome atmosphere particles. Painted floors, real walls (border, cobble, Manor walls, arena pillars, Invasion terrain), functional graves, and the Invasion core/gates stay. Decor collision removed with it — prop tiles, set-piece tiles, tombstones and landmark cores are open floor, no invisible walls; NewMaps walls/pillars still block.

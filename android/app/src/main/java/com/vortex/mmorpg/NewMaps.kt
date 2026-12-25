@@ -210,50 +210,7 @@ object NewMaps {
             p.alpha = 70; canvas.drawCircle(l + TILE / 2f, tp + 16f, 8f, p)
             p.alpha = 255
         }
-        if (res != null) {
-            val decor904: List<Triple<String, Float, Float>> = when (m) {
-                ArenaMap.ASHEN_WASTES -> listOf(
-                    Triple("nm_ashen_throne", 40f, 10f), Triple("nm_ashen_throne", 40f, 40f),
-                    Triple("nm_ashen_dragon", 16f, 16f), Triple("nm_ashen_dragon", 64f, 34f),
-                    Triple("nm_ashen_forge", 24f, 30f), Triple("nm_ashen_forge", 56f, 20f),
-                    Triple("nm_ashen_tree", 10f, 38f), Triple("nm_ashen_tree", 70f, 12f),
-                    Triple("nm_ashen_tree", 28f, 8f), Triple("nm_ashen_tree", 52f, 42f))
-                ArenaMap.FROZEN_HOLLOW -> listOf(
-                    Triple("nm_frozen_throne", 40f, 10f), Triple("nm_frozen_throne", 40f, 40f),
-                    Triple("nm_frozen_mammoth", 16f, 30f), Triple("nm_frozen_mammoth", 64f, 20f),
-                    Triple("nm_frozen_crystals", 24f, 14f), Triple("nm_frozen_crystals", 56f, 36f),
-                    Triple("nm_frozen_crystals", 12f, 42f), Triple("nm_frozen_crystals", 68f, 8f),
-                    Triple("nm_frozen_pine", 28f, 34f), Triple("nm_frozen_pine", 52f, 16f),
-                    Triple("nm_frozen_pine", 10f, 10f), Triple("nm_frozen_pine", 70f, 40f))
-                ArenaMap.SUNKEN_RUINS -> listOf(
-                    Triple("nm_sunken_altar", 40f, 10f), Triple("nm_sunken_altar", 40f, 40f),
-                    Triple("nm_sunken_clam", 16f, 20f), Triple("nm_sunken_clam", 64f, 30f),
-                    Triple("nm_sunken_statue", 24f, 36f), Triple("nm_sunken_statue", 56f, 14f),
-                    Triple("nm_sunken_chest", 12f, 12f), Triple("nm_sunken_chest", 68f, 38f),
-                    Triple("nm_sunken_chest", 28f, 24f), Triple("nm_sunken_chest", 52f, 26f))
-                ArenaMap.THE_SCAR -> listOf(
-                    Triple("nm_frozen_crystals", 40f, 12f), Triple("nm_frozen_crystals", 40f, 38f),
-                    Triple("nm_frozen_crystals", 16f, 24f), Triple("nm_frozen_crystals", 64f, 24f),
-                    Triple("nm_frozen_crystals", 26f, 16f), Triple("nm_frozen_crystals", 54f, 32f),
-                    Triple("nm_ashen_throne", 40f, 24f),
-                    Triple("nm_ashen_dragon", 12f, 10f), Triple("nm_ashen_dragon", 68f, 38f),
-                    Triple("nm_ashen_tree", 28f, 40f), Triple("nm_ashen_tree", 52f, 8f))
-                else -> emptyList()
-            }
-            for ((key, txf, tyf) in decor904) {
-                val dx = txf * TILE; val dy = tyf * TILE
-                if (abs(dx - camX) > w / 2f + 260f || abs(dy - camY) > h / 2f + 320f) continue
-                SetPieces.draw(canvas, key, dx, dy, 230f, res)
-            }
-        }
-        if (m == ArenaMap.HAUNTED_MANOR && res != null) {
-            // v9.01 decorative painted pieces scattered through the rooms
-            val decor = MANOR_DECOR
-            for ((key, txf, tyf) in decor) {
-                val dx = txf * TILE; val dy = tyf * TILE
-                if (abs(dx - camX) > w / 2f + 260f || abs(dy - camY) > h / 2f + 320f) continue
-                SetPieces.draw(canvas, key, dx, dy, 210f, res)
-            }
-        }
+        // v9.59: painted decor (thrones, dragons, crystals, trees, Manor furniture) removed for lag.
+        // Obstacle pillars / Manor walls above stay: they are the real walls and still block.
     }
 }

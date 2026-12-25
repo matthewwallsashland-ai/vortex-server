@@ -8564,17 +8564,8 @@ class GameView(context: Context) : View(context) {
             rooms.map { intArrayOf(it.x, it.y, it.w, it.h) }, passages.map { intArrayOf(it.x, it.y, it.w, it.h) },
             { x, y -> solidOld[y][x] }, { x, y -> res[y][x] }, SceneryRules.SEED, { x, y -> solid[y][x] })
     }
-    /** v7.78: the gateway and set-piece collisions are dropped, then the small clutter is halved (nothing moves). */
-    private val sceneryShown: List<SceneryRules.Prop> = Showpieces.thin(sceneryProps.filter { p ->
-        val f = SceneryRules.footprint(p)
-        var hit = false
-        for ((x, y) in WallRules.ARCH_LEFT + WallRules.ARCH_RIGHT + WallRules.ARCH_OPEN) {
-            val l = x * TILE - SceneryRules.CLEARANCE; val t = y * TILE - SceneryRules.CLEARANCE
-            val r = (x + 1) * TILE + SceneryRules.CLEARANCE; val b = (y + 1) * TILE + SceneryRules.CLEARANCE
-            if (f[0] < r && l < f[2] && f[1] < b && t < f[3]) hit = true
-        }
-        !hit && !Showpieces.collides(p)
-    })
+    /** v9.59: scenery decor layer removed for lag — no props drawn, no prop collision. */
+    private val sceneryShown: List<SceneryRules.Prop> = emptyList()
     private val scTall: List<SceneryRules.Prop> = sceneryShown.filter { it.tall }
     private val scFlat: List<SceneryRules.Prop> = sceneryShown.filter { !it.tall }
     init { for (p in sceneryShown) if (p.blocks) scBlock[p.ty][p.tx] = true }
@@ -8588,7 +8579,9 @@ class GameView(context: Context) : View(context) {
         for ((x, y) in cryptTiles + pondTiles + chapelTiles) solid[y][x] = false
         solid[angelTile.second][angelTile.first] = false
         solid[wellTile.second][wellTile.first] = false
-        for ((x, y) in Showpieces.BLOCK_TILES) { solid[y][x] = true; noFoliage[y][x] = true }
+        // v9.59: set pieces / tombstones / dead tree / gate posts removed — their tiles are open floor, no invisible walls
+        for ((x, y) in Showpieces.BLOCK_TILES + graveStones + gatePosts) solid[y][x] = false
+        solid[graveTree.second][graveTree.first] = false
     }
     // v8.15: immutable Graveyard grid snapshots so switching between Graveyard and Dark Forest restores Graveyard 100% intact.
     private val gySolid: Array<BooleanArray> = Array(MAP_H) { y -> solid[y].copyOf() }
@@ -8607,16 +8600,12 @@ class GameView(context: Context) : View(context) {
             m.isInvasionMap() -> InvasionMap.solid
             else -> gySolid
         }
-        val srcBlock = when {
-            NewMaps.isNew(m) -> NewMaps.grids(m).second
-            m == ArenaMap.DARK_FOREST -> DarkForestMap.scBlock
-            m.isInvasionMap() -> InvasionMap.scBlock
-            else -> gyScBlock
-        }
+        // v9.59: decor collision gone. Only the NewMaps obstacle grid (Manor walls / arena pillars, still drawn) blocks.
+        val srcBlock = if (NewMaps.isNew(m)) NewMaps.grids(m).second else null
         for (ty in 0 until MAP_H) {
             for (tx in 0 until MAP_W) {
                 solid[ty][tx] = srcSolid[ty][tx]
-                scBlock[ty][tx] = srcBlock[ty][tx]
+                scBlock[ty][tx] = srcBlock?.get(ty)?.get(tx) ?: false
                 cobbleWall[ty][tx] = if (m == ArenaMap.GRAVEYARD) gyCobble[ty][tx] else false
                 noFoliage[ty][tx] = if (m == ArenaMap.GRAVEYARD) gyNoFol[ty][tx] else false
             }
@@ -31783,32 +31772,9 @@ class GameView(context: Context) : View(context) {
             for (c in scSortBuf) if (crawlerNearView(c)) drawCrawler(canvas, c)
             return
         }
-        if (currentMap == ArenaMap.DARK_FOREST) {   // v8.18: Y-sorted Dark Forest trees, 6 Boss Landmarks, World Tree Shrine & monsters
-            val x0 = camX - width / 2f - 240f; val x1 = camX + width / 2f + 240f
-            val y0 = camY - height / 2f - 120f; val y1 = camY + height / 2f + 280f
-            var i = DarkForestMap.firstTallAtOrAfter(y0)
-            var li = 0
-            val lms = DarkForestMap.LANDMARKS_BY_Y
+        if (currentMap == ArenaMap.DARK_FOREST) {   // v9.59: trees/landmarks removed, monsters only
             scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
-            fun flushUpTo(limY: Float) {
-                while (true) {
-                    val pOk = i < DarkForestMap.tallProps.size && DarkForestMap.tallProps[i].y <= limY
-                    val lOk = li < lms.size && lms[li].cy <= limY
-                    if (!pOk && !lOk) break
-                    if (lOk && (!pOk || lms[li].cy <= DarkForestMap.tallProps[i].y)) {
-                        val lm = lms[li++]
-                        if (lm.cx in x0..x1 && lm.cy in y0..y1) drawDfLandmark(canvas, lm)
-                    } else {
-                        val dp = DarkForestMap.tallProps[i++]
-                        if (dp.x in x0..x1 && dp.y <= y1) drawDfProp(canvas, dp)
-                    }
-                }
-            }
-            for (c in scSortBuf) {
-                flushUpTo(c.y)
-                if (crawlerNearView(c)) drawCrawler(canvas, c)
-            }
-            flushUpTo(y1)
+            for (c in scSortBuf) if (crawlerNearView(c)) drawCrawler(canvas, c)
             return
         }
         if (scTall.isEmpty()) {
@@ -32000,29 +31966,7 @@ class GameView(context: Context) : View(context) {
             if (tx * TILE < x0 || tx * TILE > x1) continue
             drawCobbleTile(canvas, tx, ty)
         }
-        // v7.78 set pieces, in the same depth order
-        val vy0 = camY - height / 2f - 40f
-        val vy1 = camY + height / 2f + 320f
-        for (it in Showpieces.ITEMS) {
-            if (it.y <= fromY) continue
-            if (it.y > toY) break
-            if (it.x < x0 - 80f || it.x > x1 + 80f || it.y < vy0 || it.y > vy1) continue
-            val e = Showpieces.extents(it.id)
-            SetPieces.draw(canvas, SetPieces.keyForShowId(it.id), it.x, it.y + e[3], e[3] - e[1], context.resources)
-        }
-        // v8.96 painted room features, in the same depth pass
-        fun feature(key: String, tx: Int, ty: Int, h: Float) {
-            val fx = tx * TILE + TILE / 2f; val fy = (ty + 1) * TILE
-            if (fy in (fromY + 1f)..toY && fx in (x0 - 160f)..(x1 + 160f))
-                SetPieces.draw(canvas, key, fx, fy, h, context.resources)
-        }
-        for ((tx, ty) in graveStones) feature("gravestone", tx, ty, 84f)
-        feature("well", wellTile.first, wellTile.second, 150f)
-        feature("angel", angelTile.first, angelTile.second, 190f)
-        feature("bell", bellTile.first, bellTile.second, 110f)
-        feature("crypt", 28, 10, 300f)
-        feature("chapel", 69, 11, 320f)
-        feature("gate", 70, 42, 200f)
+        // v9.59: set pieces and painted room features removed (cobble walls above stay)
     }
 
     private fun sceneryButtonRect(): RectF {
@@ -32053,11 +31997,6 @@ class GameView(context: Context) : View(context) {
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawFloorAndBorders(canvas, camX, camY, w, h, time)
             MapFloors.draw(canvas, currentMap, context.resources, ARENA_W, ARENA_H, camX, camY, w, h)   // v8.86 painted floor
-            val vx0 = camX - w / 2f - 120f; val vx1 = camX + w / 2f + 120f
-            val vy0 = camY - h / 2f - 120f; val vy1 = camY + h / 2f + 120f
-            for (fp in DarkForestMap.flatProps) {
-                if (fp.x in vx0..vx1 && fp.y in vy0..vy1) drawDfProp(canvas, fp)
-            }
         } else {
             drawArena(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
@@ -32105,18 +32044,7 @@ class GameView(context: Context) : View(context) {
         if (currentMap.isInvasionMap()) {
             // Upper structures already drawn; no Graveyard walls
         } else if (currentMap == ArenaMap.DARK_FOREST) {
-            var di = DarkForestMap.firstTallAtOrAfter(hz)
-            while (di < DarkForestMap.tallProps.size) {
-                val dp = DarkForestMap.tallProps[di++]
-                if (dp.y > hz + 200f) break
-                if (abs(dp.x - hx) <= 95f) drawDfProp(canvas, dp)
-            }
-            for (lm in DarkForestMap.LANDMARKS_BY_Y) {
-                if (lm.cy > hz && lm.cy <= hz + 240f && abs(lm.cx - hx) <= 180f) {
-                    drawDfLandmark(canvas, lm)
-                }
-            }
-            DarkForestArt.drawWisps(canvas, camX, camY, w, h, time)
+            // v9.59: no trees/landmarks/wisps in front of the hero
         } else if (NewMaps.isNew(currentMap)) {
             // v8.75: pillar tops already drawn with the floor; nothing in front.
         } else {
@@ -32149,7 +32077,6 @@ class GameView(context: Context) : View(context) {
             canvas.drawRect(0f, 0f, w, h, paint)
             paint.shader = null
         }
-        MapPolishArt.atmosphere(canvas, w, h, time, currentMap)   // v8.27 subtle biome particles + vignette
         // Blinded: the world goes dark (the HUD stays readable).
         if (blindedT > 0f) {
             paint.style = Paint.Style.FILL
@@ -32713,295 +32640,24 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawArena(canvas: Canvas) {
-        // Grass floor across the whole dungeon, to go
-        // with the graveyard.
+        // v9.59: painted floor + flat solid-wall tiles only. All scatter
+        // (grass, tufts, flowers, mushrooms, rubble, fireflies, scattered
+        // gravestones, bones, dead trees, mist, leaf flecks, canopies)
+        // removed for lag. Cobble walls draw later, depth-sorted.
         paint.style = Paint.Style.FILL
         paint.color = Color.rgb(0x4C, 0x72, 0x34)
         canvas.drawRect(0f, 0f, ARENA_W, ARENA_H, paint)
-        MapFloors.draw(canvas, ArenaMap.GRAVEYARD, context.resources, ARENA_W, ARENA_H, camX, camY, width.toFloat(), height.toFloat())   // v8.86 painted floor
-        // Only the part the camera can see needs drawing.
+        MapFloors.draw(canvas, ArenaMap.GRAVEYARD, context.resources, ARENA_W, ARENA_H, camX, camY, width.toFloat(), height.toFloat())
         val tx0 = max(0, ((camX - width / 2f - TILE) / TILE).toInt())
         val tx1 = min(MAP_W - 1, ((camX + width / 2f + TILE) / TILE).toInt())
         val ty0 = max(0, ((camY - height / 2f - TILE) / TILE).toInt())
         val ty1 = min(MAP_H - 1, ((camY + height / 2f + TILE) / TILE).toInt())
-        // Trees and foliage: every solid tile is dense
-        // dark green, with leaf flecks for texture.
-        paint.style = Paint.Style.FILL
         paint.color = Color.rgb(0x1E, 0x38, 0x1C)
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx] && !cobbleWall[ty][tx] && !noFoliage[ty][tx]) {
-                    canvas.drawRect(tx * TILE, ty * TILE, tx * TILE + TILE, ty * TILE + TILE, paint)
-                }
+        for (ty in ty0..ty1) for (tx in tx0..tx1) {
+            if (solid[ty][tx] && !cobbleWall[ty][tx]) {
+                canvas.drawRect(tx * TILE, ty * TILE, tx * TILE + TILE, ty * TILE + TILE, paint)
             }
         }
-        // Leaf flecks on the foliage.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (!solid[ty][tx] || cobbleWall[ty][tx] || noFoliage[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663)
-                for (k in 0..1) {
-                    h = h * 1664525 + 1013904223
-                    val ox = ((h ushr 8) and 0x3F).toFloat() / 63f * TILE
-                    val oy = ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    paint.color = if (k == 0) Color.rgb(0x2E, 0x52, 0x26) else Color.rgb(0x16, 0x2A, 0x14)
-                    canvas.drawCircle(tx * TILE + ox, ty * TILE + oy, 3f, paint)
-                }
-            }
-        }
-        // Trees on the edge: a solid tile that touches
-        // open floor gets a trunk and a canopy.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (!solid[ty][tx] || cobbleWall[ty][tx] || noFoliage[ty][tx]) continue
-                val open = (ty > 0 && !solid[ty - 1][tx]) || (ty + 1 < MAP_H && !solid[ty + 1][tx]) ||
-                           (tx > 0 && !solid[ty][tx - 1]) || (tx + 1 < MAP_W && !solid[ty][tx + 1])
-                if (!open) continue
-                val cx = tx * TILE + TILE / 2f
-                val cy = ty * TILE + TILE / 2f
-                var h = (tx * 73856093) xor (ty * 19349663)
-                h = h * 1664525 + 1013904223
-                val r = 24f + ((h ushr 8) and 0x07).toFloat()
-                // Trunk, peeking out below the canopy.
-                paint.color = Color.rgb(0x4A, 0x32, 0x1E)
-                paint.strokeWidth = 8f
-                paint.strokeCap = Paint.Cap.ROUND
-                canvas.drawLine(cx, cy + 4f, cx, cy + 30f, paint)
-                // Canopy: a cluster of green circles.
-                paint.style = Paint.Style.FILL
-                paint.color = Color.rgb(0x2A, 0x55, 0x24)
-                canvas.drawCircle(cx, cy, r, paint)
-                paint.color = Color.rgb(0x3A, 0x6B, 0x2E)
-                canvas.drawCircle(cx - 8f, cy - 8f, r * 0.6f, paint)
-                paint.color = Color.rgb(0x4C, 0x82, 0x38)
-                canvas.drawCircle(cx - 6f, cy - 10f, r * 0.3f, paint)
-            }
-        }
-        // v7.77: the cobblestone wall segments are drawn later, sorted with the monsters and the hero by depth.
-
-        // Real grass: thin blades in shades of green,
-        // leaning and swaying gently in the moonlight.
-        // Placed from a hash of the tile, so the blades
-        // never jump around — only the tips sway.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663)
-                // Five blades per tile, each its own shade.
-                for (k in 0..4) {
-                    h = h * 1664525 + 1013904223
-                    val bx = tx * TILE + ((h ushr 8) and 0x3F).toFloat() / 63f * TILE
-                    val by = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    val len = 6f + ((h ushr 20) and 0x7).toFloat()
-                    val lean = (((h ushr 23) and 0x7) - 3).toFloat()
-                    val sway = sin(time * 1.2f + (h and 0xFF).toFloat()) * 1.5f
-                    paint.color = when ((h ushr 26) and 0x3) {
-                        0 -> Color.rgb(0x3A, 0x6B, 0x2E)
-                        1 -> Color.rgb(0x4C, 0x82, 0x38)
-                        2 -> Color.rgb(0x5A, 0x8A, 0x3A)
-                        else -> Color.rgb(0x2E, 0x5A, 0x26)
-                    }
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 2f
-                    paint.strokeCap = Paint.Cap.ROUND
-                    canvas.drawLine(bx, by, bx + lean + sway, by - len, paint)
-                }
-                // A grass tuft in about one in eight tiles (v7.78: halved; the hash chain is unchanged, so nothing else on the tile moves):
-                // a cluster of taller blades from one base.
-                h = h * 1664525 + 1013904223
-                val tuftKeep = ((h ushr 8) % 8) == 0
-                if (((h ushr 8) % 4) == 0) {
-                    val ux = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                    val uy = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    for (b in 0..4) {
-                        h = h * 1664525 + 1013904223
-                        val spread = (((h ushr 8) and 0x7) - 3).toFloat() * 2f
-                        val len2 = 10f + ((h ushr 12) and 0x7).toFloat()
-                        val sway2 = sin(time * 1.2f + (h and 0xFF).toFloat()) * 2f
-                        paint.color = if (((h ushr 16) and 0x1) == 0) Color.rgb(0x4C, 0x82, 0x38) else Color.rgb(0x62, 0x94, 0x44)
-                        if (tuftKeep) canvas.drawLine(ux, uy, ux + spread + sway2, uy - len2, paint)
-                    }
-                }
-                // A subtle tint on some tiles, so the floor
-                // is not one flat slab.
-                h = h * 1664525 + 1013904223
-                val tint = (h ushr 8) and 0x3
-                if (tint == 0) {
-                    paint.color = Color.argb(14, 0, 0, 0)
-                    canvas.drawRect(tx * TILE, ty * TILE, tx * TILE + TILE, ty * TILE + TILE, paint)
-                } else if (tint == 1) {
-                    paint.color = Color.argb(10, 255, 255, 255)
-                    canvas.drawRect(tx * TILE, ty * TILE, tx * TILE + TILE, ty * TILE + TILE, paint)
-                }
-                // A dirt patch in about one in ten tiles:
-                // worn earth showing through the grass.
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 20) == 0) {   // v7.78: halved
-                    val cx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                    val cy = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    paint.style = Paint.Style.FILL
-                    paint.color = Color.rgb(0x5A, 0x44, 0x2E)
-                    canvas.drawCircle(cx, cy, 7f, paint)
-                    canvas.drawCircle(cx + 9f, cy + 4f, 5f, paint)
-                    canvas.drawCircle(cx - 8f, cy + 5f, 5f, paint)
-                }
-                // Wildflowers in about one in twelve tiles:
-                // a small white, yellow or violet bloom.
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 24) == 0) {   // v7.78: halved
-                    val fx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                    val fy = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    val petal = when (((h ushr 20) and 0x3)) {
-                        0 -> Color.rgb(0xF2, 0xF2, 0xF2)
-                        1 -> Color.rgb(0xF2, 0xCC, 0x33)
-                        else -> Color.rgb(0xB0, 0x80, 0xE0)
-                    }
-                    paint.style = Paint.Style.FILL
-                    paint.color = Color.rgb(0x2A, 0x55, 0x24)
-                    canvas.drawLine(fx, fy, fx, fy - 8f, paint)
-                    paint.color = petal
-                    canvas.drawCircle(fx, fy - 9f, 3.5f, paint)
-                    paint.color = Color.rgb(0xF2, 0xCC, 0x33)
-                    canvas.drawCircle(fx, fy - 9f, 1.5f, paint)
-                }
-                // Mushrooms in about one in twenty tiles:
-                // a pale cap on a short stem.
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 40) == 0) {   // v7.78: halved
-                    val mx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                    val my = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    paint.style = Paint.Style.FILL
-                    paint.color = Color.rgb(0xE8, 0xE0, 0xD0)
-                    canvas.drawRect(mx - 1.5f, my - 7f, mx + 1.5f, my, paint)
-                    paint.color = Color.rgb(0xB0, 0x6B, 0x3A)
-                    canvas.drawArc(RectF(mx - 6f, my - 12f, mx + 6f, my - 4f), 180f, 180f, false, paint)
-                    paint.color = Color.rgb(0xF2, 0xF2, 0xF2)
-                    canvas.drawCircle(mx - 2f, my - 9f, 1f, paint)
-                    canvas.drawCircle(mx + 2f, my - 8f, 1f, paint)
-                }
-                // Rubble in about one in twenty tiles: small
-                // grey stones, broken and half-buried.
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 40) == 0) {   // v7.78: halved
-                    val rx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                    val ry = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                    paint.style = Paint.Style.FILL
-                    paint.color = Color.rgb(0x8A, 0x8A, 0x86)
-                    canvas.drawCircle(rx, ry, 4f, paint)
-                    canvas.drawCircle(rx + 8f, ry + 5f, 3f, paint)
-                    paint.color = Color.rgb(0x6A, 0x6A, 0x66)
-                    canvas.drawCircle(rx - 7f, ry + 6f, 2.5f, paint)
-                }
-            }
-        }
-        // Fireflies over the grass: small glowing dots
-        // drifting in the moonlight, one per eight tiles.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663) xor 0x5EED
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 16) != 0) continue   // v7.78: fireflies halved
-                val fx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                val fy = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                val bob = sin(time * 1.5f + (h and 0xFF).toFloat()) * 6f
-                val twinkle = 0.5f + sin(time * 3f + (h ushr 8).toFloat()) * 0.5f
-                paint.style = Paint.Style.FILL
-                paint.color = Color.argb((60 + (140 * twinkle).toInt()).coerceIn(60, 200), 0xD8, 0xFF, 0x88)
-                canvas.drawCircle(fx, fy + bob, 3f, paint)
-                paint.color = Color.argb((30 + (70 * twinkle).toInt()).coerceIn(30, 100), 0xD8, 0xFF, 0x88)
-                canvas.drawCircle(fx, fy + bob, 7f, paint)
-            }
-        }
-        // Gravestones scattered on the grass: small
-        // weathered stones, one per twenty-five tiles.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663) xor 0x6A11
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 25) != 0) continue
-                val gx2 = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                val gy2 = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                val tilt = (((h ushr 20) and 0x7) - 3).toFloat() * 2f
-                paint.style = Paint.Style.FILL
-                paint.color = Color.rgb(0x8A, 0x8A, 0x86)
-                canvas.save()
-                canvas.rotate(tilt, gx2, gy2)
-                canvas.drawRoundRect(RectF(gx2 - 7f, gy2 - 14f, gx2 + 7f, gy2 + 2f), 6f, 6f, paint)
-                paint.color = Color.rgb(0x6A, 0x6A, 0x66)
-                canvas.drawLine(gx2 - 3f, gy2 - 8f, gx2 + 3f, gy2 - 8f, paint)
-                canvas.drawLine(gx2, gy2 - 11f, gx2, gy2 - 5f, paint)
-                canvas.restore()
-            }
-        }
-        // Bones on the grass: small white fragments.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663) xor 0xB0E5
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 60) != 0) continue   // v7.78: bones halved
-                val bx = tx * TILE + ((h ushr 10) and 0x3F).toFloat() / 63f * TILE
-                val by = ty * TILE + ((h ushr 16) and 0x3F).toFloat() / 63f * TILE
-                val ang = ((h ushr 20) and 0x3F).toFloat() / 63f * PI.toFloat()
-                paint.style = Paint.Style.STROKE
-                paint.color = Color.rgb(0xE8, 0xE8, 0xDC)
-                paint.strokeWidth = 3f
-                paint.strokeCap = Paint.Cap.ROUND
-                canvas.drawLine(bx - cos(ang) * 8f, by - sin(ang) * 8f, bx + cos(ang) * 8f, by + sin(ang) * 8f, paint)
-                paint.style = Paint.Style.FILL
-                canvas.drawCircle(bx - cos(ang) * 8f, by - sin(ang) * 8f, 2.5f, paint)
-                canvas.drawCircle(bx + cos(ang) * 8f, by + sin(ang) * 8f, 2.5f, paint)
-            }
-        }
-        // Dead trees: bare, twisted trunks on the grass.
-        for (ty in ty0..ty1) {
-            for (tx in tx0..tx1) {
-                if (solid[ty][tx]) continue
-                var h = (tx * 73856093) xor (ty * 19349663) xor 0xDEAD
-                h = h * 1664525 + 1013904223
-                if (((h ushr 8) % 40) != 0) continue
-                val dx = tx * TILE + TILE / 2f
-                val dy = ty * TILE + TILE / 2f
-                paint.style = Paint.Style.STROKE
-                paint.color = Color.rgb(0x3A, 0x2E, 0x26)
-                paint.strokeWidth = 5f
-                paint.strokeCap = Paint.Cap.ROUND
-                canvas.drawLine(dx, dy + 24f, dx, dy - 6f, paint)
-                paint.strokeWidth = 3f
-                canvas.drawLine(dx, dy - 6f, dx - 14f, dy - 22f, paint)
-                canvas.drawLine(dx, dy - 6f, dx + 12f, dy - 20f, paint)
-                canvas.drawLine(dx, dy - 6f, dx + 2f, dy - 26f, paint)
-                paint.style = Paint.Style.FILL
-            }
-        }
-        // Ground mist: soft pale blobs drifting slowly
-        // over the graveyard.
-        paint.style = Paint.Style.FILL
-        for (k in 0..3) {
-            val mx = (k * 1200f + 600f + sin(time * 0.1f + k * 2f) * 120f) % ARENA_W
-            val my = (k * 700f + 400f + cos(time * 0.08f + k * 1.5f) * 80f) % ARENA_H
-            paint.color = Color.argb(18, 0xD8, 0xE0, 0xFF)
-            canvas.drawOval(RectF(mx - 260f, my - 90f, mx + 260f, my + 90f), paint)
-            paint.color = Color.argb(12, 0xD8, 0xE0, 0xFF)
-            canvas.drawOval(RectF(mx - 160f, my - 60f, mx + 160f, my + 60f), paint)
-        }
-        // Grid lines on the open floor, one per tile.
-        paint.color = Color.argb(28, 255, 255, 255)
-        paint.strokeWidth = 1f
-        paint.style = Paint.Style.STROKE
-        var gx = tx0 * TILE
-        while (gx <= (tx1 + 1) * TILE) {
-            canvas.drawLine(gx, ty0 * TILE, gx, (ty1 + 1) * TILE, paint)
-            gx += TILE
-        }
-        var gy = ty0 * TILE
-        while (gy <= (ty1 + 1) * TILE) {
-            canvas.drawLine(tx0 * TILE, gy, (tx1 + 1) * TILE, gy, paint)
-            gy += TILE
-        }
-        paint.style = Paint.Style.FILL
     }
 
     private fun drawRoomFeatures(canvas: Canvas) {
