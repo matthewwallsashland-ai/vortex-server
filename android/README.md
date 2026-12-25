@@ -1421,3 +1421,9 @@ SIGILS (enchantments) tab gains an ORGANIZE button: identical sigils are grouped
 
 ## v9.64 — Sparse props back, low count
 Some rocks/trees/props return at a low count after the v9.59 scenery removal for lag: exactly 10 precomputed painted props per arena map (all 13 maps, Invasion included), themed per map (dead trees/graves in the Graveyard, pines/bushes in the Dark Forest, crystals in Frozen Hollow/The Scar, pillars/ruins in Sunken Ruins, banners in the Manor/Bastion, and so on). No per-tile scatter, no particles, no startup generation, viewport-culled. Props are solid, matching the drawn prop's base footprint: players and monsters are blocked like walls, spawns avoid prop tiles, and the stuck rescue still rescues anyone inside a prop. Props whose base tile is already solid (walls/Manor rooms/Invasion terrain) are dropped so none sit inside a wall.
+
+## v9.65 — Visible, larger props
+Only tall visible prop kinds (flat ground marks excluded — they blocked
+movement but read as invisible), art larger (200/140) and brighter
+(1.9x + offset), ground shadows, code-drawn fallback, collision
+footprint scaled to match.

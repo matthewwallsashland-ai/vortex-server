@@ -14,7 +14,7 @@ object PropSprites {
     private val cache = HashMap<Int, Bitmap?>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     init { paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
-        1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))) }
+        1.9f, 0f, 0f, 0f, 18f, 0f, 1.9f, 0f, 0f, 18f, 0f, 0f, 1.9f, 0f, 18f, 0f, 0f, 0f, 1f, 0f))) }
     private fun drawableId(kind: Int): Int = when (kind) {
         0 -> R.drawable.prop_tree
         1 -> R.drawable.prop_great_tree
@@ -47,7 +47,7 @@ object PropSprites {
         val bmp = cache.getOrPut(kind) {
             try { BitmapFactory.decodeResource(res, id) } catch (e: Exception) { null }
         } ?: return false
-        val size = if (tall) 150f else 96f
+        val size = if (tall) 200f else 140f   // v9.65: larger + brighter (was 150/96, 1.25x) — dark sprites were invisible on dark floors
         val scale = size / maxOf(bmp.width, bmp.height)
         val w = bmp.width * scale; val h = bmp.height * scale
         cv.drawBitmap(bmp, null, RectF(-w / 2f, -h * 0.82f, w / 2f, h * 0.18f), paint)

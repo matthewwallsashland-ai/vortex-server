@@ -8640,7 +8640,7 @@ class GameView(context: Context) : View(context) {
             if (solid[ty][tx] || scBlock[ty][tx]) continue   // never inside a wall/pillar
             placed.add(p)
             // Mark every tile the drawn base footprint circle touches.
-            val r = SceneryRules.radius(p.kind) * p.scale
+            val r = SceneryRules.radius(p.kind) * p.scale * 1.35f   // v9.65: footprint matches larger art
             val x0 = floor((p.x - r) / TILE).toInt(); val x1 = floor((p.x + r) / TILE).toInt()
             val y0 = floor((p.y - r) / TILE).toInt(); val y1 = floor((p.y + r) / TILE).toInt()
             for (gy in y0..y1) for (gx in x0..x1) {
@@ -31890,7 +31890,19 @@ class GameView(context: Context) : View(context) {
             canvas.save()
             canvas.translate(p.x, p.y)
             if (p.scale != 1f) canvas.scale(p.scale, p.scale)
-            PropSprites.draw(canvas, p.kind, SceneryRules.isTall(p.kind), context.resources)
+            // v9.65: ground shadow so every solid prop reads against the floor
+            scPaint.style = Paint.Style.FILL; scPaint.color = Color.argb(110, 0, 0, 0)
+            canvas.drawOval(RectF(-52f, -14f, 52f, 16f), scPaint)
+            val drew965 = PropSprites.draw(canvas, p.kind, SceneryRules.isTall(p.kind), context.resources)
+            if (!drew965) {
+                // Fallback: never an invisible solid — code-drawn rock/tree
+                scPaint.color = Color.rgb(0x8A, 0x7A, 0x5C)
+                canvas.drawRect(RectF(-10f, -70f, 10f, 0f), scPaint)
+                scPaint.color = Color.rgb(0x4E, 0x7A, 0x3A)
+                canvas.drawCircle(0f, -95f, 48f, scPaint)
+                scPaint.color = Color.rgb(0x9A, 0x9A, 0xA8)
+                canvas.drawOval(RectF(-46f, -34f, 46f, 8f), scPaint)
+            }
             canvas.restore()
         }
     }
