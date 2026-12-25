@@ -1400,3 +1400,6 @@ Every arena now has its own synthesized 32s ambient loop instead of the graveyar
 
 ## v9.57 — Invasion map music
 The six Invasion maps no longer borrow PvM themes — each has its own synthesized 32s defense loop: Bastion Siege (war drums, horn calls), Crossroads Citadel (four bell tolls, heartbeat drum), Frostpeak Pass (icy chimes, wind, slow drum), Sunken Temple (tribal drums, watery pads, droplets), Volcanic Foundry (anvil hammers, bellows, ember crackle), Moonlit Sanctum (elven harp arpeggio, soft pulse). Music switches when the map changes, same as v9.56.
+
+## v9.58 — Music follows the map
+Periodic check re-asserts the current arena's track every 2s; no map-change path can leave the graveyard loop playing elsewhere.

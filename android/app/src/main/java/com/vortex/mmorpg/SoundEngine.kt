@@ -37,6 +37,10 @@ class SoundEngine(private val context: Context) {
     private var musicPlayer: MediaPlayer? = null
     private var musicRes = 0   // v9.56: track currently loaded
     private var musicMap = ArenaMap.GRAVEYARD   // v9.56: last arena asked for
+    /** v9.58: which arena's track should be playing. */
+    fun currentMusicMap(): ArenaMap = musicMap
+    /** v9.58: true if the loaded track is not this arena's. */
+    fun musicMismatch(map: ArenaMap): Boolean = musicMap != map || musicRes != musicFor(map) || musicPlayer == null
     private var windPlayer: MediaPlayer? = null
 
     /** Sound effects on/off. */

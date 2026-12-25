@@ -5031,6 +5031,7 @@ class GameView(context: Context) : View(context) {
     private var pvpKills = 0
     private var pvpStreak = 0   // v8.14 killing spree (kills in a row)
     private var currentMap = ArenaMap.GRAVEYARD   // v8.14 playable arena map
+    private var musicCheckT958 = 0f   // v9.58: periodic music/map agreement check
     private val roomKills = LinkedHashMap<String, Int>()   // v8.14 kills per player in current match
     private var topPlayerId = ""   // v8.14 leader (first to reach highest kill count >= 1 keeps lead on ties)
     private var pvpRedKills = 0
@@ -27762,6 +27763,14 @@ class GameView(context: Context) : View(context) {
         netVxOn = state == GameState.ARENA && netOnline() && remotes.isNotEmpty()
         bossAnnounceTick()   // v7.83 the boss shout-out and pointer, on every phone
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
+        // v9.58: music must follow the map — re-assert every 2s so no
+        // map-change path (vote, sync, mode, resume) can leave the
+        // graveyard track playing on another arena.
+        musicCheckT958 -= dt
+        if (musicCheckT958 <= 0f) {
+            musicCheckT958 = 2f
+            if (sound.musicMismatch(currentMap)) sound.startMusic(currentMap)
+        }
         // Respawn: 2 seconds after you fall, you come back.
         if (dead && respawnT > 0f) {
             respawnT -= dt
