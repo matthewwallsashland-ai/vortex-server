@@ -4978,15 +4978,20 @@ class GameView(context: Context) : View(context) {
      *  Armor, shield and focus are cleared the way the gear screen clears them (null / removed from the slot map).
      *  The weapon becomes "fists" (no weapon), saved as "weapon" = "NONE", which loads back as no weapon. */
     private fun unequipAllGearForStatReset() {
-        refundWeaponPoints949(weapon)   // v9.49: unequip refunds upgrade points free
-        refundArmorPoints949(equippedArmor)
-        refundArmorPoints949(equippedShield)
-        for (piece949 in equippedPieces.values.toList()) refundArmorPoints949(piece949)
+        val w949 = weapon; val oh949 = offhand917
+        val chest949 = equippedArmor; val shield949 = equippedShield
+        val pieces949 = equippedPieces.values.toList()
         fistsOnly = true
         weapon = null
+        offhand917 = null   // v9.53: unequip-all includes the off-hand
         equippedArmor = null
         equippedShield = null
         equippedPieces.clear()
+        refundWeaponPoints949(w949)   // v9.49/v9.53: unequip refunds upgrade points free
+        refundWeaponPoints949(oh949)
+        refundArmorPoints949(chest949)
+        refundArmorPoints949(shield949)
+        for (piece949 in pieces949) refundArmorPoints949(piece949)
     }
     /** v8.12: true after RESET STATS until a weapon is equipped again: attacks are bare-handed (DAGGER stats) instead of the old no-weapon Longsword fallback. */
     private var fistsOnly = prefs.getString("weapon", null) == "NONE"
@@ -14830,6 +14835,7 @@ class GameView(context: Context) : View(context) {
      *  derived from the spent map, so removing the entry is the refund. */
     private fun refundWeaponPoints949(w: Weapon?, why: String = "unequipped") {
         if (w == null) return
+        if (w == weapon || w == offhand917) return   // v9.53: still in a hand (main or off-hand) — points stay
         val pts = weaponTotalSpent(w)
         if (pts <= 0) return
         weaponUpgrades.remove(w.name)
@@ -14837,6 +14843,7 @@ class GameView(context: Context) : View(context) {
     }
     private fun refundArmorPoints949(a: Armor?, why: String = "unequipped") {
         if (a == null || a.isNone) return
+        if (isEquippedArmor(a)) return   // v9.53: still worn in its slot — points stay
         val pts = armorTotalSpent(a)
         if (pts <= 0) return
         armorUpgrades.remove(a.name)
@@ -14847,17 +14854,18 @@ class GameView(context: Context) : View(context) {
      *  v9.49: its upgrade points reset/refund automatically, free. */
     private fun giUnequip(g: GearInstance) {
         if (g.isWeapon) {
-            refundWeaponPoints949(weapon ?: giWeaponOf(g))
+            val w949 = weapon ?: giWeaponOf(g)
             weapon = null
             fistsOnly = true
             gearEq.remove("W")
+            refundWeaponPoints949(w949)   // v9.53: after leaving main hand; guard keeps points if still off-hand
         } else {
             val a = giArmorOf(g) ?: return
             val oldMaxE = maxHp()
-            refundArmorPoints949(a)
             if (a.isShield) equippedShield = null
             else if (a.slot == ArmorSlot.CHEST) equippedArmor = null
             else equippedPieces.remove(a.slot)
+            refundArmorPoints949(a)
             gearEq.remove(giSlotOf(a))
             maxHpChanged(oldMaxE)
             curMagic = min(curMagic, magicPool())
@@ -14872,13 +14880,15 @@ class GameView(context: Context) : View(context) {
             val w = giWeaponOf(g) ?: return
             if (weaponLocked(w) && w != weapon) { sound.play("error", 0.6f); addChat("Can't equip " + w.label + ": " + weaponLockReason(w), Color.rgb(0xFF, 0x88, 0x66)); return }
             val prev917 = weapon
-            if (prev917 != w) refundWeaponPoints949(prev917)   // v9.49: swapping out = unequip, points refund free
+            val oldOff953 = offhand917
             weapon = w
             fistsOnly = false
             if (prev917 != null && prev917 != w && !prev917.ranged && !prev917.heavy && prev917.kind != WeaponKind.SHIELD) offhand917 = prev917
             if (offhand917 == w) offhand917 = null
+            if (prev917 != w) refundWeaponPoints949(prev917)   // v9.53: only if it left both hands (not now off-hand)
+            if (oldOff953 != null && oldOff953 != w && oldOff953 != prev917) refundWeaponPoints949(oldOff953)   // v9.53: displaced off-hand left both hands
             addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
-            if (w == Weapon.SHIELD) { refundArmorPoints949(equippedShield); equippedShield = null }
+            if (w == Weapon.SHIELD) { val sh949 = equippedShield; equippedShield = null; refundArmorPoints949(sh949) }
             gearEq["W"] = g.id
         } else {
             val a = giArmorOf(g) ?: return
@@ -14886,10 +14896,10 @@ class GameView(context: Context) : View(context) {
             val oldMaxE = maxHp()
             val slot = giSlotOf(a)
             val prevPiece949 = pieceIn(a.slot)
-            if (prevPiece949 != a) refundArmorPoints949(prevPiece949)   // v9.49: replaced piece refunds free
             if (a.isShield) equippedShield = a
             else if (a.slot == ArmorSlot.CHEST) equippedArmor = a
             else equippedPieces[a.slot] = a
+            if (prevPiece949 != a) refundArmorPoints949(prevPiece949)   // v9.53: replaced piece refunds free
             // if the same copy sat in another slot, clear it
             for (k in gearEq.keys.toList()) if (gearEq[k] == g.id) gearEq.remove(k)
             gearEq[slot] = g.id
@@ -14925,8 +14935,7 @@ class GameView(context: Context) : View(context) {
     }
     private fun giSell(g: GearInstance): Boolean {
         if (giIsEquipped(g)) { sound.play("error", 0.6f); return false }
-        if (g.isWeapon) refundWeaponPoints949(giWeaponOf(g), "sold") else refundArmorPoints949(giArmorOf(g), "sold")   // v9.49: selling refunds spent points free
-        val v = giSellValue(g)
+        val v = giSellValue(g)   // v9.53: points refund in lastCopyCleanup939 only when the last copy goes
         gearInst.remove(g)
         coins += v
         lastCopyCleanup939(g.isWeapon, g.itemName)   // v9.39: infusion/legendary/off-hand too, not just owned/level/enchants
@@ -14943,15 +14952,17 @@ class GameView(context: Context) : View(context) {
             ownedWeapons.add(w.name)
         }
         val prev917b = weapon
-        if (prev917b != w) refundWeaponPoints949(prev917b)   // v9.49
+        val oldOff953b = offhand917
         weapon = w
         fistsOnly = false   // v8.12
         if (prev917b != null && prev917b != w && !prev917b.ranged && !prev917b.heavy && prev917b.kind != WeaponKind.SHIELD) offhand917 = prev917b
         if (offhand917 == w) offhand917 = null
+        if (prev917b != w) refundWeaponPoints949(prev917b)   // v9.53: only if it left both hands
+        if (oldOff953b != null && oldOff953b != w && oldOff953b != prev917b) refundWeaponPoints949(oldOff953b)   // v9.53: displaced off-hand
         addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
         // Picking up the Shield weapon means putting down
         // any book shield you were wearing.
-        if (w == Weapon.SHIELD) { refundArmorPoints949(equippedShield); equippedShield = null }
+        if (w == Weapon.SHIELD) { val sh949b = equippedShield; equippedShield = null; refundArmorPoints949(sh949b) }
         saveGear()
     }
 

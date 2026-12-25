@@ -1385,3 +1385,6 @@ Removed upgraded/enchanted weapon glow and COMBO/special-move/legendary-proc pop
 
 ## v9.52 — Stuck rescue
 Once a second, a player or monster in a wall, outside the walls or outside the map is put back on open floor (nearest valid open spot; shallow clips just slide free). Hero rescued on their own phone, monsters by host/solo. Dash/leap and wall-passing monsters (burrow, faded ghost, bat form, hidden) are not interrupted.
+
+## v9.53 — Refund overreach fix
+Upgrade points refund only when a weapon leaves both hands, armor leaves its slot, or the last copy is sold/traded. Main-to-off-hand swaps and spare-copy sales keep points.
