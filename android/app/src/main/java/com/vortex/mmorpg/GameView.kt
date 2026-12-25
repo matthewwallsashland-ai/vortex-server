@@ -8633,6 +8633,8 @@ class GameView(context: Context) : View(context) {
      *  monsters exactly like walls, and stuck rescue still applies. */
     private var sparseProps964: List<SparseProps964.Prop> = emptyList()
     private fun refreshSparseProps964() {
+        // v9.67: no sparse props (art or collision) on Invasion maps.
+        if (currentMap.isInvasionMap()) { sparseProps964 = emptyList(); return }
         // v9.66: props sit in open floor, away from walls and each other.
         // Each themed prop is relocated to the nearest tile centre with at
         // least WALL_CLEAR px to any solid/blocked tile (and the arena
@@ -32238,7 +32240,7 @@ class GameView(context: Context) : View(context) {
             drawArena(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
         }
-        drawSparseProps964(canvas)   // v9.64: 10 solid props per map, behind everything that moves
+        drawSparseProps964(canvas)   // v9.64/v9.67: 10 solid props per PvM map (none on Invasion), behind everything that moves
         drawHazards(canvas)
         drawBearTraps(canvas)
         drawBurnPatches(canvas)

@@ -1433,3 +1433,9 @@ Sparse props are relocated to the nearest open tile with at least 180px
 clearance from any wall/border and 320px from every other prop, so the
 larger art never overlaps walls or other props; cramped maps relax the
 clearance stepwise instead of dropping props. Still 10 solid props/map.
+
+## v9.67 — No props on Invasion maps
+Sparse props removed from the 6 Invasion maps (Bastion Siege, Crossroads
+Citadel, Frostpeak Pass, Sunken Temple, Volcanic Foundry, Moonlit
+Sanctum) — no prop art and no prop collision there. The 7 PvM maps keep
+their 10 solid, larger, wall-clear props each.

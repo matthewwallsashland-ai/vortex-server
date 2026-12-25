@@ -5,8 +5,9 @@ package com.vortex.mmorpg
  *
  * Matthew removed the full scenery layer in v9.59 because it made the game
  * laggy, then asked for some rocks/trees back at a low count. This is the
- * compromise: exactly [COUNT] precomputed painted props per arena map
- * (13 maps x 10 = 130 total, only the current map's 10 ever considered,
+ * compromise: exactly [COUNT] precomputed painted props per PvM arena map
+ * (7 maps x 10 = 70 total, only the current map's 10 ever considered.
+ * v9.67: the 6 Invasion maps have no sparse props at all, art or collision.
  * viewport-culled before drawing). No per-tile scatter, no particles,
  * no generation at startup.
  *
@@ -74,36 +75,20 @@ object SparseProps964 {
             SceneryRules.CRYSTAL, SceneryRules.BOULDER, SceneryRules.GRAVE, SceneryRules.CRYSTAL,
             SceneryRules.BOULDER, SceneryRules.RUIN, SceneryRules.CRYSTAL, SceneryRules.RIBS,
             SceneryRules.BOULDER, SceneryRules.CRYSTAL)
-        ArenaMap.BASTION_SIEGE -> intArrayOf(
-            SceneryRules.BANNER, SceneryRules.BOULDER, SceneryRules.CART, SceneryRules.BANNER,
-            SceneryRules.PILLAR, SceneryRules.GRAVE, SceneryRules.RUIN, SceneryRules.BANNER,
-            SceneryRules.BOULDER, SceneryRules.CART)
-        ArenaMap.CROSSROADS_CITADEL -> intArrayOf(
-            SceneryRules.BANNER, SceneryRules.PILLAR, SceneryRules.BOULDER, SceneryRules.TREE,
-            SceneryRules.RUIN, SceneryRules.TREE, SceneryRules.CART, SceneryRules.BANNER,
-            SceneryRules.BOULDER, SceneryRules.BOULDER)
-        ArenaMap.FROSTPEAK_PASS -> intArrayOf(
-            SceneryRules.CRYSTAL, SceneryRules.TREE, SceneryRules.BOULDER, SceneryRules.BOULDER,
-            SceneryRules.PILLAR, SceneryRules.TREE, SceneryRules.CRYSTAL, SceneryRules.TREE,
-            SceneryRules.BOULDER, SceneryRules.BANNER)
-        ArenaMap.SUNKEN_TEMPLE -> intArrayOf(
-            SceneryRules.PILLAR, SceneryRules.TREE, SceneryRules.RUIN, SceneryRules.TREE,
-            SceneryRules.CRYSTAL, SceneryRules.RUIN, SceneryRules.PILLAR, SceneryRules.TREE,
-            SceneryRules.RUIN, SceneryRules.BOULDER)
-        ArenaMap.VOLCANIC_FOUNDRY -> intArrayOf(
-            SceneryRules.BOULDER, SceneryRules.BOULDER, SceneryRules.PILLAR, SceneryRules.RUIN,
-            SceneryRules.BOULDER, SceneryRules.CART, SceneryRules.BOULDER, SceneryRules.BOULDER,
-            SceneryRules.RUIN, SceneryRules.CRYSTAL)
-        ArenaMap.MOONLIT_SANCTUM -> intArrayOf(
-            SceneryRules.TREE, SceneryRules.CRYSTAL, SceneryRules.TREE, SceneryRules.PILLAR,
-            SceneryRules.TREE, SceneryRules.BOULDER, SceneryRules.RUIN, SceneryRules.TREE,
-            SceneryRules.CRYSTAL, SceneryRules.TREE)
+        ArenaMap.BASTION_SIEGE -> intArrayOf()   // v9.67: no props on Invasion maps
+        ArenaMap.CROSSROADS_CITADEL -> intArrayOf()   // v9.67: no props on Invasion maps
+        ArenaMap.FROSTPEAK_PASS -> intArrayOf()   // v9.67: no props on Invasion maps
+        ArenaMap.SUNKEN_TEMPLE -> intArrayOf()   // v9.67: no props on Invasion maps
+        ArenaMap.VOLCANIC_FOUNDRY -> intArrayOf()   // v9.67: no props on Invasion maps
+        ArenaMap.MOONLIT_SANCTUM -> intArrayOf()   // v9.67: no props on Invasion maps
     }
 
     private val cache = HashMap<ArenaMap, List<Prop>>()
 
     /** The map's [COUNT] props in world pixels, sorted back-to-front by y. Built once per map, then cached. */
-    fun props(map: ArenaMap, arenaW: Float, arenaH: Float): List<Prop> = cache.getOrPut(map) {
+    fun props(map: ArenaMap, arenaW: Float, arenaH: Float): List<Prop> {
+        if (map.isInvasionMap()) return emptyList()   // v9.67
+        return cache.getOrPut(map) {
         val ks = kinds(map)
         // Small per-map nudge so the same spot template doesn't repeat identically.
         val ox = ((map.ordinal * 37) % 5 - 2) * 0.012f
@@ -111,5 +96,6 @@ object SparseProps964 {
         (0 until COUNT).map { i ->
             Prop(ks[i], (SPOTS[i][0] + ox) * arenaW, (SPOTS[i][1] + oy) * arenaH, SCALES[i])
         }.sortedBy { it.y }
+        }
     }
 }
