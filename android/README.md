@@ -1427,3 +1427,9 @@ Only tall visible prop kinds (flat ground marks excluded — they blocked
 movement but read as invisible), art larger (200/140) and brighter
 (1.9x + offset), ground shadows, code-drawn fallback, collision
 footprint scaled to match.
+
+## v9.66 — Props away from walls, no overlap
+Sparse props are relocated to the nearest open tile with at least 180px
+clearance from any wall/border and 320px from every other prop, so the
+larger art never overlaps walls or other props; cramped maps relax the
+clearance stepwise instead of dropping props. Still 10 solid props/map.

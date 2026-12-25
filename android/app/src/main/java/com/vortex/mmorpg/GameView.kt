@@ -8633,25 +8633,79 @@ class GameView(context: Context) : View(context) {
      *  monsters exactly like walls, and stuck rescue still applies. */
     private var sparseProps964: List<SparseProps964.Prop> = emptyList()
     private fun refreshSparseProps964() {
+        // v9.66: props sit in open floor, away from walls and each other.
+        // Each themed prop is relocated to the nearest tile centre with at
+        // least WALL_CLEAR px to any solid/blocked tile (and the arena
+        // border) and PROP_GAP px to every prop already placed, so the
+        // ~200px art never overlaps a wall or another prop. Cramped maps
+        // (Manor rooms) relax the clearance step by step rather than drop
+        // a prop; spacing is only relaxed as a last resort.
+        val wallClear966 = 180f
+        val propGap966 = 320f
+        // Snapshot pre-existing blockers (NewMaps pillars) before marking
+        // prop footprints, so placed props are not mistaken for walls.
+        val blocked966 = Array(MAP_H) { y -> BooleanArray(MAP_W) { x -> solid[y][x] || scBlock[y][x] } }
+        // Clearance (px) from each tile centre to the nearest blocked tile.
+        val clear966 = Array(MAP_H) { FloatArray(MAP_W) { 9999f } }
+        for (ty in 0 until MAP_H) for (tx in 0 until MAP_W) {
+            if (blocked966[ty][tx]) { clear966[ty][tx] = 0f; continue }
+            val cx = (tx + 0.5f) * TILE; val cy = (ty + 0.5f) * TILE
+            var best = 9999f
+            for (gy in maxOf(0, ty - 4)..minOf(MAP_H - 1, ty + 4))
+                for (gx in maxOf(0, tx - 4)..minOf(MAP_W - 1, tx + 4)) {
+                    if (!blocked966[gy][gx]) continue
+                    val nx = cx.coerceIn(gx * TILE, gx * TILE + TILE)
+                    val ny = cy.coerceIn(gy * TILE, gy * TILE + TILE)
+                    val dx = cx - nx; val dy = cy - ny
+                    val d = sqrt(dx * dx + dy * dy)
+                    if (d < best) best = d
+                }
+            // Arena border counts as a wall.
+            best = minOf(best, cx, cy, ARENA_W - cx, ARENA_H - cy)
+            clear966[ty][tx] = best
+        }
         val placed = ArrayList<SparseProps964.Prop>()
         for (p in SparseProps964.props(currentMap, ARENA_W, ARENA_H)) {
-            val tx = (p.x / TILE).toInt(); val ty = (p.y / TILE).toInt()
-            if (tx !in 0 until MAP_W || ty !in 0 until MAP_H) continue
-            if (solid[ty][tx] || scBlock[ty][tx]) continue   // never inside a wall/pillar
-            placed.add(p)
+            // Candidate tile centres, nearest to the themed spot first.
+            val cand966 = ArrayList<Pair<Float, Float>>()
+            for (ty in 0 until MAP_H) for (tx in 0 until MAP_W) {
+                if (blocked966[ty][tx]) continue
+                cand966.add(Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE))
+            }
+            cand966.sortBy { (it.first - p.x) * (it.first - p.x) + (it.second - p.y) * (it.second - p.y) }
+            var chosen966: Pair<Float, Float>? = null
+            val relax966 = arrayOf(
+                Pair(wallClear966, propGap966), Pair(150f, propGap966),
+                Pair(120f, propGap966), Pair(90f, 280f), Pair(60f, 240f), Pair(30f, 200f))
+            for ((needClear, needGap) in relax966) {
+                for (c in cand966) {
+                    val tx = (c.first / TILE).toInt(); val ty = (c.second / TILE).toInt()
+                    if (clear966[ty][tx] < needClear) continue
+                    var ok966 = true
+                    for (q in placed) {
+                        val dx = c.first - q.x; val dy = c.second - q.y
+                        if (dx * dx + dy * dy < needGap * needGap) { ok966 = false; break }
+                    }
+                    if (ok966) { chosen966 = c; break }
+                }
+                if (chosen966 != null) break
+            }
+            val spot966 = chosen966 ?: continue
+            val prop966 = SparseProps964.Prop(p.kind, spot966.first, spot966.second, p.scale)
+            placed.add(prop966)
             // Mark every tile the drawn base footprint circle touches.
-            val r = SceneryRules.radius(p.kind) * p.scale * 1.35f   // v9.65: footprint matches larger art
-            val x0 = floor((p.x - r) / TILE).toInt(); val x1 = floor((p.x + r) / TILE).toInt()
-            val y0 = floor((p.y - r) / TILE).toInt(); val y1 = floor((p.y + r) / TILE).toInt()
+            val r = SceneryRules.radius(prop966.kind) * prop966.scale * 1.35f   // v9.65: footprint matches larger art
+            val x0 = floor((prop966.x - r) / TILE).toInt(); val x1 = floor((prop966.x + r) / TILE).toInt()
+            val y0 = floor((prop966.y - r) / TILE).toInt(); val y1 = floor((prop966.y + r) / TILE).toInt()
             for (gy in y0..y1) for (gx in x0..x1) {
                 if (gx !in 0 until MAP_W || gy !in 0 until MAP_H || solid[gy][gx]) continue
-                val nx = p.x.coerceIn(gx * TILE, gx * TILE + TILE)
-                val ny = p.y.coerceIn(gy * TILE, gy * TILE + TILE)
-                val dx = p.x - nx; val dy = p.y - ny
+                val nx = prop966.x.coerceIn(gx * TILE, gx * TILE + TILE)
+                val ny = prop966.y.coerceIn(gy * TILE, gy * TILE + TILE)
+                val dx = prop966.x - nx; val dy = prop966.y - ny
                 if (dx * dx + dy * dy <= r * r) scBlock[gy][gx] = true
             }
         }
-        sparseProps964 = placed
+        sparseProps964 = placed.sortedBy { it.y }
     }
     init { refreshSparseProps964() }   // starting map (Graveyard) before any applyArenaMap
 

@@ -33,12 +33,14 @@ object SparseProps964 {
 
     // Fixed spread over the 4800x2880 arena, kept away from the centre
     // spawn area and the borders. Fractions of arena width/height.
+    // v9.66: spots pulled in from the borders; GameView then relocates
+    // each prop to the nearest open tile with real wall/prop clearance.
     private val SPOTS = arrayOf(
-        floatArrayOf(0.10f, 0.16f), floatArrayOf(0.30f, 0.10f),
-        floatArrayOf(0.52f, 0.18f), floatArrayOf(0.74f, 0.11f),
-        floatArrayOf(0.90f, 0.22f), floatArrayOf(0.14f, 0.52f),
-        floatArrayOf(0.88f, 0.55f), floatArrayOf(0.24f, 0.86f),
-        floatArrayOf(0.55f, 0.82f), floatArrayOf(0.82f, 0.88f)
+        floatArrayOf(0.16f, 0.20f), floatArrayOf(0.34f, 0.16f),
+        floatArrayOf(0.54f, 0.22f), floatArrayOf(0.72f, 0.16f),
+        floatArrayOf(0.86f, 0.26f), floatArrayOf(0.18f, 0.54f),
+        floatArrayOf(0.84f, 0.56f), floatArrayOf(0.28f, 0.82f),
+        floatArrayOf(0.56f, 0.78f), floatArrayOf(0.80f, 0.84f)
     )
     private val SCALES = floatArrayOf(1.0f, 0.9f, 1.12f, 0.95f, 1.05f, 0.9f, 1.1f, 0.95f, 1.0f, 1.08f)
 
