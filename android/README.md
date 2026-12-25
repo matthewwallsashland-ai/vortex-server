@@ -1409,3 +1409,6 @@ The extra rocks/trees/crystals/scenery layer is gone from every map for lag: Gra
 
 ## v9.60 — Scenery cleanup
 Removed the dead SCENERY FULL/LITE pause-menu button and its saved setting (it toggled nothing after v9.59), and the game no longer generates the unused scenery prop list at startup.
+
+## v9.61 — Transformation forms
+New transformation spells (Shard Golem, Hollow Wraith, Dragon) and skills (Dire Wolf, Scar Bear, Vampire) turn the hero into the creature (painted monster sprite) for a time, with form speed/HP/damage-reduction/hit bonuses, wraith phasing, vampire life-drink, wolf crits and a dragon burning aura, then revert. Polymorph's chicken now takes +50% damage. New abilities are appended to the enums, so runes include them.

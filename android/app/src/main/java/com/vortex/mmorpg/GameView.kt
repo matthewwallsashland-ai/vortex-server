@@ -1345,7 +1345,7 @@ enum class SpellType(
     ICE_LANCE("Rime Spear", "Frost", 3, "LNCE", Color.rgb(0xBB, 0xE6, 0xFF),
         "A frozen spear that pierces a line of monsters and chills them.", needsTarget = true),
     POLYMORPH("Mireform Curse", "Arcane", 4, "POLY", Color.rgb(0xFF, 0xBB, 0xDD),
-        "Turn a monster into a harmless chicken for a while.", needsTarget = true),
+        "Turn a monster into a harmless chicken for a while. Chickens take +50% damage; hitting one after a moment turns it back.", needsTarget = true),
     CHARM("Covenant Whisper", "Arcane", 5, "CHRM", Color.rgb(0xFF, 0x66, 0xAA),
         "A monster fights on your side for a while.", needsTarget = true),
     TIME_WARP("Time Snare", "Arcane", 5, "WARP", Color.rgb(0x77, 0xBB, 0xFF),
@@ -1480,6 +1480,13 @@ enum class SpellType(
         "Smite the nearest monster. Bosses and undead take double.", needsTarget = true),
     GLASS_SHATTER("Glass Shatter", "Glass", 4, "GLSS", Color.rgb(0xBB, 0xF4, 0xFF),
         "Shatter a pane of star-glass on the nearest monster; shards spray its neighbours.", needsTarget = true),
+    // v9.61 transformation spells, appended so old saves line up.
+    SHARD_GOLEM_FORM("Shard Golem Form", "Force", 6, "GOLM", Color.rgb(0xAA, 0x88, 0xFF),
+        "Become a shard golem: much more HP, far less damage taken, heavy hits, but slow."),
+    HOLLOW_WRAITH_FORM("Hollow Wraith Form", "Necrotic", 6, "WRTH", Color.rgb(0x99, 0xDD, 0xFF),
+        "Become a hollow wraith: fast, hard to hit, and your hits chill with grave power."),
+    DRAGON_FORM("Dragon Form", "Ember", 8, "DRGN", Color.rgb(0xFF, 0x66, 0x22),
+        "Become a dragon: more HP, heavy hits, and a burning aura scorches nearby monsters."),
     ;
     constructor(a: KitRules.Ab) : this(a.label, a.school, a.cost, a.short, a.color, a.desc, a.needsTarget, a.passive)
 }
@@ -1560,6 +1567,9 @@ object SpellCooldownRules {
         SpellType.STORM_CROWN -> 14f
         SpellType.OATHBREAKER -> 8f
         SpellType.GLASS_SHATTER -> 7f
+        SpellType.SHARD_GOLEM_FORM -> 45f
+        SpellType.HOLLOW_WRAITH_FORM -> 45f
+        SpellType.DRAGON_FORM -> 60f
         SpellType.BLESS -> 25f
         SpellType.MANA_SHIELD -> 25f
         SpellType.HASTE -> 25f
@@ -2167,6 +2177,13 @@ enum class SkillType(
         "Loose a volley at the nearest monsters, one arrow each."),
     VOID_STEP_STRIKE("Void Step Strike", 3, 10f, "VSTP", Color.rgb(0xAA, 0x66, 0xFF),
         "Step through the void behind the nearest monster and strike hard."),
+    // v9.61 transformation skills, appended so old saves line up.
+    DIRE_WOLF_FORM("Dire Wolf Form", 4, 35f, "DWOLF", Color.rgb(0xB8, 0xB8, 0xC8),
+        "Become a dire wolf: much faster, harder and more critical hits."),
+    SCAR_BEAR_FORM("Scar Bear Form", 4, 40f, "SBEAR", Color.rgb(0x9A, 0x6A, 0x3C),
+        "Become a scar bear: more HP, less damage taken, heavy hits, a little slower."),
+    VAMPIRE_FORM("Vampire Form", 4, 35f, "VAMP2", Color.rgb(0xDD, 0x22, 0x55),
+        "Become a vampire: faster, harder hits, and every weapon hit drinks life."),
     ;
     constructor(a: KitRules.Ab) : this(a.label, a.cost, a.cd, a.short, a.color, a.desc, a.passive)
 }
@@ -4058,6 +4075,11 @@ class GameView(context: Context) : View(context) {
     // Skill effect state.
     private var powerStrikeBonus = 0
     private var berserkT = 0f
+    // v9.61 transformation forms: 0 none, 1 wolf, 2 bear, 3 vampire, 4 golem, 5 wraith, 6 dragon
+    private var form961 = 0
+    private var formT961 = 0f
+    private var formLv961 = 1
+    private var formAuraT961 = 0f
     // The damage bonus while raging, set by the
     // Rage skill: 2 + 1 per 2 skill levels.
     private var rageBonus = 0
@@ -4637,6 +4659,7 @@ class GameView(context: Context) : View(context) {
         curMagic = magicPool()
         curPower = powerPool()
         powerStrikeBonus = 0
+        form961 = 0; formT961 = 0f   // v9.61
         berserkT = 0f
         rageBonus = 0
         parryNext = false
@@ -8176,7 +8199,7 @@ class GameView(context: Context) : View(context) {
 
     /** HP: hit die max + full CON score, + level-up rolls. */
     /** v7.67: class HP (flat and a share) and kit HP (Bear Form) on top of everything else. */
-    private fun maxHp(): Int = ((maxHpBase() + KitRules.classHp(heroClass?.name) + kitStats[KitRules.B_HP]).toLong() * (1000 + KitRules.classHpPm(heroClass?.name) + runeT.hpPm) / 1000).coerceAtMost(1_000_000_000L).toInt() + (if (pbVitalT > 0f) pbVitalBonus else 0)   // v8.06 clamp   // v7.69 runes: + max HP %; v8.04 Vitality potion
+    private fun maxHp(): Int = formHp961() + ((maxHpBase() + KitRules.classHp(heroClass?.name) + kitStats[KitRules.B_HP]).toLong() * (1000 + KitRules.classHpPm(heroClass?.name) + runeT.hpPm) / 1000).coerceAtMost(1_000_000_000L).toInt() + (if (pbVitalT > 0f) pbVitalBonus else 0)   // v8.06 clamp   // v7.69 runes: + max HP %; v8.04 Vitality potion
     private fun maxHpBase() = HIT_DIE_MAX + 10 + CON_HP_PER_POINT * (statCon - STAT_BASE) + levelHp +   // v8.36: +5 max HP per CON above 10 PassiveRules.toughnessHp(effSkillLevel(SkillType.TOUGHNESS.ordinal)) +
         // v7.41 Fortify.
         fortifyHpNow() +
@@ -18599,6 +18622,12 @@ class GameView(context: Context) : View(context) {
             fxBurst(hx, hz, 8, 160f, 0.35f, 4f, Color.rgb(0xAA, 0xFF, 0xDD), 2, drag = 4f)
             return 0
         }
+        // v9.61 wraith form: a chance to phase through the hit.
+        if (form961 == 5 && formT961 > 0f && Random.nextFloat() < min(0.30f, 0.15f + 0.005f * formLv961)) {
+            hitNegated = true
+            netText(FloatText(hx, hz - 58f, "PHASED", 0.8f, Color.rgb(0x99, 0xDD, 0xFF), false))
+            return 0
+        }
         // 1. Parry Stance.
         if (kind == HIT_MELEE && src != null && parryStanceT > 0f) {
             parryBlock(src)
@@ -18630,6 +18659,7 @@ class GameView(context: Context) : View(context) {
         // v7.67 kit: a weakened attacker; damage taken cut (or raised: Blood Frenzy, Death Wish).
         if (src != null && src.kWeakT > 0f) mult *= 1f - src.kWeakPm / 1000f
         if (kitStats[KitRules.B_CUT] != 0) mult *= 1f - kitStats[KitRules.B_CUT] / 1000f
+        mult *= formCut961()   // v9.61 transformation damage reduction
         val bl = passiveSkillLv(SkillType.BULWARK)
         if (bl > 0 && Random.nextFloat() < PassiveRules.bulwarkChance(bl, hasShield())) {
             mult *= 1f - PassiveRules.bulwarkCut(bl)
@@ -25500,6 +25530,7 @@ class GameView(context: Context) : View(context) {
     private fun drawKitPills(canvas: Canvas, y0: Float): Float {
         var y = y0
         fun pill(label: String, c: Int) { drawBuffPill(canvas, 24f, y, label, darken(c, 0.55f), Color.WHITE); y += 46f }
+        if (formT961 > 0f) pill(when (form961) { 1 -> "DIRE WOLF"; 2 -> "SCAR BEAR"; 3 -> "VAMPIRE"; 4 -> "SHARD GOLEM"; 5 -> "HOLLOW WRAITH"; 6 -> "DRAGON"; else -> "FORM" } + " " + (formT961.toInt() + 1) + "s", Color.rgb(0x88, 0x66, 0xCC))
         if (kitForm != KitRules.F_HUMAN) pill(if (kitForm == KitRules.F_BEAR) "BEAR FORM" else "WOLF FORM", if (kitForm == KitRules.F_BEAR) Color.rgb(0x9A, 0x6A, 0x3C) else Color.rgb(0xB8, 0xB8, 0xC8))
         if (heroClass == HeroClass.MONK || kitCombo > 0) pill("COMBO " + "●".repeat(kitCombo) + "○".repeat(max(0, KitRules.MONK_COMBO_MAX - kitCombo)), Color.rgb(0xFF, 0xA0, 0x44))
         for ((i, a) in KitRules.ALL.withIndex()) if (kitT[i] > 0f && a.kind != KitRules.PASSIVE) pill(a.label.uppercase() + " " + (kitT[i].toInt() + 1) + "s", a.color)
@@ -26134,6 +26165,9 @@ class GameView(context: Context) : View(context) {
             SpellType.STORM_CROWN -> cast943StormCrown(lv)
             SpellType.OATHBREAKER -> cast943Oathbreaker(lv)
             SpellType.GLASS_SHATTER -> cast943Glass(lv)
+            SpellType.SHARD_GOLEM_FORM -> transform961(4, lv, s.color, "SHARD GOLEM FORM")
+            SpellType.HOLLOW_WRAITH_FORM -> transform961(5, lv, s.color, "HOLLOW WRAITH FORM")
+            SpellType.DRAGON_FORM -> transform961(6, lv, s.color, "DRAGON FORM")
             else -> {}   // v7.67: kit abilities run above
         }
     }
@@ -26257,6 +26291,79 @@ class GameView(context: Context) : View(context) {
         damageCrawler(t, 11 + statModR(statGrace) + lv, true, hx, hz)
         fx943(t.x, t.y, Color.rgb(0xAA,0x66,0xFF), 170f, "VOID STEP STRIKE"); sound.play("hit", 0.9f) }
 
+    // ---- v9.61 transformation forms ----
+    private fun formHp961(): Int {
+        if (formT961 <= 0f) return 0
+        return when (form961) {
+            2 -> 15 + 3 * formLv961 + 2 * max(0, statModR(statCon))
+            4 -> 25 + 4 * formLv961 + 2 * max(0, statModR(statInt))
+            6 -> 20 + 3 * formLv961 + 2 * max(0, statModR(statCha))
+            else -> 0
+        }
+    }
+    private fun formCut961(): Float {
+        if (formT961 <= 0f) return 1f
+        return when (form961) {
+            2 -> 1f - min(0.40f, 0.25f + 0.005f * formLv961)
+            4 -> 1f - min(0.55f, 0.40f + 0.005f * formLv961)
+            5 -> 0.70f
+            6 -> 0.80f
+            else -> 1f
+        }
+    }
+    private fun formSpeed961(): Float {
+        if (formT961 <= 0f) return 1f
+        return when (form961) { 1 -> 1.35f; 2 -> 0.85f; 3 -> 1.20f; 4 -> 0.70f; 5 -> 1.25f; 6 -> 1.10f; else -> 1f }
+    }
+    private fun formDmg961(w: Weapon): Int {
+        if (formT961 <= 0f) return 0
+        val base = when (form961) {
+            1 -> 2 + formLv961 / 4 + max(0, statModR(statGrace))
+            2 -> 2 + formLv961 / 5 + max(0, statModR(statCon)) / 2
+            3 -> 2 + formLv961 / 4 + max(0, statModR(statCha)) / 2
+            4 -> 4 + formLv961 / 3 + max(0, statModR(statInt)) / 2
+            5 -> 3 + formLv961 / 4 + max(0, statModR(statCha))
+            6 -> 5 + formLv961 / 3 + max(0, statModR(statCha)) / 2
+            else -> 0
+        }
+        return max(1, (flat940(w, base)).toInt())
+    }
+    private fun formSprite961(): String = when (form961) {
+        1 -> "DIREWOLF"; 2 -> "DIRE_BEAR"; 3 -> "VAMPIRE"; 4 -> "OBSIDIAN_GOLEM"; 5 -> "WRAITH"; 6 -> "DUSK_DRAGON"; else -> ""
+    }
+    private fun transform961(form: Int, lv: Int, color: Int, label: String) {
+        val oldBonus = formHp961()
+        form961 = form; formLv961 = lv
+        formT961 = if (form >= 4) min(30f, 15f + lv / 2f) else min(25f, 12f + lv / 2f)
+        formAuraT961 = 0f
+        kitForm = KitRules.F_HUMAN   // one creature shape at a time
+        val gain = formHp961() - oldBonus
+        if (gain > 0) heroHp = min(maxHp(), heroHp + gain)
+        spawnBurst(hx, hz, color, 28, 340f); spawnRing(hx, hz, color, 190f)
+        netText(FloatText(hx, hz - 80f, label, 1.2f, color, true))
+        sound.play("howl", 0.8f, if (form == 1) 1.2f else 0.7f)
+    }
+    private fun formTick961(dt: Float) {
+        if (formT961 <= 0f) return
+        formT961 -= dt
+        if (formT961 <= 0f) {
+            form961 = 0; formT961 = 0f
+            if (heroHp > maxHp()) heroHp = maxHp()
+            spawnBurst(hx, hz, Color.rgb(0xCC, 0xCC, 0xDD), 18, 260f)
+            netText(FloatText(hx, hz - 80f, "HUMAN FORM", 1f, Color.rgb(0xCC, 0xCC, 0xDD), true))
+            return
+        }
+        // Dragon form: burning aura every second.
+        if (form961 == 6) {
+            formAuraT961 -= dt
+            if (formAuraT961 <= 0f) {
+                formAuraT961 = 1f
+                val dmg = 3 + formLv961 / 2 + max(0, statModR(statCha))
+                for (c in area943(hx, hz, 260f)) { spellDamage(c, dmg, hx, hz, area = true); spawnBurst(c.x, c.y, Color.rgb(0xFF, 0x66, 0x22), 6, 180f) }
+            }
+        }
+    }
+
     /** Use a learned skill. Power skills spend Power;
      *  the rest run on a cooldown. */
     private fun useSkill(s: SkillType) {
@@ -26370,6 +26477,9 @@ class GameView(context: Context) : View(context) {
             SkillType.PHALANX_WALL -> skill943Phalanx(lv)
             SkillType.HUNTERS_VOLLEY -> skill943Volley(lv)
             SkillType.VOID_STEP_STRIKE -> skill943VoidStep(lv)
+            SkillType.DIRE_WOLF_FORM -> transform961(1, lv, s.color, "DIRE WOLF FORM")
+            SkillType.SCAR_BEAR_FORM -> transform961(2, lv, s.color, "SCAR BEAR FORM")
+            SkillType.VAMPIRE_FORM -> transform961(3, lv, s.color, "VAMPIRE FORM")
             else -> {}   // v7.67: kit abilities run above
         }
     }
@@ -26687,7 +26797,7 @@ class GameView(context: Context) : View(context) {
         val critBase = 21 - EnchantRules.keenCrit(enchWeapon939(w, "KEEN")) - (if (eagleT > 0f) 2 else 0)   // v9.39: off-hand rolls with its own Keen
         // v7.39 Critical Eye: a wider crit range, never below CRIT_FLOOR.
         val eye = PassiveRules.critEye(passiveSkillLv(SkillType.CRITICAL_EYE))
-        val critAt = if (eye > 0) max(min(critBase, PassiveRules.CRIT_FLOOR), critBase - eye) else critBase
+        val critAt = (if (eye > 0) max(min(critBase, PassiveRules.CRIT_FLOOR), critBase - eye) else critBase) - (if (form961 == 1 && formT961 > 0f) 2 else 0)   // v9.61 wolf crits
         val accLv = if (weapon == null) 0 else weaponStatEff(w, WeaponStat.ACCURACY)
         val dmgLv = if (weapon == null) 0 else weaponStatEff(w, WeaponStat.DAMAGE)
         val critPwLv = if (weapon == null) 0 else weaponStatEff(w, WeaponStat.CRIT_POWER)
@@ -26723,7 +26833,8 @@ class GameView(context: Context) : View(context) {
         // (2 + 1 per 2 levels) and lasts until the
         // rage timer runs out.
         val rage = if (berserkT > 0f) max(1, (flat940(w, rageBonus) * dmgScale).toInt()) else 0   // v9.40 speed-scaled
-        val dmgPreCrit = if (crit) base * 2 + stat + might + fire + strike + rage else base + stat + might + fire + strike + rage
+        val formDmg = formDmg961(w)   // v9.61 transformation hit bonus
+        val dmgPreCrit = if (crit) base * 2 + stat + might + fire + strike + rage + formDmg else base + stat + might + fire + strike + rage + formDmg
         val dmg0 = if (crit && critPwLv > 0) dmgPreCrit + WeaponUpgradeRules.critPowerAdd(dmgPreCrit, critPwLv) else dmgPreCrit
         // v7.54: the weapon's level, +5% a level (rounded up).
         // v7.69 runes: element damage (Shadow heals a little, Holy doubles on the undead later) and Savage crits.
@@ -26745,6 +26856,8 @@ class GameView(context: Context) : View(context) {
         val dmg = gearDmg(w, dmg917) + flat940(w, (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + setT().weaponDamage + (if (pieceIn(ArmorSlot.GLOVES) == Armor.TITAN_GAUNTLETS) 2 else 0))   // v8.38 affix; v8.45 Vanguard; v9.40 speed-scaled
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
+        // v9.61 vampire form drinks life on every weapon hit.
+        if (form961 == 3 && formT961 > 0f && !dead) heroHp = min(maxHp(), heroHp + 1 + formLv961 / 5 + max(0, statModR(statCha)) / 2)
         // v7.37: the damageCrawler call that follows is a
         // weapon hit, so Poison Blade can envenom it.
         poisonPending = true
@@ -26807,6 +26920,8 @@ class GameView(context: Context) : View(context) {
         // from attacks that target a single creature is
         // halved; area effects deal full damage.
         if ((c.type == MonsterType.BAT || c.type == MonsterType.CORPSE_CROW) && !area) totalDmg = max(1, totalDmg / 2)
+        // v9.61: a polymorphed chicken is fragile — +50% damage taken.
+        if (c.polyT > 0f && totalDmg > 0) totalDmg = max(1, totalDmg * 3 / 2)
         // Your weapon's enchantments are yours alone —
         // summoned skeletons' hits (ally) skip them.
         // v7.55: Doomblade, Headsman, Holy and Brutal (ranked, weapon hits).
@@ -27762,6 +27877,7 @@ class GameView(context: Context) : View(context) {
         swiftT -= dt
         stoneT -= dt
         berserkT -= dt
+        formTick961(dt)   // v9.61 transformation timer / dragon aura
         ironT -= dt
         eagleT -= dt
         riposteT -= dt
@@ -27855,7 +27971,7 @@ class GameView(context: Context) : View(context) {
             (if (blocking) 0.5f else 1f) * (if (slowedT > 0f) 0.5f else 1f) *
             (if (swiftT > 0f) 1.18f else 1f) *
             (if (secondWindT > 0f) PassiveRules.WIND_SPEED else 1f) *
-            hasteMove() * kitMoveMult() *
+            hasteMove() * kitMoveMult() * formSpeed961() *
             ArmorRules.moveMult(moveBonus()))
         val speed = if (speedRaw.isNaN() || speedRaw < 50f) 50f else speedRaw   // v9.48 defensive floor
         val len = sqrt(joyX * joyX + joyY * joyY)
@@ -34725,7 +34841,10 @@ class GameView(context: Context) : View(context) {
         val trim = trimColor()
         // v8.87 painted hero sprite (weapon still drawn over it); drawn figure is the fallback
         // v9.55: outfit colours tint the painted sprite (defaults = unchanged).
-        val heroSprite887 = HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing),
+        // v9.61: transformed heroes wear the creature's painted sprite.
+        val formSprite961 = if (formT961 > 0f) MonsterSprites.draw(canvas, formSprite961(), hx, hz, time, time - heroFlash < 0.15f, context.resources,
+            form961 == 4 || form961 == 6, if (running) 0.16f else 0f, time * 9f, if (cos(facing) < 0f) -1f else 1f) else false
+        val heroSprite887 = formSprite961 || HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing),
             main, trim, OutfitRules.defaultMain(cls), OutfitRules.defaultTrim(cls))
         if (!heroSprite887) {
             canvas.save()
@@ -34734,7 +34853,7 @@ class GameView(context: Context) : View(context) {
             drawArmorBack(canvas)   // v7.56
             canvas.restore()
         }
-        drawWeapon(canvas)
+        if (!formSprite961) drawWeapon(canvas)   // v9.61 claws/fangs, no held weapon shown
         if (!heroSprite887) {
             canvas.save()
             canvas.translate(hx, hz)
