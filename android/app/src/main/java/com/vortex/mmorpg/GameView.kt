@@ -26328,7 +26328,16 @@ class GameView(context: Context) : View(context) {
         }
         return max(1, (flat940(w, base)).toInt())
     }
-    private fun formSprite961(): String = when (form961) {
+    private fun formSprite961(): String = formSprite962(effectiveForm962())
+    // v9.62: unified form code for drawing + broadcast: 1 wolf, 2 bear, 3 vampire,
+    // 4 golem, 5 wraith, 6 dragon. Kit bear/wolf map onto 2/1 (same sprites).
+    private fun effectiveForm962(): Int = when {
+        formT961 > 0f -> form961
+        kitForm == KitRules.F_BEAR -> 2
+        kitForm == KitRules.F_WOLF -> 1
+        else -> 0
+    }
+    private fun formSprite962(code: Int): String = when (code) {
         1 -> "DIREWOLF"; 2 -> "DIRE_BEAR"; 3 -> "VAMPIRE"; 4 -> "OBSIDIAN_GOLEM"; 5 -> "WRAITH"; 6 -> "DUSK_DRAGON"; else -> ""
     }
     private fun transform961(form: Int, lv: Int, color: Int, label: String) {
@@ -34842,8 +34851,9 @@ class GameView(context: Context) : View(context) {
         // v8.87 painted hero sprite (weapon still drawn over it); drawn figure is the fallback
         // v9.55: outfit colours tint the painted sprite (defaults = unchanged).
         // v9.61: transformed heroes wear the creature's painted sprite.
-        val formSprite961 = if (formT961 > 0f) MonsterSprites.draw(canvas, formSprite961(), hx, hz, time, time - heroFlash < 0.15f, context.resources,
-            form961 == 4 || form961 == 6, if (running) 0.16f else 0f, time * 9f, if (cos(facing) < 0f) -1f else 1f) else false
+        val effForm962 = effectiveForm962()
+        val formSprite961 = if (effForm962 != 0) MonsterSprites.draw(canvas, formSprite962(effForm962), hx, hz, time, time - heroFlash < 0.15f, context.resources,
+            effForm962 == 4 || effForm962 == 6, if (running) 0.16f else 0f, time * 9f, if (cos(facing) < 0f) -1f else 1f) else false
         val heroSprite887 = formSprite961 || HeroSprites.draw(canvas, cls.name, hx, hz, time, time - heroFlash < 0.15f, context.resources, running, cos(facing),
             main, trim, OutfitRules.defaultMain(cls), OutfitRules.defaultTrim(cls))
         if (!heroSprite887) {
@@ -36705,6 +36715,8 @@ class GameView(context: Context) : View(context) {
         var bubbleT = 0f
         var aura = IntArray(0)
         var mythic = false   // v7.69
+        var form962 = 0      // v9.62 transformation form code (0 = human)
+        var formT962 = 0f    // v9.62 seconds left (0 = kit toggle, until absent)
     }
     private val netOvs = HashMap<String, NetOv>()
     private var netGlowW = 0
@@ -36730,6 +36742,11 @@ class GameView(context: Context) : View(context) {
     private fun netOvJson(): JSONObject {
         val o = JSONObject().put("t", "ov")
         if (state == GameState.ARENA && !dead && pbInvisT > 0f) o.put("iv", r1(pbInvisT))   // v8.03 invisibility
+        // v9.62: transformation form [code, whole seconds left]; kit toggles send 0s.
+        // Older phones ignore the unknown "fm" key.
+        if (state == GameState.ARENA && !dead) effectiveForm962().let { fc ->
+            if (fc != 0) o.put("fm", ja(fc, if (formT961 > 0f) kotlin.math.ceil(formT961).toInt() else 0))
+        }
         if (state != GameState.ARENA || dead) return o
         val hj = netHvJson() ?: JSONObject()
         // v7.54: gear glow levels; v7.53 phones read keys 0-49 only and skip these.
@@ -36788,6 +36805,12 @@ class GameView(context: Context) : View(context) {
         if (keys == 0 || rp.dead) { netOvs.remove(id); return }
         val v = netOvs.getOrPut(id) { NetOv(NET_HV_N, NET_OV_LISTS) }
         v.seen = time
+        // v9.62: their transformation form; absent = human again.
+        o.optJSONArray("fm").let { fm ->
+            v.form962 = (fm?.optInt(0, 0) ?: 0).coerceIn(0, 6)
+            v.formT962 = (fm?.optDouble(1, 0.0) ?: 0.0).toFloat().coerceIn(0f, 60f)
+            if (v.form962 == 0) v.formT962 = 0f
+        }
         netHvRead(o.optJSONObject("h"), v.hv)
         o.optJSONObject("h").let { h ->
             v.glowW = GearRules.clampLevel(h?.optInt("50", 0) ?: 0)
@@ -36865,6 +36888,7 @@ class GameView(context: Context) : View(context) {
         }
         val show = state == GameState.ARENA
         for ((id, v) in netOvs) {
+            if (v.formT962 > 0f) v.formT962 = max(0f, v.formT962 - dt)   // v9.62
             netHvStep(v.hv, dt)
             netOvStepLists(v, dt)
             kitOvStep(v, dt)   // v7.68
@@ -37062,6 +37086,7 @@ class GameView(context: Context) : View(context) {
     private var svGunA = false; private var svGunX = 0f; private var svGunY = 0f; private var svGunAim = 0f; private var svGunHp = 0; private var svGunMax = 0
     private var svHook: Hook? = null; private var svQuake: Quake? = null
     private var svSkill: IntArray? = null; private var svSpell: IntArray? = null
+    private var svForm962 = 0; private var svFormT962 = 0f; private var svKitForm962 = KitRules.F_HUMAN
     private val svKS = ArrayList<KShot>(); private val svKT = ArrayList<KTrap>(); private val svKZ = ArrayList<KZone>(); private var svKBub = 0f
 
     /** For a moment, our hero's fields and lists hold remote player r's. */
@@ -37106,6 +37131,12 @@ class GameView(context: Context) : View(context) {
         svKT.clear(); svKT.addAll(kitTraps); kitTraps.clear(); ov?.let { kitTraps.addAll(it.kTraps) }
         svKZ.clear(); svKZ.addAll(kitZones); kitZones.clear(); ov?.let { kitZones.addAll(it.kZones) }
         svKBub = kitBubbleT; kitBubbleT = kitRemoteBubble(r.id, ov)
+        // v9.62: draw them in their creature form (kit toggles have no timer,
+        // so any present code draws until an ov without "fm" arrives).
+        svForm962 = form961; svFormT962 = formT961; svKitForm962 = kitForm
+        kitForm = KitRules.F_HUMAN
+        form961 = ov?.form962 ?: 0
+        formT961 = if (form961 != 0) max(ov?.formT962 ?: 0f, 0.5f) else 0f
     }
 
     private fun netSwapOut() {
@@ -37118,6 +37149,7 @@ class GameView(context: Context) : View(context) {
         kitTraps.clear(); kitTraps.addAll(svKT); svKT.clear()
         kitZones.clear(); kitZones.addAll(svKZ); svKZ.clear()
         kitBubbleT = svKBub
+        form961 = svForm962; formT961 = svFormT962; kitForm = svKitForm962   // v9.62
         netHvOut()
         skillLevels = svSkill ?: skillLevels; spellLevels = svSpell ?: spellLevels; svSkill = null; svSpell = null
         hook = svHook; quake = svQuake; svHook = null; svQuake = null

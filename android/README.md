@@ -1412,3 +1412,6 @@ Removed the dead SCENERY FULL/LITE pause-menu button and its saved setting (it t
 
 ## v9.61 — Transformation forms
 New transformation spells (Shard Golem, Hollow Wraith, Dragon) and skills (Dire Wolf, Scar Bear, Vampire) turn the hero into the creature (painted monster sprite) for a time, with form speed/HP/damage-reduction/hit bonuses, wraith phasing, vampire life-drink, wolf crits and a dragon burning aura, then revert. Polymorph's chicken now takes +50% damage. New abilities are appended to the enums, so runes include them.
+
+## v9.62 — Forms visible online
+Transformation forms are broadcast in the existing "ov" owner-visuals channel as "fm": [form code, whole seconds left] (kit bear/wolf toggles send 0 seconds and last until absent), so other players see the creature sprite and it reverts on expiry; older clients ignore the unknown key. Kit Bear/Wolf forms now wear the bear/wolf sprites locally too.
