@@ -16,9 +16,9 @@ import android.media.SoundPool
  *  potion, levelup, cast, heal, buy, error, dash, parry,
  *  death, hurt, player_death, teleport, crow, thunder,
  *  howl.
- *  Music (v9.56): one 32s loop per arena — graveyard,
- *  dark forest, ashen wastes, frozen hollow, sunken
- *  ruins, haunted manor, the scar. Ambience:
+ *  Music (v9.56/v9.57): one 32s loop per arena — the
+ *  seven PvM arenas plus all six Invasion maps
+ *  (tenser defense variants). Ambience:
  *  ambient_wind (30s howling wind loop), plus a crow,
  *  a distant thunder, or a howl gust now and then. */
 class SoundEngine(private val context: Context) {
@@ -88,16 +88,22 @@ class SoundEngine(private val context: Context) {
         soundPool.play(id, volume, volume, 1, 0, rate)
     }
 
-    /** v9.56: the ambient track for an arena. Invasion
-     *  maps borrow the closest themed loop. */
+    /** v9.56/v9.57: the ambient track for an arena;
+     *  every map, Invasion included, has its own loop. */
     private fun musicFor(map: ArenaMap): Int = when (map) {
-        ArenaMap.DARK_FOREST, ArenaMap.MOONLIT_SANCTUM -> R.raw.music_dark_forest
-        ArenaMap.ASHEN_WASTES, ArenaMap.VOLCANIC_FOUNDRY -> R.raw.music_ashen_wastes
-        ArenaMap.FROZEN_HOLLOW, ArenaMap.FROSTPEAK_PASS -> R.raw.music_frozen_hollow
-        ArenaMap.SUNKEN_RUINS, ArenaMap.SUNKEN_TEMPLE -> R.raw.music_sunken_ruins
+        ArenaMap.DARK_FOREST -> R.raw.music_dark_forest
+        ArenaMap.ASHEN_WASTES -> R.raw.music_ashen_wastes
+        ArenaMap.FROZEN_HOLLOW -> R.raw.music_frozen_hollow
+        ArenaMap.SUNKEN_RUINS -> R.raw.music_sunken_ruins
         ArenaMap.HAUNTED_MANOR -> R.raw.music_haunted_manor
         ArenaMap.THE_SCAR -> R.raw.music_the_scar
-        else -> R.raw.music_graveyard
+        ArenaMap.BASTION_SIEGE -> R.raw.music_bastion_siege
+        ArenaMap.CROSSROADS_CITADEL -> R.raw.music_crossroads_citadel
+        ArenaMap.FROSTPEAK_PASS -> R.raw.music_frostpeak_pass
+        ArenaMap.SUNKEN_TEMPLE -> R.raw.music_sunken_temple
+        ArenaMap.VOLCANIC_FOUNDRY -> R.raw.music_volcanic_foundry
+        ArenaMap.MOONLIT_SANCTUM -> R.raw.music_moonlit_sanctum
+        ArenaMap.GRAVEYARD -> R.raw.music_graveyard
     }
 
     /** Start (or switch to) the arena's music loop. */

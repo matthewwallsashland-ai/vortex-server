@@ -1397,3 +1397,6 @@ The clothes/trim colours picked at creation (or later) now tint the painted hero
 
 ## v9.56 — Ambient music per map
 Every arena now has its own synthesized 32s ambient loop instead of the graveyard track everywhere: Dark Forest (low strings, owl hoots), Ashen Wastes (drone, ember crackle, rumble), Frozen Hollow (glassy chimes), Sunken Ruins (deep watery pads, droplets), Haunted Manor (music-box minor), The Scar (dissonant shard hum, glass pings). Music switches when the map changes; Invasion maps borrow the closest themed loop. Wind ambience unchanged.
+
+## v9.57 — Invasion map music
+The six Invasion maps no longer borrow PvM themes — each has its own synthesized 32s defense loop: Bastion Siege (war drums, horn calls), Crossroads Citadel (four bell tolls, heartbeat drum), Frostpeak Pass (icy chimes, wind, slow drum), Sunken Temple (tribal drums, watery pads, droplets), Volcanic Foundry (anvil hammers, bellows, ember crackle), Moonlit Sanctum (elven harp arpeggio, soft pulse). Music switches when the map changes, same as v9.56.
