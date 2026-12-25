@@ -14855,10 +14855,21 @@ class GameView(context: Context) : View(context) {
     private fun giUnequip(g: GearInstance) {
         if (g.isWeapon) {
             val w949 = weapon ?: giWeaponOf(g)
-            weapon = null
-            fistsOnly = true
-            gearEq.remove("W")
-            refundWeaponPoints949(w949)   // v9.53: after leaving main hand; guard keeps points if still off-hand
+            val oh954 = offhand917
+            if (oh954 != null && oh954 != w949) {
+                // v9.54: dual-wielding — off-hand promotes to main hand (points stay), off-hand clears
+                weapon = oh954
+                offhand917 = null
+                fistsOnly = false
+                gearEq.remove("W")   // giSyncEquipped() below re-points W at the promoted copy
+                addChat(oh954.label + " promoted to main hand", Color.rgb(0xC0, 0xE0, 0xFF))
+            } else {
+                weapon = null
+                offhand917 = null
+                fistsOnly = true
+                gearEq.remove("W")
+            }
+            refundWeaponPoints949(w949)   // v9.49/v9.53: unequipped weapon refunds free; promoted keeps points (guard)
         } else {
             val a = giArmorOf(g) ?: return
             val oldMaxE = maxHp()

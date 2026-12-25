@@ -1388,3 +1388,6 @@ Once a second, a player or monster in a wall, outside the walls or outside the m
 
 ## v9.53 — Refund overreach fix
 Upgrade points refund only when a weapon leaves both hands, armor leaves its slot, or the last copy is sold/traded. Main-to-off-hand swaps and spare-copy sales keep points.
+
+## v9.54 — Off-hand promotion
+Unequipping your main weapon while dual-wielding promotes the off-hand weapon to main hand (its upgrade points stay), clears the off-hand, and refunds the unequipped weapon's points free.
