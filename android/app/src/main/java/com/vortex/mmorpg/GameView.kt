@@ -4502,7 +4502,7 @@ class GameView(context: Context) : View(context) {
         sound.soundOn = soundOn
         sound.musicOn = musicOn
         sound.load()
-        sound.startAmbience()
+        sound.startAmbience()   // v9.56: graveyard until a map is applied
         resumeGame()
     }
 
@@ -8598,6 +8598,7 @@ class GameView(context: Context) : View(context) {
     /** v8.15: swap collision/obstacle grids & clear transient projectiles/monsters for the active ArenaMap. */
     private fun applyArenaMap(m: ArenaMap) {
         currentMap = m
+        sound.startMusic(m)   // v9.56: per-arena ambient music
         if (m.isInvasionMap()) InvasionMap.select(m)
         val srcSolid = when {
             NewMaps.isNew(m) -> NewMaps.grids(m).first

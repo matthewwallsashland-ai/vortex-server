@@ -1394,3 +1394,6 @@ Unequipping your main weapon while dual-wielding promotes the off-hand weapon to
 
 ## v9.55 — Outfit colours tint the class art
 The clothes/trim colours picked at creation (or later) now tint the painted hero sprite in the arena, not just the old drawn figure: a subtle per-channel shift from the class default colours, main stronger than trim. Picking the class defaults leaves the art exactly as painted. The outfit screen previews the tinted sprite, and other players' colours show online too.
+
+## v9.56 — Ambient music per map
+Every arena now has its own synthesized 32s ambient loop instead of the graveyard track everywhere: Dark Forest (low strings, owl hoots), Ashen Wastes (drone, ember crackle, rumble), Frozen Hollow (glassy chimes), Sunken Ruins (deep watery pads, droplets), Haunted Manor (music-box minor), The Scar (dissonant shard hum, glass pings). Music switches when the map changes; Invasion maps borrow the closest themed loop. Wind ambience unchanged.

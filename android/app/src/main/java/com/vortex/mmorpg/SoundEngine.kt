@@ -16,7 +16,9 @@ import android.media.SoundPool
  *  potion, levelup, cast, heal, buy, error, dash, parry,
  *  death, hurt, player_death, teleport, crow, thunder,
  *  howl.
- *  Music: music_graveyard (32s loop). Ambience:
+ *  Music (v9.56): one 32s loop per arena — graveyard,
+ *  dark forest, ashen wastes, frozen hollow, sunken
+ *  ruins, haunted manor, the scar. Ambience:
  *  ambient_wind (30s howling wind loop), plus a crow,
  *  a distant thunder, or a howl gust now and then. */
 class SoundEngine(private val context: Context) {
@@ -33,6 +35,8 @@ class SoundEngine(private val context: Context) {
 
     private val sounds = HashMap<String, Int>()
     private var musicPlayer: MediaPlayer? = null
+    private var musicRes = 0   // v9.56: track currently loaded
+    private var musicMap = ArenaMap.GRAVEYARD   // v9.56: last arena asked for
     private var windPlayer: MediaPlayer? = null
 
     /** Sound effects on/off. */
@@ -84,13 +88,33 @@ class SoundEngine(private val context: Context) {
         soundPool.play(id, volume, volume, 1, 0, rate)
     }
 
-    /** Start the graveyard music loop. */
-    fun startMusic() {
+    /** v9.56: the ambient track for an arena. Invasion
+     *  maps borrow the closest themed loop. */
+    private fun musicFor(map: ArenaMap): Int = when (map) {
+        ArenaMap.DARK_FOREST, ArenaMap.MOONLIT_SANCTUM -> R.raw.music_dark_forest
+        ArenaMap.ASHEN_WASTES, ArenaMap.VOLCANIC_FOUNDRY -> R.raw.music_ashen_wastes
+        ArenaMap.FROZEN_HOLLOW, ArenaMap.FROSTPEAK_PASS -> R.raw.music_frozen_hollow
+        ArenaMap.SUNKEN_RUINS, ArenaMap.SUNKEN_TEMPLE -> R.raw.music_sunken_ruins
+        ArenaMap.HAUNTED_MANOR -> R.raw.music_haunted_manor
+        ArenaMap.THE_SCAR -> R.raw.music_the_scar
+        else -> R.raw.music_graveyard
+    }
+
+    /** Start (or switch to) the arena's music loop. */
+    fun startMusic(map: ArenaMap = ArenaMap.GRAVEYARD) {
+        musicMap = map
         if (!musicOn) return
+        val res = musicFor(map)
+        if (musicPlayer != null && musicRes != res) {
+            musicPlayer?.stop()
+            musicPlayer?.release()
+            musicPlayer = null
+        }
         if (musicPlayer == null) {
-            musicPlayer = MediaPlayer.create(context, R.raw.music_graveyard)
+            musicPlayer = MediaPlayer.create(context, res)
             musicPlayer?.isLooping = true
             musicPlayer?.setVolume(0.5f, 0.5f)
+            musicRes = res
         }
         if (musicPlayer?.isPlaying != true) musicPlayer?.start()
     }
@@ -107,8 +131,8 @@ class SoundEngine(private val context: Context) {
     }
 
     /** Start both loops (music + wind). */
-    fun startAmbience() {
-        startMusic()
+    fun startAmbience(map: ArenaMap = ArenaMap.GRAVEYARD) {
+        startMusic(map)
         startWind()
     }
 
@@ -121,8 +145,10 @@ class SoundEngine(private val context: Context) {
     /** Resume both loops after a pause. */
     fun resumeAmbience() {
         if (!musicOn) return
-        if (musicPlayer?.isPlaying != true) musicPlayer?.start()
-        if (windPlayer?.isPlaying != true) windPlayer?.start()
+        if (musicPlayer == null) startMusic(musicMap)
+        else if (musicPlayer?.isPlaying != true) musicPlayer?.start()
+        if (windPlayer == null) startWind()
+        else if (windPlayer?.isPlaying != true) windPlayer?.start()
     }
 
     /** Stop both loops and free the players. */
@@ -130,6 +156,7 @@ class SoundEngine(private val context: Context) {
         musicPlayer?.stop()
         musicPlayer?.release()
         musicPlayer = null
+        musicRes = 0
         windPlayer?.stop()
         windPlayer?.release()
         windPlayer = null
