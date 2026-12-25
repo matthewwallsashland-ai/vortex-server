@@ -1418,3 +1418,6 @@ Transformation forms are broadcast in the existing "ov" owner-visuals channel as
 
 ## v9.63 — Organize sigils
 SIGILS (enchantments) tab gains an ORGANIZE button: identical sigils are grouped together in the bag with ready 3-of-a-kind triples first, glowing and badged "★ TRIPLE 3→1" (button shows ★ ORGANIZE ×N when triples are ready); a new TRIPLES sort keeps that order. The combine picker lists sigils in the same organized order with ★ and stack counts, and has its own ORGANIZE button.
+
+## v9.64 — Sparse props back, low count
+Some rocks/trees/props return at a low count after the v9.59 scenery removal for lag: exactly 10 precomputed painted props per arena map (all 13 maps, Invasion included), themed per map (dead trees/graves in the Graveyard, pines/bushes in the Dark Forest, crystals in Frozen Hollow/The Scar, pillars/ruins in Sunken Ruins, banners in the Manor/Bastion, and so on). No per-tile scatter, no particles, no startup generation, viewport-culled. Props are solid, matching the drawn prop's base footprint: players and monsters are blocked like walls, spawns avoid prop tiles, and the stuck rescue still rescues anyone inside a prop. Props whose base tile is already solid (walls/Manor rooms/Invasion terrain) are dropped so none sit inside a wall.

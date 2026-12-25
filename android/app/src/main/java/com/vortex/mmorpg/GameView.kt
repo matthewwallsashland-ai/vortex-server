@@ -8627,6 +8627,34 @@ class GameView(context: Context) : View(context) {
     private val gyCobble: Array<BooleanArray> = Array(MAP_H) { y -> cobbleWall[y].copyOf() }
     private val gyNoFol: Array<BooleanArray> = Array(MAP_H) { y -> noFoliage[y].copyOf() }
 
+    /** v9.64: the current map's sparse props that are actually placed
+     *  (base tile not already solid). Solid: their footprint tiles are
+     *  marked in scBlock, so pushOutWalls/isOpenTile block players and
+     *  monsters exactly like walls, and stuck rescue still applies. */
+    private var sparseProps964: List<SparseProps964.Prop> = emptyList()
+    private fun refreshSparseProps964() {
+        val placed = ArrayList<SparseProps964.Prop>()
+        for (p in SparseProps964.props(currentMap, ARENA_W, ARENA_H)) {
+            val tx = (p.x / TILE).toInt(); val ty = (p.y / TILE).toInt()
+            if (tx !in 0 until MAP_W || ty !in 0 until MAP_H) continue
+            if (solid[ty][tx] || scBlock[ty][tx]) continue   // never inside a wall/pillar
+            placed.add(p)
+            // Mark every tile the drawn base footprint circle touches.
+            val r = SceneryRules.radius(p.kind) * p.scale
+            val x0 = floor((p.x - r) / TILE).toInt(); val x1 = floor((p.x + r) / TILE).toInt()
+            val y0 = floor((p.y - r) / TILE).toInt(); val y1 = floor((p.y + r) / TILE).toInt()
+            for (gy in y0..y1) for (gx in x0..x1) {
+                if (gx !in 0 until MAP_W || gy !in 0 until MAP_H || solid[gy][gx]) continue
+                val nx = p.x.coerceIn(gx * TILE, gx * TILE + TILE)
+                val ny = p.y.coerceIn(gy * TILE, gy * TILE + TILE)
+                val dx = p.x - nx; val dy = p.y - ny
+                if (dx * dx + dy * dy <= r * r) scBlock[gy][gx] = true
+            }
+        }
+        sparseProps964 = placed
+    }
+    init { refreshSparseProps964() }   // starting map (Graveyard) before any applyArenaMap
+
     /** v8.15: swap collision/obstacle grids & clear transient projectiles/monsters for the active ArenaMap. */
     private fun applyArenaMap(m: ArenaMap) {
         currentMap = m
@@ -8648,6 +8676,7 @@ class GameView(context: Context) : View(context) {
                 noFoliage[ty][tx] = if (m == ArenaMap.GRAVEYARD) gyNoFol[ty][tx] else false
             }
         }
+        refreshSparseProps964()   // v9.64: solid sparse props for this map
         bolts.clear()
         fireballs.clear()
         fxShots.clear()
@@ -31848,6 +31877,24 @@ class GameView(context: Context) : View(context) {
         canvas.restore()
     }
 
+    /** v9.64: sparse low-count props (10/map, solid — see
+     *  refreshSparseProps964). Painted sprites only, viewport-culled.
+     *  Drawn right after the floor. */
+    private fun drawSparseProps964(canvas: Canvas) {
+        val x0 = camX - width / 2f - 160f
+        val x1 = camX + width / 2f + 160f
+        val y0 = camY - height / 2f - 220f
+        val y1 = camY + height / 2f + 80f
+        for (p in sparseProps964) {
+            if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue
+            canvas.save()
+            canvas.translate(p.x, p.y)
+            if (p.scale != 1f) canvas.scale(p.scale, p.scale)
+            PropSprites.draw(canvas, p.kind, SceneryRules.isTall(p.kind), context.resources)
+            canvas.restore()
+        }
+    }
+
     /** Flat marks on the ground: cracks, bones, rocks, bushes, mist, scorch. Behind everything that moves. */
     private fun drawSceneryGround(canvas: Canvas) {
         if (scFlat.isEmpty()) return
@@ -32125,6 +32172,7 @@ class GameView(context: Context) : View(context) {
             drawArena(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
         }
+        drawSparseProps964(canvas)   // v9.64: 10 solid props per map, behind everything that moves
         drawHazards(canvas)
         drawBearTraps(canvas)
         drawBurnPatches(canvas)
