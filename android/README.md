@@ -1406,3 +1406,6 @@ Periodic check re-asserts the current arena's track every 2s; no map-change path
 
 ## v9.59 — Scenery decor removed
 The extra rocks/trees/crystals/scenery layer is gone from every map for lag: Graveyard scenery props, set pieces, painted room features and floor scatter (grass, flowers, mushrooms, rubble, fireflies, bones, dead trees, mist); Dark Forest trees/props, boss landmarks and wisps; Ashen/Frozen/Sunken/Scar painted decor and Manor furniture; biome atmosphere particles. Painted floors, real walls (border, cobble, Manor walls, arena pillars, Invasion terrain), functional graves, and the Invasion core/gates stay. Decor collision removed with it — prop tiles, set-piece tiles, tombstones and landmark cores are open floor, no invisible walls; NewMaps walls/pillars still block.
+
+## v9.60 — Scenery cleanup
+Removed the dead SCENERY FULL/LITE pause-menu button and its saved setting (it toggled nothing after v9.59), and the game no longer generates the unused scenery prop list at startup.

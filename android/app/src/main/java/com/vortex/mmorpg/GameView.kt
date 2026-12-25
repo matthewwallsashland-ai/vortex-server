@@ -2798,7 +2798,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** v7.74 Scenery: tiles taken by a boulder, great dead tree or broken pillar. Filled once, after the
-     *  graves are known (see sceneryProps). Declared here so movement can read it at any time. */
+     *  graves are known. Declared here so movement can read it at any time. */
     private val scBlock = Array(MAP_H) { BooleanArray(MAP_W) }
     private fun scBlockedAt(x: Float, y: Float): Boolean {
         val tx = floor(x / TILE).toInt(); val ty = floor(y / TILE).toInt()
@@ -8540,30 +8540,6 @@ class GameView(context: Context) : View(context) {
         for (s in cobbleSegsV776) for ((x, y) in s.tiles) { cobbleWall[y][x] = true; solid[y][x] = true }
     }
 
-    // ---- v7.74 scenery: dead trees, bones, crystals and the rest. The same on every phone. ----
-    private val sceneryProps: List<SceneryRules.Prop> = run {
-        // Keep clear: every room feature and grave, with a one-tile margin.
-        val res = Array(MAP_H) { BooleanArray(MAP_W) }
-        fun mark(p: Pair<Int, Int>) {
-            for (dy in -1..1) for (dx in -1..1) {
-                val x = p.first + dx; val y = p.second + dy
-                if (x in 0 until MAP_W && y in 0 until MAP_H) res[y][x] = true
-            }
-        }
-        for (p in graves) mark(p)
-        for (p in graveStones) mark(p)
-        mark(graveTree); mark(bellTile); mark(angelTile); mark(wellTile)
-        for (p in graveBones) mark(p)
-        for (p in cryptTiles) mark(p)
-        for (p in pondTiles) mark(p)
-        for (p in pondLilies) mark(p)
-        for (p in chapelTiles) mark(p)
-        for (p in gatePosts) mark(p)
-        for (s in cobbleSegsV776) for ((x, y) in s.tiles) if (x in 0 until MAP_W && y in 0 until MAP_H) res[y][x] = true   // v7.76 walls (props stay where v7.76 put them)
-        SceneryRules.generate(MAP_W, MAP_H,
-            rooms.map { intArrayOf(it.x, it.y, it.w, it.h) }, passages.map { intArrayOf(it.x, it.y, it.w, it.h) },
-            { x, y -> solidOld[y][x] }, { x, y -> res[y][x] }, SceneryRules.SEED, { x, y -> solid[y][x] })
-    }
     /** v9.59: scenery decor layer removed for lag — no props drawn, no prop collision. */
     private val sceneryShown: List<SceneryRules.Prop> = emptyList()
     private val scTall: List<SceneryRules.Prop> = sceneryShown.filter { it.tall }
@@ -8619,8 +8595,6 @@ class GameView(context: Context) : View(context) {
         clearMonstersForPvp()
         if (gameMode == GameMode.PVM) spawnTimer = 0f
     }
-    /** The low-detail setting: about half the props, no drifting mist or wisps. Saved. */
-    private var sceneryLite = prefs.getBoolean("scenery_lite", false)
     private val scPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val scBmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val scBmp = arrayOfNulls<Bitmap>(SceneryRules.KIND_COUNT * 4)
@@ -31703,7 +31677,7 @@ class GameView(context: Context) : View(context) {
                 canvas.drawBitmap(bmp, -(e[0] + 2).toFloat(), -(e[1] + 2).toFloat(), scBmpPaint)
             } else SceneryArt.drawStatic(scArt, p.kind, p.variant)
         }
-        if (!(sceneryLite && (p.kind == SceneryRules.MIST || p.kind == SceneryRules.WISPS))) {
+        run {
             SceneryArt.drawLive(scArt, p.kind, p.variant, time, p.phase, p.crow)
         }
         scArt.cv = null
@@ -31721,7 +31695,6 @@ class GameView(context: Context) : View(context) {
             val p = scFlat[i++]
             if (p.y > y1) break
             if (p.x < x0 || p.x > x1) continue
-            if (sceneryLite && !p.lite) continue
             drawSceneryProp(canvas, p)
         }
     }
@@ -31793,7 +31766,7 @@ class GameView(context: Context) : View(context) {
         for (c in scSortBuf) {
             while (i < scTall.size && scTall[i].y <= c.y) {
                 val p = scTall[i++]
-                if (p.x < x0 || p.x > x1 || (sceneryLite && !p.lite)) continue
+                if (p.x < x0 || p.x > x1) continue
                 drawSceneryProp(canvas, p)
             }
             drawCobbleRange(canvas, cobPrev, c.y); cobPrev = max(cobPrev, c.y)   // v7.77 walls behind this monster
@@ -31803,7 +31776,7 @@ class GameView(context: Context) : View(context) {
         while (i < scTall.size) {
             val p = scTall[i++]
             if (p.y > y1) break
-            if (p.x < x0 || p.x > x1 || (sceneryLite && !p.lite)) continue
+            if (p.x < x0 || p.x > x1) continue
             drawSceneryProp(canvas, p)
         }
     }
@@ -31815,7 +31788,6 @@ class GameView(context: Context) : View(context) {
         while (i < scTall.size) {
             val p = scTall[i++]
             if (p.y > hz + 210f) break
-            if (sceneryLite && !p.lite) continue
             val e = SceneryArt.extents(p.kind)
             val s = p.scale
             if (p.y - e[1] * s > hz + 24f) continue         // its top is below the hero's feet: no overlap
@@ -31967,18 +31939,6 @@ class GameView(context: Context) : View(context) {
             drawCobbleTile(canvas, tx, ty)
         }
         // v9.59: set pieces and painted room features removed (cobble walls above stay)
-    }
-
-    private fun sceneryButtonRect(): RectF {
-        val p = statsPanelRect()
-        val w = width.toFloat()
-        return RectF(p.left + 240f, p.bottom - 78f, w / 2f - 172f, p.bottom - 22f)
-    }
-
-    private fun toggleScenery() {
-        sceneryLite = !sceneryLite
-        prefs.edit().putBoolean("scenery_lite", sceneryLite).apply()
-        if (soundOn) sound.play("click")
     }
 
     private fun drawArenaGame(canvas: Canvas) {
@@ -32616,21 +32576,6 @@ class GameView(context: Context) : View(context) {
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText(if (soundOn) "SOUND ON" else "SOUND OFF", soundButtonRect().centerX(), soundButtonRect().centerY() + 12f, paint)
-        // v7.74: scenery detail, between SOUND and CLOSE.
-        val sr = sceneryButtonRect()
-        if (sr.width() >= 150f) {
-            MenuUiArt.drawButton(
-                canvas, sr, 28f,
-                if (sceneryLite) Color.rgb(0x52, 0x41, 0x24) else Color.rgb(0x26, 0x3A, 0x5C),
-                if (sceneryLite) MenuUiArt.GOLD_RIM else MenuUiArt.CYAN_ARCANE,
-                enabled = true, primary = false
-            )
-            paint.color = Color.WHITE
-            paint.textSize = 26f
-            paint.typeface = Typeface.DEFAULT_BOLD
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(if (sceneryLite) "SCENERY LITE" else "SCENERY FULL", sr.centerX(), sr.centerY() + 10f, paint)
-        }
         // v7.48: OUTFIT on the Stats tab, right of CLOSE.
         if (menuTab == 0 && heroClass != null) drawOutfitButton(canvas, statsOutfitRect())
         drawResetButton(canvas)   // v8.01
@@ -38537,10 +38482,6 @@ class GameView(context: Context) : View(context) {
                         // SOUND on/off, works on every tab.
                         if (soundButtonRect().contains(x, y)) {
                             toggleSound()
-                            return true
-                        }
-                        if (sceneryButtonRect().let { it.width() >= 150f && it.contains(x, y) }) {
-                            toggleScenery()
                             return true
                         }
                         // The three main tabs.
