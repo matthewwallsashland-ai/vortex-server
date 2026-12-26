@@ -46,7 +46,7 @@ object GameModeRules {
 
     fun byOrdinal(i: Int): GameMode = GameMode.values().getOrNull(i) ?: GameMode.PVM
 
-    fun mapByOrdinal(i: Int): ArenaMap = ArenaMap.values().getOrNull(i) ?: ArenaMap.GRAVEYARD
+    fun mapByOrdinal(i: Int): ArenaMap = ArenaMap.values().getOrNull(i) ?: ArenaMap.THE_HULL   // v9.73: unknown maps fall back to The Hull
 
     fun mapsFor(mode: GameMode): List<ArenaMap> = ArenaMap.values().filter { mode in it.modes }
 
@@ -95,7 +95,7 @@ object GameModeRules {
         expired: Boolean,
         pickIndex: (Int) -> Int
     ): ArenaMap? {
-        val maps = if (pool.isNotEmpty()) pool else listOf(ArenaMap.GRAVEYARD)
+        val maps = if (pool.isNotEmpty()) pool else listOf(ArenaMap.THE_HULL)   // v9.73
         val counts = HashMap<ArenaMap, Int>()
         for (m in maps) counts[m] = 0
         for (m in ballots.values) if (m in counts) counts[m] = (counts[m] ?: 0) + 1

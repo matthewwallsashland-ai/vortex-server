@@ -4535,7 +4535,7 @@ class GameView(context: Context) : View(context) {
         sound.soundOn = soundOn
         sound.musicOn = musicOn
         sound.load()
-        sound.startAmbience()   // v9.56: graveyard until a map is applied
+        sound.startAmbience(ArenaMap.THE_HULL)   // v9.73: Hull music from the start
         resumeGame()
     }
 
@@ -5067,7 +5067,7 @@ class GameView(context: Context) : View(context) {
     private val voteBallots = HashMap<String, GameMode>()
     private var pvpKills = 0
     private var pvpStreak = 0   // v8.14 killing spree (kills in a row)
-    private var currentMap = ArenaMap.GRAVEYARD   // v8.14 playable arena map
+    private var currentMap = ArenaMap.THE_HULL   // v9.73: The Hull is the starting map
     private var musicCheckT958 = 0f   // v9.58: periodic music/map agreement check
     private val roomKills = LinkedHashMap<String, Int>()   // v8.14 kills per player in current match
     private var topPlayerId = ""   // v8.14 leader (first to reach highest kill count >= 1 keeps lead on ties)
@@ -5401,7 +5401,7 @@ class GameView(context: Context) : View(context) {
         voteBallots.clear()
         resetMatchScores()   // v8.14
         val pool = GameModeRules.mapsFor(m)
-        val nextMap = if (currentMap in pool) currentMap else (pool.firstOrNull() ?: ArenaMap.GRAVEYARD)
+        val nextMap = if (currentMap in pool) currentMap else if (ArenaMap.THE_HULL in pool) ArenaMap.THE_HULL else (pool.firstOrNull() ?: ArenaMap.THE_HULL)   // v9.73: fall back to The Hull
         if (nextMap != currentMap) {
             applyArenaMap(nextMap)
             if (state == GameState.ARENA) { respawnPlayer(); deathWeakT = 0f }
@@ -8779,7 +8779,14 @@ class GameView(context: Context) : View(context) {
         }
         sparseProps964 = placed.sortedBy { it.y }
     }
-    init { refreshSparseProps964() }   // starting map (Graveyard) before any applyArenaMap
+    init {   // v9.73: starting map is The Hull — load its obstacle grids (applyArenaMap can't run yet: lists it clears are declared later)
+        val (hullSolid973, hullBlock973) = NewMaps.grids(ArenaMap.THE_HULL)
+        for (ty in 0 until MAP_H) for (tx in 0 until MAP_W) {
+            solid[ty][tx] = hullSolid973[ty][tx]
+            scBlock[ty][tx] = hullBlock973[ty][tx]
+        }
+        refreshSparseProps964()
+    }
 
     /** v8.15: swap collision/obstacle grids & clear transient projectiles/monsters for the active ArenaMap. */
     private fun applyArenaMap(m: ArenaMap) {

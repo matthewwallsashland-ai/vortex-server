@@ -1454,3 +1454,64 @@ level x 3,000 x 2^floor((level - 1) / 20). Levels 1-20 use the old cost,
 Lv20->21 is 60,000 XP, Lv21->22 is 126,000, Lv40->41 is 240,000, and
 Lv41->42 is 492,000). Existing heroes keep their level and banked XP; the
 HUD progress bar/text uses the new requirement immediately.
+
+## v9.71 — Monsters scale in every stat
+Matthew hit a 1000 killing spree and got bored: attack capped past Lv20,
+AC gains cancelled out, damage square-rooted past Lv30. Now every monster
+stat grows per level past Lv5 (Lv1-5 unchanged, early game stays easy),
+all capped so extreme levels stay dangerous, not impossible: HP and
+damage +1% per level (cap +100%), accuracy +1 per 5 levels (cap +10),
+armor class +1 per 6 levels (cap +8), move speed +0.6% per level
+(cap +60%), attack rate up to ~50% faster, bites crit on 19/18/17/16
+as levels rise (x1.5 damage, CRIT! popup), toughness cuts damage taken
+up to 40%, HP regen up to 1% max HP/s, and magic defense grows too
+(cap 24 -> 30). Enemy spell accuracy now uses the full scaled attack.
+Example Shard Crawler: Lv20 HP95 dmg16 atk+13 AC15; Lv50 HP329 dmg44
+atk+23 AC23; Lv100 HP1321 dmg85 atk+24 AC29, crits on 16+, 38% damage
+cut, 0.95%/s regen. A 1000 spree (+200 monster levels) is lethal again.
+
+## v9.70 — Forge artifacts
+Raw shards can now forge named artifacts in MENU > ARMORY > ARTIFACT:
+one artifact weapon and one artifact armor for each of the 20 shard
+affinities (40 total, e.g. Pyreheart, Blade of the First Ember and
+the Aegis of the Fallen Star). Forging costs 3 matching shards plus
+1,000 coins; Unbound shards count for any affinity and matching
+shards are spent first. You can own many artifacts but attune only
+one artifact weapon and one artifact armor at a time (a first forge
+auto-attunes into an empty slot). An attuned artifact gives its
+affinity's infusion effect at double strength and stacks with a
+normal shard infusion. Artifacts are permanent, saved with your
+hero, and are not tradable.
+
+## v9.72 — Six new maps
+Six new PvM/PvP/FFA arenas join the map vote (13 PvM maps now; the vote
+card uses a denser button grid so all 13 fit): The Hull (the survivors'
+ship-hull base on the Rimward Shelf — warm wood deck, bulkheads and mess
+tables; shard crawlers, scrap hounds and cultists), Crystal Caverns
+(glowing shard caves; crystal crawlers and hounds), Blood Mire (poison
+swamp of red pools; plague bearers, swamp lurkers and a vampire), Sky
+Ruins (floating islands and broken colonnades; grave crows, gargoyles
+and a nightmare unicorn), Ember Depths (lava caves beneath the Scar;
+ember imps, cinder hounds and magma brutes), and Frost King's Tomb
+(undead ice crypt; skeletons, ice wraiths and a frost giant). Each map
+has its own painted floor (tinted variants of existing floor art with
+themed overlays), its own synthesized 32-second music loop (ship hum
+and creaks, glassy chimes, swamp frogs, airy harp, forge rumble, cold
+choir and bells), 10 solid themed props, mirror-symmetric obstacle
+layouts, a themed monster roster borrowed Scar-style so no existing
+map loses its monsters, and a themed boss pool from existing bosses
+(e.g. Mire Hydra / Fungal Colossus / Vampire Lord in the Mire; Rime
+Queen / Glacier Dragon / Lich in the Tomb). New-map loot matches the
+other new maps (1.75x). Map ordinals are append-only, so saves and
+votes stay valid; an older client in a room that votes a new map falls
+back to the Graveyard instead of crashing (update to play the new maps
+together). The Hull is a fighting arena with a hub feel — no NPC crew
+yet.
+
+## v9.73 — The Hull is the starting map
+The game now starts on The Hull instead of the Graveyard: new heroes
+enter the arena on the Hull deck (its floor, obstacle grids, solid
+props and ship-hum music from the first frame), switching back to a
+PvM/PvP/FFA mode from Invasion lands on The Hull, and unknown or
+empty map fallbacks resolve to The Hull. Map votes still move you
+anywhere, and a voted map stays until the next vote or mode switch.

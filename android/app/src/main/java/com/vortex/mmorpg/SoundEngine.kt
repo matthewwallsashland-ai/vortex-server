@@ -36,7 +36,7 @@ class SoundEngine(private val context: Context) {
     private val sounds = HashMap<String, Int>()
     private var musicPlayer: MediaPlayer? = null
     private var musicRes = 0   // v9.56: track currently loaded
-    private var musicMap = ArenaMap.GRAVEYARD   // v9.56: last arena asked for
+    private var musicMap = ArenaMap.THE_HULL   // v9.73: starting arena
     /** v9.58: which arena's track should be playing. */
     fun currentMusicMap(): ArenaMap = musicMap
     /** v9.58: true if the loaded track is not this arena's. */
@@ -118,7 +118,7 @@ class SoundEngine(private val context: Context) {
     }
 
     /** Start (or switch to) the arena's music loop. */
-    fun startMusic(map: ArenaMap = ArenaMap.GRAVEYARD) {
+    fun startMusic(map: ArenaMap = ArenaMap.THE_HULL) {
         musicMap = map
         if (!musicOn) return
         val res = musicFor(map)
@@ -148,7 +148,7 @@ class SoundEngine(private val context: Context) {
     }
 
     /** Start both loops (music + wind). */
-    fun startAmbience(map: ArenaMap = ArenaMap.GRAVEYARD) {
+    fun startAmbience(map: ArenaMap = ArenaMap.THE_HULL) {
         startMusic(map)
         startWind()
     }
