@@ -1515,3 +1515,12 @@ props and ship-hum music from the first frame), switching back to a
 PvM/PvP/FFA mode from Invasion lands on The Hull, and unknown or
 empty map fallbacks resolve to The Hull. Map votes still move you
 anywhere, and a voted map stays until the next vote or mode switch.
+
+## v9.74 — Gear organized by rarity
+Owned weapons and armor are now organized by rarity everywhere they are
+listed: Satchel BLADES and ARMOR tabs, and the Armory Forge/Enchant
+lists. Legendary gear sits at the top, then Epic, Rare, Uncommon and
+Common; inside each rarity group equipped copies come first, then
+higher forge level and more rolled affixes. The Satchel header notes
+"by rarity". (Trade's gear picker already sorted this way; shop/crate
+catalogs have no rolled rarity, so they keep their catalog order.)

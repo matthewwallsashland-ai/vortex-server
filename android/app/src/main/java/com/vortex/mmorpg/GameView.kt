@@ -3360,14 +3360,23 @@ class GameView(context: Context) : View(context) {
         if (g.affixes.isEmpty()) "No bonus rolls" else g.affixes.joinToString(", ") { GearLootRules.affixText(g.isWeapon, it.first, it.second) }
 
     // ---- v8.38 instance lists and cards ----
+    /** v9.74: owned gear organized by rarity, Legendary first; equipped
+     *  copies lead their rarity group, then forge level and affix count. */
+    private fun giRarityOrder974(): Comparator<GearInstance> =
+        compareByDescending<GearInstance> { it.rarity }
+            .thenByDescending { giIsEquipped(it) }
+            .thenByDescending { it.level }
+            .thenByDescending { it.affixes.size }
+            .thenBy { it.itemName }
+            .thenBy { it.id }
     private fun giWeaponRows(): List<GearInstance> =
-        gearInst.filter { it.isWeapon }.sortedWith(compareByDescending<GearInstance> { giIsEquipped(it) }.thenBy { Weapon.values().indexOfFirst { w -> w.name == it.itemName } }.thenByDescending { it.rarity }.thenBy { it.id })
+        gearInst.filter { it.isWeapon }.sortedWith(giRarityOrder974())
     private fun giArmorSlotMatches(g: GearInstance): Boolean {
         val a = giArmorOf(g) ?: return false
         return a.slot.ordinal == armorPick
     }
     private fun giArmorRows(): List<GearInstance> =
-        gearInst.filter { !it.isWeapon && giArmorSlotMatches(it) }.sortedWith(compareByDescending<GearInstance> { giIsEquipped(it) }.thenByDescending { it.rarity }.thenBy { it.id })
+        gearInst.filter { !it.isWeapon && giArmorSlotMatches(it) }.sortedWith(giRarityOrder974())
     private fun giEnchText(g: GearInstance) = g.enchants.mapNotNull { EnchantRules.parse(it) }.joinToString(", ") { enchLabel(it.first, it.second) }
 
     private fun giCard(id: Int, u: Float): MCard? {
@@ -14492,7 +14501,7 @@ class GameView(context: Context) : View(context) {
         // v8.38: every owned copy, weapons first.
         val l = ArrayList<Any>()
         l.addAll(giWeaponRows())
-        l.addAll(gearInst.filter { !it.isWeapon }.sortedBy { it.id })
+        l.addAll(gearInst.filter { !it.isWeapon }.sortedWith(giRarityOrder974()))   // v9.74: armor by rarity too (Forge/Enchant lists)
         return l
     }
     /** v8.38: the instance behind an "I:<id>" key, or null for an old type key. */
@@ -32892,7 +32901,7 @@ class GameView(context: Context) : View(context) {
             // equip it. Coins at the top, WEAPONS/ARMOR
             // sub-tabs, then only what you own.
             canvas.drawText(
-                if (backpackTab == 4) "$coins coins · Runes ${runes.size}/${RuneRules.BAG_MAX} · Dust $runeDust" + (if (runePowerPm() < RuneForgeRules.POWER_FULL) " · Power ${runePowerPm() / 10}%" else "") else if (backpackTab == 0) "$coins coins · WEAPONS " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS else if (backpackTab == 1) "$coins coins · ARMOR " + giCount(false) + "/" + GearLootRules.BAG_ARMOR else "$coins coins",
+                if (backpackTab == 4) "$coins coins · Runes ${runes.size}/${RuneRules.BAG_MAX} · Dust $runeDust" + (if (runePowerPm() < RuneForgeRules.POWER_FULL) " · Power ${runePowerPm() / 10}%" else "") else if (backpackTab == 0) "$coins coins · WEAPONS " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · by rarity" else if (backpackTab == 1) "$coins coins · ARMOR " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · by rarity" else "$coins coins",
                 w / 2f, p.top + 92f, subPaint
             )
             val bpLabels = backpackTabLabels()
