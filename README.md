@@ -1507,3 +1507,19 @@ votes stay valid; an older client in a room that votes a new map falls
 back to the Graveyard instead of crashing (update to play the new maps
 together). The Hull is a fighting arena with a hub feel — no NPC crew
 yet.
+
+## v9.78 — World Bosses (every PvM map)
+Every ~15 minutes one of 13 world bosses awakens on its themed PvM map
+(never Invasion): Grave Sovereign (Graveyard), Thorn Emperor (Dark
+Forest), Cinder Maw (Ashen Wastes), Rime Behemoth (Frozen Hollow),
+Drowned God (Sunken Ruins), Manor Devourer (Haunted Manor), Hollow King
+(The Scar), The Hullbreaker (The Hull), Crystal Colossus (Crystal
+Caverns), Mire Mother (Blood Mire), Sky Tyrant (Sky Ruins), Pyre God
+(Ember Depths), Frost King (Frost King's Tomb). A banner + chat alert
+names the map and a travel vote starts. Huge HP scaling with player
+count, enrage phases, top-screen health bar, and a unique kit per boss:
+its own movement, attacks, spells/skills and defense, with new terrifying
+painted art. Rewards are by contribution — damage dealt AND healing done
+are tracked per player (host-authoritative online; ally healing counts
+x4, self-healing x1.5), more contribution means a better tier (S/A/B/C/D)
+of raw shards, Essence, Shard Dust, coins, XP and high-rarity gear.

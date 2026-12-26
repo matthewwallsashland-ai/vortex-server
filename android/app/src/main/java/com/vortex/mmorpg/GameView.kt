@@ -4012,6 +4012,9 @@ class GameView(context: Context) : View(context) {
         // v7.57 undead state (looks travel to guests as u1..u4 / mx).
         var hpMax = 0            // 0 = type.maxHp (the Lich scales with guests)
         var regenAcc971 = 0f     // v9.71 fractional HP regen
+        var wb978 = 0            // v9.78 world boss id (0 = not a world boss)
+        var wbSpecCd978 = 6f; var wbMoveCd978 = 5f; var wbCycle978 = 0
+        var wbShieldT978 = 0f; var wbShieldHp978 = 0; var wbPhase978 = 0; var wbOrbit978 = 0f
     var lvl = 0              // v7.58 its own level (0 = its type's, -1 = an older host didn't say)
         var castT = 0f           // a telegraphed cast winding up
         var castKind = 0         // 1 wail, 2 smash, 3 frost nova
@@ -5646,6 +5649,10 @@ class GameView(context: Context) : View(context) {
                 if (netHost()) checkMapVoteOutcome(false)
             }
             "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel", "tr_ack", "tr_done" -> tradeRecv(fromId, o)   // v9.39 ack ops
+            "wb_alert" -> wbAlert978(o.optInt("id", 0), false)   // v9.78
+            "wb_heal" -> if (netHost()) wbAddHealPoints978(fromId, o.optDouble("pts", 0.0), o.optInt("amt", 0))
+            "wb_reward" -> wbRewardRecv978(o)
+            "wb_end" -> { wbId978 = 0; wbSpawned978 = false }
             "map_go" -> {
                 startNextMatch(GameModeRules.mapByOrdinal(o.optInt("map", 0)))
             }
@@ -13557,9 +13564,329 @@ class GameView(context: Context) : View(context) {
         }
     }
 
+    // ==================== v9.78 WORLD BOSSES ====================
+    private var wbTimer978 = WorldBoss978.SPAWN_EVERY
+    private var wbId978 = 0
+    private var wbSpawned978 = false
+    private var wbHpFrac978 = 1f
+    private var wbBannerT978 = 0f
+    private var wbSuppressHeal978 = false
+    private val wbDmg978 = HashMap<String, Double>()
+    private val wbHealPts978 = HashMap<String, Double>()
+    private val wbHealAmt978 = HashMap<String, Int>()
+    private var wbPendingHealPts978 = 0.0
+    private var wbPendingHealAmt978 = 0
+    private var wbHealSendT978 = 0f
+
+    private fun wbMyId978() = online.myId.ifEmpty { "solo" }
+    private fun wbPoints978(id: String) = (wbDmg978[id] ?: 0.0) + (wbHealPts978[id] ?: 0.0)
+    private fun wbMyShare978(): Int {
+        val total = (wbDmg978.keys + wbHealPts978.keys).sumOf { wbPoints978(it) }
+        return if (total <= 0.0) 0 else (wbPoints978(wbMyId978()) * 100.0 / total).toInt()
+    }
+
+    private fun wbAlert978(id: Int, startVote: Boolean) {
+        val def = WorldBoss978.def(id) ?: return
+        if (wbId978 == id && wbBannerT978 > 0f) return
+        wbId978 = id; wbSpawned978 = false; wbHpFrac978 = 1f; wbBannerT978 = 6f
+        wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        addChat("⚠ WORLD BOSS: " + def.name + " has awakened on " + def.map.label + "! Travel there and fight together — rewards by damage AND healing!", def.color)
+        addChat(def.name + " — " + def.movement + " · " + def.spell + " · " + def.skill + " · " + def.defense, Color.WHITE)
+        sound.play("howl", 1f, 0.5f); sound.play("thunder", 0.9f, 0.7f)
+        if (startVote && currentMap != def.map) {
+            if (netOnline() && remotes.isNotEmpty()) castMapVote(def.map)
+            else addChat("Vote to travel: MENU > COUNCIL > MAP VOTE → " + def.map.label, Color.rgb(0xF2, 0xCC, 0x33))
+        }
+    }
+
+    private fun wbTick978(dt: Float) {
+        if (wbBannerT978 > 0f) wbBannerT978 -= dt
+        // Guests report healing contribution to the host (damage is host-applied already).
+        if (netMirror() && wbPendingHealPts978 > 0.0) {
+            wbHealSendT978 -= dt
+            if (wbHealSendT978 <= 0f) {
+                wbHealSendT978 = 2f
+                gmSend(JSONObject().put("op", "wb_heal").put("pts", wbPendingHealPts978).put("amt", wbPendingHealAmt978))
+                wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
+            }
+        }
+        if (netMirror()) return
+        if (gameMode != GameMode.PVM || state != GameState.ARENA) return
+        if (wbId978 == 0) {
+            wbTimer978 -= dt
+            if (wbTimer978 <= 0f) {
+                val def = WorldBoss978.DEFS[Random.nextInt(WorldBoss978.DEFS.size)]
+                if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_alert").put("id", def.id))
+                wbAlert978(def.id, true)
+            }
+            return
+        }
+        val def = WorldBoss978.def(wbId978) ?: run { wbId978 = 0; return }
+        val boss = crawlers.firstOrNull { it.wb978 == wbId978 && it.hp > 0 }
+        if (boss == null) {
+            wbSpawned978 = false
+            if (currentMap == def.map) wbSpawn978(def)
+            return
+        }
+        wbSpawned978 = true
+        wbHpFrac978 = (boss.hp.toFloat() / max(1, mhp(boss))).coerceIn(0.01f, 1f)
+        wbBossTick978(boss, def, dt)
+    }
+
+    private fun wbSpawn978(def: WorldBoss978.Def) {
+        val type = runCatching { MonsterType.valueOf(def.baseType) }.getOrNull() ?: return
+        val players = if (netOnline()) remotes.size + 1 else 1
+        val (sx, sy) = randomSpawn()
+        val c = spawnCrawler(type, sx, sy, WorldBoss978.bossLevel(medianHeroLevel()))
+        c.wb978 = def.id
+        c.hpMax = WorldBoss978.maxHp(medianHeroLevel(), players)
+        c.hp = max(1, (c.hpMax * wbHpFrac978).toInt())
+        c.aggroed = true; c.spawnX = c.x; c.spawnY = c.y
+        c.wbSpecCd978 = 6f; c.wbMoveCd978 = 5f; c.wbPhase978 = 0
+        if (def.id == 3) c.wbShieldHp978 = c.hpMax / 12
+        wbSpawned978 = true
+        addChat("⚠ " + def.name + " is here on " + def.map.label + "! HP " + c.hp + " — good luck, heroes!", def.color)
+        floatTexts.add(FloatText(c.x, c.y - 140f, def.name, 2.6f, def.color, true))
+        spawnRing(c.x, c.y, def.color, 320f, 1f)
+        spawnBurst(c.x, c.y, def.color, 40, 420f, 7f, 0.8f)
+        sound.play("howl", 1f, 0.45f)
+    }
+
+    private fun wbHeroes978(): List<Triple<String, Float, Float>> {
+        val out = ArrayList<Triple<String, Float, Float>>()
+        if (state == GameState.ARENA && !dead) out.add(Triple(wbMyId978(), hx, hz))
+        for (r in remotes.values) if (r.area == "arena" && r.placed && !r.dead) out.add(Triple(r.id, r.tx, r.ty))
+        return out
+    }
+
+    private fun wbHurt978(c: Crawler, id: String, raw: Int, slow: Float = 0f, held: Float = 0f) {
+        if (id == wbMyId978()) {
+            if (slow > 0f) slowedT = max(slowedT, slow)
+            if (held > 0f && !dexSave(13)) heldT = max(heldT, held)
+            hurtHero(raw, c, HIT_AREA)
+            heroFlash = time
+            if (heroHp <= 0) { heroHp = 0; heroDies() }
+        } else {
+            val h = netHurtFor(id)
+            h.getJSONArray("h").put(JSONArray().put(mlvDmg(raw, c)).put(HIT_AREA).put(c.nid).put(0))
+            if (slow > 0f) h.put("slow", r1(max(slow, h.optDouble("slow", 0.0).toFloat())))
+            if (held > 0f) h.put("held", r1(max(held, h.optDouble("held", 0.0).toFloat())))
+        }
+    }
+
+    private fun wbBossTick978(c: Crawler, def: WorldBoss978.Def, dt: Float) {
+        val frac = c.hp.toFloat() / max(1, mhp(c))
+        val phase = when { frac <= 0.33f -> 2; frac <= 0.66f -> 1; else -> 0 }
+        if (phase > c.wbPhase978) {
+            c.wbPhase978 = phase
+            c.speedBoostT = 999f
+            addChat("🔥 " + def.name + (if (phase == 1) " is ENRAGED!" else " is FURIOUS — finish it!"), def.color)
+            floatTexts.add(FloatText(c.x, c.y - 150f, if (phase == 1) "ENRAGED!" else "FURIOUS!", 2f, def.color, true))
+            spawnRing(c.x, c.y, def.color, 380f, 0.9f)
+            sound.play("howl", 1f, 0.6f)
+        }
+        // Defenses tick
+        if (c.wbShieldT978 > 0f) c.wbShieldT978 -= dt
+        when (def.id) {
+            1, 6, 7, 9, 11, 12 -> if (c.wbShieldT978 <= -14f) { c.wbShieldT978 = 5f; floatTexts.add(FloatText(c.x, c.y - 130f, def.defense.substringBefore(":").uppercase(), 1.4f, def.color, true)) }
+            3 -> if (c.wbShieldHp978 <= 0 && c.wbShieldT978 <= -20f) { c.wbShieldHp978 = mhp(c) / 12; c.wbShieldT978 = 0f; floatTexts.add(FloatText(c.x, c.y - 130f, "ICE SHIELD", 1.4f, def.color, true)) }
+            4 -> { val regen = max(1, (mhp(c) * (0.002f + 0.002f * c.wbPhase978) * dt).toInt()); if (c.hp < mhp(c)) c.hp = min(mhp(c), c.hp + regen) }
+        }
+        if (c.wbOrbit978 > 0f) {   // Sky Tyrant orbit movement
+            c.wbOrbit978 -= dt
+            val heroes = wbHeroes978()
+            if (heroes.isNotEmpty()) {
+                val t = heroes.minByOrNull { dist2(it.second, it.third, c.x, c.y) }!!
+                val ang = atan2(c.y - t.third, c.x - t.second) + dt * 1.5f
+                c.x = t.second + cos(ang) * 330f; c.y = t.third + sin(ang) * 330f
+                val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy
+            }
+        }
+        // Movement kit
+        c.wbMoveCd978 -= dt
+        if (c.wbMoveCd978 <= 0f) {
+            c.wbMoveCd978 = max(4f, 8f - c.wbPhase978 * 1.5f)
+            wbMove978(c, def)
+        }
+        // Attack / spell / skill rotation
+        c.wbSpecCd978 -= dt
+        if (c.wbSpecCd978 <= 0f) {
+            c.wbSpecCd978 = max(3.5f, 7f - c.wbPhase978 * 1.2f)
+            wbSpecial978(c, def, c.wbCycle978 % 3)
+            c.wbCycle978++
+        }
+    }
+
+    private fun wbMove978(c: Crawler, def: WorldBoss978.Def) {
+        val heroes = wbHeroes978(); if (heroes.isEmpty()) return
+        spawnBurst(c.x, c.y, def.color, 22, 320f, 6f, 0.6f)
+        when (def.id) {
+            1 -> { val t = heroes.maxByOrNull { dist2(it.second, it.third, c.x, c.y) }!!; c.x = t.second + 90f; c.y = t.third }
+            2 -> { val t = heroes.random(); c.x += (t.second - c.x) * 0.75f; c.y += (t.third - c.y) * 0.75f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 220f * 220f) wbHurt978(c, h.first, c.type.dmg) }
+            3 -> { val t = heroes.random(); c.x = t.second - 80f; c.y = t.third + 40f }
+            4 -> { val t = heroes.random(); c.x = t.second + 110f; c.y = t.third + 60f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 240f * 240f) wbHurt978(c, h.first, c.type.dmg, slow = 2f) }
+            5 -> c.wbOrbit978 = 3.5f
+            7, 8, 12 -> { val t = heroes.random(); c.x = t.second + 95f; c.y = t.third - 30f }
+            9, 11 -> { val t = heroes.random(); c.x += (t.second - c.x) * 0.8f; c.y += (t.third - c.y) * 0.8f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 230f * 230f) wbHurt978(c, h.first, c.type.dmg) }
+            10 -> { val t = heroes.random(); c.x += (t.second - c.x) * 0.7f; c.y += (t.third - c.y) * 0.7f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 240f * 240f) wbHurt978(c, h.first, c.type.dmg, slow = 2.5f) }
+            13 -> { val t = heroes.random(); c.x = t.second; c.y = t.third - 70f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 270f * 270f) wbHurt978(c, h.first, c.type.dmg * 3 / 2) }
+            6 -> { val t = heroes.random(); c.x = t.second; c.y = t.third - 60f
+                   for (h in heroes) if (dist2(h.second, h.third, c.x, c.y) < 260f * 260f) wbHurt978(c, h.first, c.type.dmg * 3 / 2) }
+        }
+        val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy
+        c.aggroed = true
+        spawnRing(c.x, c.y, def.color, 260f, 0.7f)
+        floatTexts.add(FloatText(c.x, c.y - 130f, def.movement.substringBefore(":"), 1.2f, def.color, false))
+    }
+
+    private fun wbSpecial978(c: Crawler, def: WorldBoss978.Def, kind: Int) {
+        val heroes = wbHeroes978(); if (heroes.isEmpty()) return
+        val label = when (kind) { 0 -> def.attack; 1 -> def.spell; else -> def.skill }
+        floatTexts.add(FloatText(c.x, c.y - 140f, label.substringBefore(":").uppercase() + "!", 1.6f, def.color, true))
+        spawnRing(c.x, c.y, def.color, 300f, 0.8f)
+        sound.play("cast", 0.9f)
+        when (kind) {
+            0 -> for (h in heroes) {   // attack volley at every hero
+                val dx = h.second - c.x; val dy = h.third - c.y; val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                fireballs.add(Fireball(c.x, c.y - 30f, dx / d * 520f, dy / d * 520f, 2.2f, c.type.dmg * 2, def.color, false, c))
+            }
+            1 -> for (h in heroes) {   // spell: strike every hero, themed status
+                spawnBurst(h.second, h.third, def.color, 18, 300f, 6f, 0.6f)
+                val slow = if (def.id in intArrayOf(1, 3, 4, 8, 10, 11, 12)) 2.5f else 0f
+                wbHurt978(c, h.first, c.type.dmg * 2, slow = slow)
+            }
+            else -> for (h in heroes) {   // skill: shockwave around the boss
+                if (dist2(h.second, h.third, c.x, c.y) < 430f * 430f) {
+                    val held = if (def.id in intArrayOf(3, 4, 7, 8, 12)) 1.2f else 0f
+                    val slow = if (def.id in intArrayOf(1, 5, 11)) 2f else 0f
+                    wbHurt978(c, h.first, c.type.dmg * 5 / 2, slow = slow, held = held)
+                }
+            }
+        }
+    }
+
+    /** Unique defense per world boss; returns damage that gets through. */
+    private fun wbDefense978(c: Crawler, dmg: Int): Int {
+        var out = dmg
+        when (c.wb978) {
+            1, 7, 9, 11, 12 -> if (c.wbShieldT978 > 0f) out = max(1, dmg * 30 / 100)
+            8 -> out = max(1, dmg * 50 / 100)
+            10 -> out = max(1, dmg * 60 / 100)
+            13 -> { out = max(1, dmg * 55 / 100)
+                   if (Random.nextFloat() < 0.3f) wbHurt978(c, netHitFrom.ifEmpty { wbMyId978() }, max(1, c.type.dmg / 2)) }
+            2 -> { out = max(1, dmg * (if (c.wbPhase978 >= 1) 70 else 85) / 100)
+                   if (Random.nextFloat() < 0.35f) wbHurt978(c, netHitFrom.ifEmpty { wbMyId978() }, max(1, c.type.dmg / 2)) }
+            3 -> if (c.wbShieldHp978 > 0) { val absorbed = min(c.wbShieldHp978, dmg); c.wbShieldHp978 -= absorbed; out = dmg - absorbed
+                   if (c.wbShieldHp978 <= 0) { c.wbShieldT978 = -0.01f; floatTexts.add(FloatText(c.x, c.y - 130f, "ICE SHIELD SHATTERED!", 1.4f, Color.rgb(0x7F, 0xDB, 0xFF), true)) } }
+            5 -> if (c.wbOrbit978 > 0f) out = max(1, dmg * 40 / 100)
+            6 -> if (c.wbShieldT978 > 0f) { out = max(1, dmg * 25 / 100)
+                   if (Random.nextFloat() < 0.3f) wbHurt978(c, netHitFrom.ifEmpty { wbMyId978() }, max(1, c.type.dmg / 2)) }
+        }
+        return out
+    }
+
+    private fun wbRecordDamage978(c: Crawler, dmg: Int) {
+        if (netMirror()) return
+        val id = netHitFrom.ifEmpty { wbMyId978() }
+        wbDmg978[id] = (wbDmg978[id] ?: 0.0) + min(dmg, max(0, c.hp)).toDouble()
+    }
+
+    private fun wbRecordHeal978(amount: Int, ally: Boolean) {
+        if (amount <= 0 || wbId978 == 0) return
+        val def = WorldBoss978.def(wbId978) ?: return
+        if (currentMap != def.map || state != GameState.ARENA) return
+        val pts = amount * (if (ally) WorldBoss978.HEAL_ALLY_WEIGHT else WorldBoss978.HEAL_SELF_WEIGHT)
+        if (netMirror()) { wbPendingHealPts978 += pts; wbPendingHealAmt978 += amount }
+        else wbAddHealPoints978(wbMyId978(), pts, amount)
+    }
+
+    private fun wbAddHealPoints978(id: String, pts: Double, amt: Int) {
+        if (id.isEmpty() || pts <= 0.0) return
+        wbHealPts978[id] = (wbHealPts978[id] ?: 0.0) + pts.coerceAtMost(10_000_000.0)
+        wbHealAmt978[id] = (wbHealAmt978[id] ?: 0) + amt.coerceIn(0, 10_000_000)
+    }
+
+    private fun wbOnDeath978(c: Crawler) {
+        val def = WorldBoss978.def(c.wb978) ?: return
+        // Flush any guest healing still in flight is impossible; host table is final.
+        val ids = (wbDmg978.keys + wbHealPts978.keys).filter { wbPoints978(it) > 0.0 }
+            .sortedByDescending { wbPoints978(it) }
+        val total = ids.sumOf { wbPoints978(it) }.coerceAtLeast(1.0)
+        addChat("🏆 " + def.name + " HAS FALLEN on " + def.map.label + "! Contribution rewards:", def.color)
+        ids.forEachIndexed { rank, id ->
+            val share = wbPoints978(id) / total
+            val r = WorldBoss978.reward(share, rank, medianHeroLevel())
+            val dmg = (wbDmg978[id] ?: 0.0).toInt(); val heal = wbHealAmt978[id] ?: 0
+            addChat("  #" + (rank + 1) + " " + nameOfPlayer(id) + " — " + (share * 100).toInt() + "% (dmg " + dmg + ", healed " + heal + ") → Tier " + r.tier, Color.WHITE)
+            if (id == wbMyId978()) wbGrant978(def, r, share, rank, dmg, heal)
+            else gmSend(JSONObject().put("op", "wb_reward").put("to", id).put("def", def.id)
+                .put("tier", r.tier).put("shards", r.shards).put("essence", r.essence).put("dust", r.dust)
+                .put("coins", r.coins).put("xp", r.xp).put("gear", r.gear).put("gtier", r.gearTier)
+                .put("share", (share * 100).toInt()).put("rank", rank).put("dmg", dmg).put("heal", heal))
+        }
+        if (ids.isEmpty()) addChat("  No contribution recorded — no rewards.", Color.WHITE)
+        if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_end"))
+        wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f
+        wbTimer978 = WorldBoss978.SPAWN_EVERY
+        wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        sound.play("levelup", 1f)
+    }
+
+    private fun wbRewardRecv978(o: JSONObject) {
+        if (o.optString("to") != online.myId) return
+        val def = WorldBoss978.def(o.optInt("def", 0)) ?: return
+        val r = WorldBoss978.Reward(o.optString("tier", "D"), o.optInt("shards", 1), o.optInt("essence", 0),
+            o.optInt("dust", 0), o.optInt("coins", 0), o.optInt("xp", 0), o.optInt("gear", 0), o.optInt("gtier", 1))
+        wbGrant978(def, r, o.optInt("share", 0) / 100.0, o.optInt("rank", 9), o.optInt("dmg", 0), o.optInt("heal", 0))
+        wbId978 = 0; wbSpawned978 = false
+    }
+
+    private fun wbGrant978(def: WorldBoss978.Def, r: WorldBoss978.Reward, share: Double, rank: Int, dmg: Int, heal: Int) {
+        coins += r.coins
+        essence976 += r.essence
+        shardDust976 += r.dust
+        val gotShards = ArrayList<String>()
+        repeat(r.shards) {
+            val aff = if (it == 0) def.affinity else Shards925.roll().name
+            shardCounts925[aff] = shardCount925(aff) + 1; gotShards.add(aff)
+        }
+        addXp(r.xp)
+        repeat(r.gear) { j -> dropGear(hx - 50f + j * 50f, hz + 30f, force = true, bonus = 3, baseLv = level, tier = r.gearTier) }
+        addChat("🏆 World Boss Tier " + r.tier + " (rank #" + (rank + 1) + ", " + (share * 100).toInt() + "% — dmg " + dmg + ", healed " + heal + "): +" +
+            r.coins + "c, +" + r.xp + " XP, shards " + gotShards.joinToString("/") + ", +" + r.essence + " Essence, +" + r.dust + " Shard Dust, " + r.gear + " gear drops!", def.color)
+        floatTexts.add(FloatText(hx, hz - 130f, "WORLD BOSS TIER " + r.tier + "!", 2.6f, def.color, true))
+        spawnBurst(hx, hz, def.color, 36, 380f, 7f, 0.9f)
+        spawnRing(hx, hz, def.color, 300f, 1f)
+        saveGear()
+    }
+
+    private fun drawWb978(canvas: Canvas, w: Float, h: Float) {
+        val def = WorldBoss978.def(wbId978) ?: return
+        paint.shader = null; paint.style = Paint.Style.FILL
+        if (wbBannerT978 > 0f) {
+            val a = (wbBannerT978 / 6f).coerceIn(0f, 1f)
+            paint.color = Color.argb((170 * a).toInt(), 0, 0, 0)
+            canvas.drawRect(0f, h * 0.20f, w, h * 0.20f + 150f, paint)
+            bannerPaint.textSize = (min(w, h) * 0.055f).coerceIn(34f, 72f)
+            bannerPaint.color = def.color
+            canvas.drawText("⚠ WORLD BOSS ⚠", w / 2f, h * 0.20f + 58f, bannerPaint)
+            bannerPaint.textSize = (min(w, h) * 0.045f).coerceIn(28f, 58f)
+            bannerPaint.color = Color.WHITE
+            canvas.drawText(def.name + " — " + def.map.label, w / 2f, h * 0.20f + 118f, bannerPaint)
+        } else if (currentMap != def.map) {
+            pointerPaint.textSize = 26f; pointerPaint.color = def.color
+            canvas.drawText("⚠ " + def.name + " is on " + def.map.label + " — vote to travel!", w / 2f, 108f, pointerPaint)
+        }
+    }
+
     /** The Lich's big bar at the top, and an arrow when it is off screen. */
     private fun drawBossBar(canvas: Canvas, w: Float, h: Float) {
-        val b = crawlers.firstOrNull { isAnyBoss(it.type.name) && it.hp > 0 } ?: return   // v7.65 any of the five
+        val b = crawlers.firstOrNull { it.wb978 > 0 && it.hp > 0 } ?: crawlers.firstOrNull { isAnyBoss(it.type.name) && it.hp > 0 } ?: return   // v9.78 world boss bar first
         val pl = b.type == MonsterType.THORNMAW   // v7.63
         val bc = bossColor(b)
         val mx = max(mhp(b), b.hp).coerceAtLeast(1)
@@ -13580,7 +13907,9 @@ class GameView(context: Context) : View(context) {
         canvas.drawRoundRect(RectF(left, top, left + bw, top + 34f), 8f, 8f, paint)
         paint.style = Paint.Style.FILL
         HudUiArt.drawBossFrame(canvas, left - 6f, top - 6f, left + bw + 6f, top + 40f)   // v8.33 gilded boss frame
-        canvas.drawText(bossTitle(b, mx) + "  " + BossTier.label(lvOf(b)) + " · Lv" + lvOf(b) + "   " + b.hp.coerceAtLeast(0) + " / " + mx, w / 2f, top + 27f, bossPaint)
+        val wbDef978 = if (b.wb978 > 0) WorldBoss978.def(b.wb978) else null
+        canvas.drawText((wbDef978?.name ?: bossTitle(b, mx)) + "  " + BossTier.label(lvOf(b)) + " · Lv" + lvOf(b) + "   " + b.hp.coerceAtLeast(0) + " / " + mx, w / 2f, top + 27f, bossPaint)
+        if (wbDef978 != null) { pointerPaint.textSize = 24f; pointerPaint.color = wbDef978.color; canvas.drawText("WORLD BOSS · " + wbDef978.map.label + " · your contribution " + wbMyShare978() + "%", w / 2f, top + 72f, pointerPaint) }   // v9.78
     }
 
     // ==================== v7.83 the shout-out and the boss pointer ====================
@@ -23660,7 +23989,7 @@ class GameView(context: Context) : View(context) {
         val before = heroHp
         heroHp = min(heroHp + amount, maxHp())
         val got = heroHp - before
-        if (got > 0) netText(FloatText(hx + 30f, hz - 70f, "+$got", 0.8f, color, false))
+        if (got > 0) { netText(FloatText(hx + 30f, hz - 70f, "+$got", 0.8f, color, false)); if (!wbSuppressHeal978) wbRecordHeal978(got, false) }
         return got
     }
 
@@ -24207,7 +24536,7 @@ class GameView(context: Context) : View(context) {
         if (renewT > 0f) {
             renewAcc += renewRate * dt
             val h = renewAcc.toInt()
-            if (h > 0) { renewAcc -= h; if (!dead) heroHp = min(heroHp + h, maxHp()) }
+            if (h > 0) { renewAcc -= h; if (!dead) { wbRecordHeal978(min(h, maxHp() - heroHp), false); heroHp = min(heroHp + h, maxHp()) } }   // v9.78
             if (Random.nextFloat() < dt * 8f) fxSpark(hx + (Random.nextFloat() - 0.5f) * 40f, hz - 10f, 0f, -70f, 0.7f, 4f, Color.rgb(0x99, 0xFF, 0xAA), 3, drag = 0.6f)
         }
         divineT -= dt
@@ -26329,6 +26658,7 @@ class GameView(context: Context) : View(context) {
                 // refuses to cast at full health, so no
                 // Magic is wasted.
                 val heal = favor(8 + 2 * lv + healStatBonus942())   // v7.93: favor() adds the heal boost
+                wbRecordHeal978(min(heal, maxHp() - heroHp), false)   // v9.78 healer contribution
                 heroHp = min(heroHp + heal, maxHp())
                 spawnBurst(hx, hz, s.color, 16, 260f)
                 spawnRing(hx, hz, s.color, 160f)
@@ -27344,6 +27674,7 @@ class GameView(context: Context) : View(context) {
         if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit, hitWeapon939())   // v9.17 element + legendary crit; v9.39 off-hand's own
         if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939())   // v9.25 weapon infusion; v9.39 off-hand's own
         if (enchHit && totalDmg > 0) artifactWeaponObj970()?.let { totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939(), it, Artifacts970.POWER) }   // v9.70 attuned artifact weapon
+        if (c.wb978 > 0 && totalDmg > 0) { totalDmg = wbDefense978(c, totalDmg); wbRecordDamage978(c, totalDmg) }   // v9.78 world boss defense + contribution
         c.hp -= totalDmg
         c.flash = time
         if (envenom && c.hp > 0) applyPoison(c)
@@ -27385,6 +27716,7 @@ class GameView(context: Context) : View(context) {
         if (c.hp <= 0 && crawlers.remove(c)) {
             // v7.50: tell the room (everyone in the arena shares the XP).
             netOnKill(c, weaponKill918 || (ally && netHitWeapon918))   // v9.38: guests credit mastery/legendaries like the host
+            if (c.wb978 > 0) wbOnDeath978(c)   // v9.78 contribution rewards
             if (c === hexTarget) hexJump(c.x, c.y)
             poofs.add(Poof(c.x, c.y, 0f))
             // v7.47: a corpse, Plague spreads, Soul Harvest.
@@ -28404,6 +28736,7 @@ class GameView(context: Context) : View(context) {
         try { onlineTick(dt) } finally { netNoRec-- }
         netVxOn = state == GameState.ARENA && netOnline() && remotes.isNotEmpty()
         bossAnnounceTick()   // v7.83 the boss shout-out and pointer, on every phone
+        wbTick978(dt)   // v9.78 world boss timer / alert / kit
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
@@ -33000,6 +33333,7 @@ class GameView(context: Context) : View(context) {
         drawOnlineHud(canvas)
         drawModeHud(canvas)   // v8.13
         drawBossBanner(canvas, w, h)
+        drawWb978(canvas, w, h)   // v9.78 world boss alert banner / event pill
         // Menu panel.
         if (menuOpen) drawMenuPanel(canvas)
     }
@@ -33891,7 +34225,8 @@ class GameView(context: Context) : View(context) {
         // A limping hound plays wounded: it lies low and
         // dull, so you can see the trap coming.
         val squash = if (c.type == MonsterType.HOUND && c.limpT > 0f) 0.55f else 1f
-        val sprite884 = MonsterSprites.handles(c.type.name)   // v8.84 painted sprites
+        val wbSprite978 = if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.sprite ?: c.type.name else c.type.name   // v9.78 terrifying world boss art
+        val sprite884 = MonsterSprites.handles(wbSprite978)   // v8.84 painted sprites
         val newBossArt881 = !sprite884 && NewBossArt.handles(c.type.name)   // v8.81 hand-drawn new-map bosses
         val dfArt816 = !newBossArt881 && DarkForestMonsters.handles(c.type.name)   // v8.16 Dark Forest monsters & bosses
         val redrawn801 = !dfArt816 && MonsterArt801.handles(c.type.name)   // v8.01 redrawn old monsters
@@ -33907,7 +34242,7 @@ class GameView(context: Context) : View(context) {
             if (c.biteCd > c.animPrevBite + 0.3f) c.animLunge = 1f
             c.animPrevBite = c.biteCd
             c.animLunge = (c.animLunge - 0.09f).coerceAtLeast(0f)
-            MonsterSprites.draw(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources, isAnyBoss(c.type.name), aSpeed, c.animPhase, c.animFace, c.animLunge, adx, ady)
+            MonsterSprites.draw(canvas, wbSprite978, c.x, c.y, time + c.weavePhase, flash, context.resources, isAnyBoss(c.type.name) || c.wb978 > 0, aSpeed, c.animPhase, c.animFace, c.animLunge, adx, ady)
         } else if (newBossArt881) {
             paint.shader = null
             if (!NewBossArt.drawSprite(canvas, c.type.name, c.x, c.y, time + c.weavePhase, flash, context.resources))
@@ -34838,7 +35173,7 @@ class GameView(context: Context) : View(context) {
         // Name and HP bar when hurt (the Lich has its big bar at the top).
         if (c.type != MonsterType.LICH && c.hp < mhp(c)) {
             val up = (Med783.scale(c.type.name) - 1f) * 40f   // v7.83 medium monsters are taller
-            canvas.drawText(c.type.label, c.x, c.y - 56f - up, monsterLabelPaint)
+            canvas.drawText(if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.name ?: c.type.label else c.type.label, c.x, c.y - 56f - up, monsterLabelPaint)   // v9.78
             paint.color = Color.rgb(0x1A, 0x1A, 0x1A)
             canvas.drawRect(c.x - 22f, c.y - 48f - up, c.x + 22f, c.y - 42f - up, paint)
             paint.color = Color.rgb(0xE0, 0x40, 0x40)
@@ -38333,6 +38668,7 @@ class GameView(context: Context) : View(context) {
         c.ghostFaded = c.type == MonsterType.GHOST && c.hiddenT > 0f
         val mx = fx?.optInt("mx", 0) ?: 0
         if (mx > 0) c.hpMax = mx
+        c.wb978 = fx?.optInt("wb", 0) ?: 0   // v9.78
     }
 
     // ==================== v7.50 shared battles ====================
@@ -38461,6 +38797,7 @@ class GameView(context: Context) : View(context) {
             if ((c.type == MonsterType.STORM_WYRM || c.type == MonsterType.LICH_KING) && c.b65St != 0) put("ws", c.b65St)
             if (c.b65Stag > 0f) put("sg", (c.b65Stag * 10f).roundToInt())
             if (c.hpMax > 0 && isAnyBoss(c.type.name)) put("mx", c.hpMax)   // v7.58: others send it in "n"
+            if (c.wb978 > 0) put("wb", c.wb978)   // v9.78 world boss identity for guests
             // v7.68 kit marks (Hunter's Mark, Judgment, Savage Roar, Dirge, bleeds) for every phone.
             if (c.kVulnT > 0.05f || c.kWeakT > 0.05f || c.kDotT > 0.05f || c.netVisK > 0.05f) {
                 if (o == null) o = JSONObject()
@@ -39014,6 +39351,7 @@ class GameView(context: Context) : View(context) {
             val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB))
             if (got > 0) { spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f); spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f) }
         } else {
+            wbRecordHeal978(heal, true)   // v9.78 healing an ally counts x4
             online.sendGame(JSONObject().put("t", "cast").put("ab", "MEND_ALLY").put("sp", 1).put("lv", lv)
                 .put("to", t.id).put("heal", heal))
             netOrb(hx, hz - 20f, t.dx, t.dy - 20f, 700f, Color.rgb(0x99, 0xFF, 0xBB), 10f)
@@ -39133,7 +39471,7 @@ class GameView(context: Context) : View(context) {
         }
         if (o.optString("ab") == "MEND_ALLY" && o.optString("to") == online.myId) {
             if (state == GameState.ARENA && !dead) {
-                val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB))
+                wbSuppressHeal978 = true; val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB)); wbSuppressHeal978 = false   // v9.78 sender gets the credit
                 if (got > 0) {
                     spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f)
                     spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f)
