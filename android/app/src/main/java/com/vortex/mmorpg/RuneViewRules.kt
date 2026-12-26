@@ -93,7 +93,8 @@ object RuneViewRules {
      * On a narrow panel the action buttons share the first row and CLOSE takes the second.
      */
     fun buttons(p: Box, u: Float, n: Int): List<Box> {
-        val bh = if (n >= 6) 64f * u else 78f * u
+        // v9.72: 13 map-vote buttons (+CLOSE) need a denser grid to fit the panel
+        val bh = if (n >= 11) 56f * u else if (n >= 6) 64f * u else 78f * u
         val gap = 10f * u
         val pd = pad(u)
         val out = ArrayList<Box>()
@@ -101,7 +102,7 @@ object RuneViewRules {
         if (n >= 5) {
             // v8.23: multi-row grid for 4-6 action buttons + full-width CLOSE row below
             val m = n - 1
-            val cols = if (p.w >= 760f * u) 3 else 2
+            val cols = if (n >= 11) { if (p.w >= 760f * u) 4 else 3 } else if (p.w >= 760f * u) 3 else 2   // v9.72
             val rows = (m + cols - 1) / cols
             val closeTop = bottom - bh
             for (i in 0 until m) {

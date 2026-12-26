@@ -8068,6 +8068,53 @@ class GameView(context: Context) : View(context) {
                 else -> 0
             }
         }
+        // v9.72: rosters for the six new arenas — themed picks borrowed from
+        // existing monsters, Scar-style, so no existing map loses its roster.
+        // Bosses, boss adds (IMP/VOID_SPAWN/SPIDERLING/SAPLING) and medium
+        // monsters are excluded; every type below has weight 5 or 6 here.
+        if (currentMap == ArenaMap.THE_HULL) {
+            return when (t) {
+                MonsterType.RAT, MonsterType.SCRAPHOUND, MonsterType.CUSTOMS, MonsterType.CULTIST -> 6
+                MonsterType.HOUND, MonsterType.SHARD, MonsterType.GARGOYLE, MonsterType.DEMON_SPIDER -> 5
+                else -> 0
+            }
+        }
+        if (currentMap == ArenaMap.CRYSTAL_CAVERNS) {
+            return when (t) {
+                MonsterType.SHARD, MonsterType.HOUND, MonsterType.CUSTOMS, MonsterType.BAT -> 6
+                MonsterType.GARGOYLE, MonsterType.DEMON_SPIDER, MonsterType.OBSIDIAN_GOLEM, MonsterType.WILL_O_WISP -> 5
+                else -> 0
+            }
+        }
+        if (currentMap == ArenaMap.BLOOD_MIRE) {
+            return when (t) {
+                MonsterType.PLAGUE_BEARER, MonsterType.SWAMP_LURKER, MonsterType.BOG_HAG, MonsterType.ZOMBIE -> 6
+                MonsterType.SPORE_SHROOM, MonsterType.MOSSBACK_TURTLE, MonsterType.GHOUL, MonsterType.VAMPIRE -> 5
+                else -> 0
+            }
+        }
+        if (currentMap == ArenaMap.SKY_RUINS) {
+            return when (t) {
+                MonsterType.CORPSE_CROW, MonsterType.BAT, MonsterType.GARGOYLE, MonsterType.WILL_O_WISP -> 6
+                MonsterType.BRIAR_SPRITE, MonsterType.PEARL_SIREN, MonsterType.MOON_WOLF, MonsterType.NIGHTMARE_UNICORN -> 5
+                else -> 0
+            }
+        }
+        if (currentMap == ArenaMap.EMBER_DEPTHS) {
+            return when (t) {
+                MonsterType.EMBER_IMP, MonsterType.CINDER_HOUND, MonsterType.ASHHOUND, MonsterType.ASH_WRAITH -> 6
+                MonsterType.MAGMA_BRUTE, MonsterType.LAVA_SERPENT, MonsterType.OBSIDIAN_GOLEM, MonsterType.DEMON_SPIDER -> 5
+                else -> 0
+            }
+        }
+        if (currentMap == ArenaMap.FROST_KINGS_TOMB) {
+            return when (t) {
+                MonsterType.SKELETON, MonsterType.SKELETON_MAGE, MonsterType.SKELETON_ARCHER, MonsterType.FROST_WOLF -> 6
+                MonsterType.ICE_WRAITH, MonsterType.BLIZZARD_BANSHEE, MonsterType.HAUNTED_ARMOR,
+                MonsterType.CRYPT_KEEPER, MonsterType.FROST_GIANT -> 5
+                else -> 0
+            }
+        }
         if (home904 != currentMap) return 0
         if (t == MonsterType.PYRE_TYRANT || t == MonsterType.RIME_QUEEN || t == MonsterType.DROWNED_KING ||
             t == MonsterType.LADY_HOLLOW || t == MonsterType.GREAT_WITCH || t == MonsterType.SPECTRAL_SERPENT ||
@@ -9666,6 +9713,9 @@ class GameView(context: Context) : View(context) {
      *  are still capped at each drop site. */
     private fun mapLoot940(): Float = when (currentMap) {
         ArenaMap.ASHEN_WASTES, ArenaMap.FROZEN_HOLLOW, ArenaMap.SUNKEN_RUINS, ArenaMap.HAUNTED_MANOR -> 1.75f
+        // v9.72: the six new arenas borrow the same strong monsters, same loot rate
+        ArenaMap.THE_HULL, ArenaMap.CRYSTAL_CAVERNS, ArenaMap.BLOOD_MIRE,
+        ArenaMap.SKY_RUINS, ArenaMap.EMBER_DEPTHS, ArenaMap.FROST_KINGS_TOMB -> 1.75f
         ArenaMap.THE_SCAR -> 1.5f
         else -> 1f
     }
@@ -9699,6 +9749,13 @@ class GameView(context: Context) : View(context) {
             ArenaMap.SUNKEN_RUINS -> BossSpawnRules.SUNKEN_BOSSES
             ArenaMap.HAUNTED_MANOR -> BossSpawnRules.MANOR_BOSSES
             ArenaMap.THE_SCAR -> BossSpawnRules.SCAR_BOSSES
+            // v9.72: boss pools for the six new arenas
+            ArenaMap.THE_HULL -> BossSpawnRules.HULL_BOSSES
+            ArenaMap.CRYSTAL_CAVERNS -> BossSpawnRules.CRYSTAL_BOSSES
+            ArenaMap.BLOOD_MIRE -> BossSpawnRules.MIRE_BOSSES
+            ArenaMap.SKY_RUINS -> BossSpawnRules.SKY_BOSSES
+            ArenaMap.EMBER_DEPTHS -> BossSpawnRules.EMBER_BOSSES
+            ArenaMap.FROST_KINGS_TOMB -> BossSpawnRules.FROST_TOMB_BOSSES
             else -> BossSpawnRules.GRAVEYARD_BOSSES
         }
         bossPity924++

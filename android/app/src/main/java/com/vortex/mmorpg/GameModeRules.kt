@@ -24,7 +24,14 @@ enum class ArenaMap(val label: String, val desc: String, val modes: Set<GameMode
     SUNKEN_RUINS("Sunken Ruins", "Drowned colonnades & teal shallows", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
     HAUNTED_MANOR("Haunted Manor", "Creaking halls, ghost-lit rooms", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
     // v9.26: endgame crater (append-only)
-    THE_SCAR("The Scar", "The crater — shard-twisted horrors, monsters +5 to +10 levels", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA));
+    THE_SCAR("The Scar", "The crater — shard-twisted horrors, monsters +5 to +10 levels", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    // v9.72: six more PvM/PvP/FFA arenas (append-only; old clients fall back to Graveyard via mapByOrdinal)
+    THE_HULL("The Hull", "The survivors' ship-hull base on the Rimward Shelf", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    CRYSTAL_CAVERNS("Crystal Caverns", "Glowing shard caves beneath the Rim", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    BLOOD_MIRE("Blood Mire", "Poison swamp of red pools & plague", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    SKY_RUINS("Sky Ruins", "Floating islands & broken colonnades", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    EMBER_DEPTHS("Ember Depths", "Lava caves beneath the Scar", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA)),
+    FROST_KINGS_TOMB("Frost King's Tomb", "Undead ice crypt of the Rime King", setOf(GameMode.PVM, GameMode.PVP, GameMode.FFA));
 
     fun isInvasionMap(): Boolean = GameMode.INVASION in modes
 }

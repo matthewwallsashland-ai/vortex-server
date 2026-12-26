@@ -16,8 +16,8 @@ import android.media.SoundPool
  *  potion, levelup, cast, heal, buy, error, dash, parry,
  *  death, hurt, player_death, teleport, crow, thunder,
  *  howl.
- *  Music (v9.56/v9.57): one 32s loop per arena — the
- *  seven PvM arenas plus all six Invasion maps
+ *  Music (v9.56/v9.57, +6 arenas v9.72): one 32s loop
+ *  per arena — the thirteen PvM arenas plus all six Invasion maps
  *  (tenser defense variants). Ambience:
  *  ambient_wind (30s howling wind loop), plus a crow,
  *  a distant thunder, or a howl gust now and then. */
@@ -108,6 +108,13 @@ class SoundEngine(private val context: Context) {
         ArenaMap.VOLCANIC_FOUNDRY -> R.raw.music_volcanic_foundry
         ArenaMap.MOONLIT_SANCTUM -> R.raw.music_moonlit_sanctum
         ArenaMap.GRAVEYARD -> R.raw.music_graveyard
+        // v9.72: one synthesized 32s loop per new arena
+        ArenaMap.THE_HULL -> R.raw.music_the_hull
+        ArenaMap.CRYSTAL_CAVERNS -> R.raw.music_crystal_caverns
+        ArenaMap.BLOOD_MIRE -> R.raw.music_blood_mire
+        ArenaMap.SKY_RUINS -> R.raw.music_sky_ruins
+        ArenaMap.EMBER_DEPTHS -> R.raw.music_ember_depths
+        ArenaMap.FROST_KINGS_TOMB -> R.raw.music_frost_kings_tomb
     }
 
     /** Start (or switch to) the arena's music loop. */

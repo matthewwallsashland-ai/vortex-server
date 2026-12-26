@@ -6,7 +6,7 @@ package com.vortex.mmorpg
  * Matthew removed the full scenery layer in v9.59 because it made the game
  * laggy, then asked for some rocks/trees back at a low count. This is the
  * compromise: exactly [COUNT] precomputed painted props per PvM arena map
- * (7 maps x 10 = 70 total, only the current map's 10 ever considered.
+ * (13 maps x 10 = 130 total since v9.72, only the current map's 10 ever considered.
  * v9.67: the 6 Invasion maps have no sparse props at all, art or collision.
  * viewport-culled before drawing). No per-tile scatter, no particles,
  * no generation at startup.
@@ -81,6 +81,31 @@ object SparseProps964 {
         ArenaMap.SUNKEN_TEMPLE -> intArrayOf()   // v9.67: no props on Invasion maps
         ArenaMap.VOLCANIC_FOUNDRY -> intArrayOf()   // v9.67: no props on Invasion maps
         ArenaMap.MOONLIT_SANCTUM -> intArrayOf()   // v9.67: no props on Invasion maps
+        // v9.72: six new arenas, tall visible kinds only
+        ArenaMap.THE_HULL -> intArrayOf(
+            SceneryRules.BANNER, SceneryRules.PILLAR, SceneryRules.CART, SceneryRules.RUIN,
+            SceneryRules.BANNER, SceneryRules.CRYSTAL, SceneryRules.PILLAR, SceneryRules.CART,
+            SceneryRules.RUIN, SceneryRules.BANNER)
+        ArenaMap.CRYSTAL_CAVERNS -> intArrayOf(
+            SceneryRules.CRYSTAL, SceneryRules.BOULDER, SceneryRules.CRYSTAL, SceneryRules.PILLAR,
+            SceneryRules.CRYSTAL, SceneryRules.BOULDER, SceneryRules.CRYSTAL, SceneryRules.PILLAR,
+            SceneryRules.BOULDER, SceneryRules.CRYSTAL)
+        ArenaMap.BLOOD_MIRE -> intArrayOf(
+            SceneryRules.TREE, SceneryRules.RIBS, SceneryRules.TREE, SceneryRules.BOULDER,
+            SceneryRules.GRAVE, SceneryRules.TREE, SceneryRules.RIBS, SceneryRules.BOULDER,
+            SceneryRules.TREE, SceneryRules.GRAVE)
+        ArenaMap.SKY_RUINS -> intArrayOf(
+            SceneryRules.PILLAR, SceneryRules.RUIN, SceneryRules.CRYSTAL, SceneryRules.PILLAR,
+            SceneryRules.RUIN, SceneryRules.BANNER, SceneryRules.PILLAR, SceneryRules.RUIN,
+            SceneryRules.CRYSTAL, SceneryRules.PILLAR)
+        ArenaMap.EMBER_DEPTHS -> intArrayOf(
+            SceneryRules.BOULDER, SceneryRules.CRYSTAL, SceneryRules.RIBS, SceneryRules.BOULDER,
+            SceneryRules.PILLAR, SceneryRules.CRYSTAL, SceneryRules.BOULDER, SceneryRules.RIBS,
+            SceneryRules.PILLAR, SceneryRules.CRYSTAL)
+        ArenaMap.FROST_KINGS_TOMB -> intArrayOf(
+            SceneryRules.GRAVE, SceneryRules.PILLAR, SceneryRules.CRYSTAL, SceneryRules.GRAVE,
+            SceneryRules.RIBS, SceneryRules.PILLAR, SceneryRules.GRAVE, SceneryRules.CRYSTAL,
+            SceneryRules.PILLAR, SceneryRules.GRAVE)
     }
 
     private val cache = HashMap<ArenaMap, List<Prop>>()

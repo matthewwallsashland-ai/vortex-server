@@ -34,6 +34,13 @@ object MapFloors {
         ArenaMap.SUNKEN_TEMPLE -> R.drawable.floor_sunken_temple
         ArenaMap.VOLCANIC_FOUNDRY -> R.drawable.floor_volcanic_foundry
         ArenaMap.MOONLIT_SANCTUM -> R.drawable.floor_moonlit_sanctum
+        // v9.72: tinted variants of existing painted floors (see README)
+        ArenaMap.THE_HULL -> R.drawable.floor_the_hull
+        ArenaMap.CRYSTAL_CAVERNS -> R.drawable.floor_crystal_caverns
+        ArenaMap.BLOOD_MIRE -> R.drawable.floor_blood_mire
+        ArenaMap.SKY_RUINS -> R.drawable.floor_sky_ruins
+        ArenaMap.EMBER_DEPTHS -> R.drawable.floor_ember_depths
+        ArenaMap.FROST_KINGS_TOMB -> R.drawable.floor_frost_kings_tomb
         else -> 0
     }
     /** Draw the painted floor over the arena rect, mirror-tiled so seams vanish. Returns false if unavailable. */

@@ -27,10 +27,20 @@ object NewMaps {
         ArenaMap.FROZEN_HOLLOW -> Theme(Color.rgb(0x2C,0x3E,0x52), Color.rgb(0x24,0x34,0x46), Color.rgb(0x9A,0xE6,0xFF), Color.rgb(0x7A,0xB8,0xD8), Color.rgb(0xD8,0xF2,0xFF), Color.rgb(0xB8,0xEC,0xFF))
         ArenaMap.HAUNTED_MANOR -> Theme(Color.rgb(0x2E,0x22,0x30), Color.rgb(0x26,0x1C,0x28), Color.rgb(0xB8,0x8A,0xFF), Color.rgb(0x4A,0x36,0x2A), Color.rgb(0x6A,0x50,0x3A), Color.rgb(0x9A,0xFF,0xC8))
         ArenaMap.THE_SCAR -> Theme(Color.rgb(0x1C,0x14,0x2A), Color.rgb(0x16,0x10,0x22), Color.rgb(0xB0,0x6B,0xFF), Color.rgb(0x2E,0x24,0x40), Color.rgb(0x4A,0x3A,0x66), Color.rgb(0xD0,0x9A,0xFF))
+        // v9.72: six new arenas
+        ArenaMap.THE_HULL -> Theme(Color.rgb(0x3A,0x2C,0x1E), Color.rgb(0x30,0x24,0x18), Color.rgb(0xFF,0xC8,0x6A), Color.rgb(0x5A,0x44,0x2E), Color.rgb(0x8A,0x6C,0x48), Color.rgb(0xFF,0xD8,0x8A))
+        ArenaMap.CRYSTAL_CAVERNS -> Theme(Color.rgb(0x1E,0x1A,0x3A), Color.rgb(0x18,0x14,0x30), Color.rgb(0x8A,0xE6,0xFF), Color.rgb(0x3A,0x34,0x66), Color.rgb(0x6A,0x5E,0xA8), Color.rgb(0xC8,0x9A,0xFF))
+        ArenaMap.BLOOD_MIRE -> Theme(Color.rgb(0x24,0x2E,0x1A), Color.rgb(0x1C,0x24,0x14), Color.rgb(0xC8,0x2A,0x3A), Color.rgb(0x3A,0x42,0x26), Color.rgb(0x5A,0x64,0x3A), Color.rgb(0x9A,0xE6,0x6A))
+        ArenaMap.SKY_RUINS -> Theme(Color.rgb(0x2E,0x3E,0x52), Color.rgb(0x26,0x34,0x46), Color.rgb(0xFF,0xE0,0x8A), Color.rgb(0x7A,0x7E,0x8A), Color.rgb(0xC8,0xCC,0xD4), Color.rgb(0xFF,0xF0,0xB8))
+        ArenaMap.EMBER_DEPTHS -> Theme(Color.rgb(0x2A,0x12,0x0E), Color.rgb(0x20,0x0E,0x0A), Color.rgb(0xFF,0x5A,0x1A), Color.rgb(0x3A,0x22,0x1E), Color.rgb(0x5E,0x3A,0x2E), Color.rgb(0xFF,0x9A,0x3A))
+        ArenaMap.FROST_KINGS_TOMB -> Theme(Color.rgb(0x22,0x30,0x42), Color.rgb(0x1A,0x26,0x36), Color.rgb(0xA8,0xE4,0xFF), Color.rgb(0x4A,0x5E,0x74), Color.rgb(0xB8,0xD8,0xEC), Color.rgb(0x8A,0xFF,0xE0))
         else -> Theme(Color.rgb(0x1E,0x3A,0x3A), Color.rgb(0x18,0x30,0x32), Color.rgb(0x3A,0xD8,0xC8), Color.rgb(0x8A,0x7A,0x55), Color.rgb(0xB8,0xA8,0x78), Color.rgb(0x55,0xFF,0xE0))
     }
 
-    fun isNew(m: ArenaMap) = m == ArenaMap.ASHEN_WASTES || m == ArenaMap.FROZEN_HOLLOW || m == ArenaMap.SUNKEN_RUINS || m == ArenaMap.HAUNTED_MANOR || m == ArenaMap.THE_SCAR
+    fun isNew(m: ArenaMap) = m == ArenaMap.ASHEN_WASTES || m == ArenaMap.FROZEN_HOLLOW || m == ArenaMap.SUNKEN_RUINS || m == ArenaMap.HAUNTED_MANOR || m == ArenaMap.THE_SCAR ||
+        // v9.72: six new arenas share the NewMaps grids/drawing
+        m == ArenaMap.THE_HULL || m == ArenaMap.CRYSTAL_CAVERNS || m == ArenaMap.BLOOD_MIRE ||
+        m == ArenaMap.SKY_RUINS || m == ArenaMap.EMBER_DEPTHS || m == ArenaMap.FROST_KINGS_TOMB
 
     /** Obstacle tiles (tx,ty), mirror-symmetric about the vertical centre. */
     private fun obstacles(m: ArenaMap): List<Pair<Int, Int>> {
@@ -71,6 +81,55 @@ object NewMaps {
                 block(18, 8, 2, 4); block(18, 36, 2, 4)
                 block(10, 20, 2, 8); block(24, 22, 2, 4)
                 block(34, 6, 2, 2); block(34, 40, 2, 2); block(14, 14, 2, 2); block(14, 32, 2, 2)
+            }
+            // v9.72: six new arenas, mirror-symmetric like the rest
+            ArenaMap.THE_HULL -> {
+                // ship deck: central keel/mast block, bulkhead walls with door gaps
+                block(38, 20, 2, 8)
+                block(14, 10, 10, 1); block(14, 37, 10, 1)
+                block(14, 10, 1, 8); block(14, 30, 1, 8)
+                block(28, 22, 4, 1); block(28, 25, 4, 1)         // mess tables
+                block(32, 8, 2, 2); block(32, 38, 2, 2)          // cargo stacks
+                block(6, 22, 1, 4)                               // entry pillars
+            }
+            ArenaMap.CRYSTAL_CAVERNS -> {
+                // crystal clusters scattered through the cave
+                block(38, 22, 2, 4)
+                block(18, 10, 2, 3); block(18, 35, 2, 3)
+                block(10, 22, 2, 4); block(28, 6, 2, 2); block(28, 40, 2, 2)
+                block(14, 14, 2, 2); block(14, 32, 2, 2)
+                block(32, 16, 2, 2); block(32, 30, 2, 2); block(24, 21, 1, 3)
+            }
+            ArenaMap.BLOOD_MIRE -> {
+                // raised hummocks and drowned trunks between the pools
+                block(38, 22, 2, 4)
+                block(20, 12, 5, 2); block(20, 34, 5, 2)
+                block(8, 20, 3, 3); block(8, 26, 3, 3)
+                block(28, 18, 3, 2); block(28, 28, 3, 2)
+                block(14, 6, 3, 2); block(14, 40, 3, 2)
+            }
+            ArenaMap.SKY_RUINS -> {
+                // sparse island pillars, lots of open sky lanes
+                block(38, 23, 2, 2)
+                block(16, 10, 2, 2); block(16, 36, 2, 2)
+                block(26, 20, 2, 2); block(26, 26, 2, 2)
+                block(8, 22, 2, 4); block(32, 6, 2, 2); block(32, 40, 2, 2)
+                block(20, 23, 3, 2)
+            }
+            ArenaMap.EMBER_DEPTHS -> {
+                // lava-channel banks and basalt blocks under the Scar
+                block(38, 18, 2, 3); block(38, 27, 2, 3)
+                block(22, 10, 6, 2); block(22, 36, 6, 2)
+                block(10, 22, 2, 4); block(30, 22, 2, 4)
+                block(14, 14, 2, 2); block(14, 32, 2, 2)
+            }
+            ArenaMap.FROST_KINGS_TOMB -> {
+                // crypt rows around the central sarcophagus block
+                block(38, 20, 2, 8)
+                block(16, 10, 8, 1); block(16, 37, 8, 1)
+                block(16, 16, 1, 6); block(16, 26, 1, 6)
+                block(28, 12, 2, 3); block(28, 33, 2, 3)
+                block(8, 22, 2, 4); block(32, 22, 2, 4)
             }
             else -> {   // Sunken Ruins: broken colonnades
                 for (y in intArrayOf(8, 14, 20, 26, 32, 38)) { block(18, y, 1, 1); block(30, y, 1, 1) }
@@ -156,6 +215,16 @@ object NewMaps {
                         p.color = t.glow; p.alpha = 60 + (50 * (0.5f + 0.5f * sin(time * 2f + seed % 5))).toInt()
                         canvas.drawCircle(sx, wy, 6f, p); canvas.drawCircle(sx, wy, 2.6f, p); p.alpha = 255
                     }
+                }
+                // v9.72: fallback floor detail for the six new arenas
+                // (only drawn if the painted floor is unavailable)
+                ArenaMap.THE_HULL, ArenaMap.CRYSTAL_CAVERNS, ArenaMap.BLOOD_MIRE,
+                ArenaMap.SKY_RUINS, ArenaMap.EMBER_DEPTHS, ArenaMap.FROST_KINGS_TOMB -> {
+                    if (seed % 4 == 0) {
+                        p.color = t.glow; p.alpha = 50 + (60 * (0.5f + 0.5f * sin(time * 2.2f + seed % 9))).toInt()
+                        canvas.drawCircle(sx, sy, 2.8f, p); p.alpha = 255
+                    }
+                    if (seed % 6 == 0) { p.color = Color.argb(50, 0, 0, 0); canvas.drawCircle(sx, sy, 6f, p) }
                 }
                 else -> {
                     // sunken ripples
