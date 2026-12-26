@@ -1567,3 +1567,14 @@ the last copy of a kind that carries a shard infusion and/or a
 legendary binding now warns on the card, and the confirm button
 names what will be lost (SALVAGE? LOSES INFUSION / LEGENDARY)
 instead of silently wiping it.
+
+## v9.79 — Dirgesinger spells work on allies
+The Bard's supportive kit now reaches the party online. Songs
+(Song of the Tide / Redhold / the Hull) and Oath Countersong
+already buffed nearby allies; now Lantern Inspiration heals the
+Bard and every hurt friendly player within song range (675, the
+Bard's 1.5x party range), and Starfall Crescendo gives nearby
+allies the same +% spell damage it gives the Bard, for its full
+duration, through the same party-aura sync as the songs. Inspire
+can be cast when only an ally is hurt. Solo play is unchanged,
+and older clients simply ignore the new effects.

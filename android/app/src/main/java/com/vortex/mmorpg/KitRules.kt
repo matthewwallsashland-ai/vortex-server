@@ -104,6 +104,7 @@ object KitRules {
     const val P_REST = 5
     const val P_COUNTER = 6
     const val P_DIRGE = 7
+    const val P_CRESCENDO = 8   // v9.79: Starfall Crescendo reaches allies too
     const val PARTY_RANGE = 450f
     const val BARD_RANGE_MULT = 1.5f   // Bard class bonus: songs reach farther
     const val PARTY_MAX = 4
@@ -311,10 +312,10 @@ object KitRules {
             radius = L(150.0, 3.0, 210.0), stun = L(2.0, 0.1, 4.0), needsTarget = true),
         Ab("DISCORD", BARD, "Scar Discord", "DSCD", rgb(0xCC, 0x66, 0xAA), "Terrify a monster and those near it.", true, BLAST, 3, 10f, "Arcane",
             radius = L(120.0, 2.0, 160.0), fear = L(2.0, 0.1, 4.0), weakPm = L(100.0), dur = L(4.0), needsTarget = true),
-        Ab("INSPIRE", BARD, "Lantern Inspiration", "INSP", rgb(0xFF, 0xEE, 0x99), "A rousing verse: heal yourself.", true, HEAL, 4, 10f, "Arcane",
+        Ab("INSPIRE", BARD, "Lantern Inspiration", "INSP", rgb(0xFF, 0xEE, 0x99), "A rousing verse: heal yourself and friends near you.", true, HEAL, 4, 10f, "Arcane",
             heal = L(8.0, 2.0)),
-        Ab("CRESCENDO", BARD, "Starfall Crescendo", "CRSC", rgb(0xFF, 0x77, 0xEE), "For a time your spells hit much harder.", true, BUFF, 3, 25f, "Arcane",
-            dur = L(10.0, 0.2, 14.0), buff = mapOf(B_SPELL to L(200.0, 10.0, 400.0))),
+        Ab("CRESCENDO", BARD, "Starfall Crescendo", "CRSC", rgb(0xFF, 0x77, 0xEE), "For a time you and friends near you: spells hit much harder.", true, BUFF, 3, 25f, "Arcane",
+            dur = L(10.0, 0.2, 14.0), party = P_CRESCENDO),
         Ab("COUNTERSONG", BARD, "Oath Countersong", "CSNG", rgb(0xAA, 0xEE, 0xFF), "A protective chord: you and friends near you take less damage for a moment.", true, AURA, 5, 30f, "Arcane",
             dur = L(6.0, 0.2, 10.0), party = P_COUNTER),
         Ab("DANCE_OF_BLADES", BARD, "Glassblade Dance", "DNCE", rgb(0xEE, 0xEE, 0xFF), "Whirling blades of sound around you cut monsters.", true, ZONE, 4, 15f, "Arcane",
@@ -466,6 +467,7 @@ object KitRules {
             P_REST -> { s[B_REGEN] = Math.round(min(12, 3 + l * 2 / 5) * m * HEAL_CARD_BOOST).toInt(); s[B_MREGEN] = (min(400, 150 + l * 25 / 2) * m).toInt() }
             P_COUNTER -> s[B_CUT] = min(350, 150 + l * 10)
             P_DIRGE -> {}
+            P_CRESCENDO -> s[B_SPELL] = min(400, 200 + l * 10)   // v9.79: same numbers as the old self-only buff
         }
         return s
     }
@@ -478,6 +480,7 @@ object KitRules {
             P_VALOR -> "+${s[B_DMG] / 10}% damage"
             P_REST -> "${s[B_REGEN] / 10.0} HP a second, +${s[B_MREGEN] / 10}% Magic regen"
             P_COUNTER -> "-${s[B_CUT] / 10}% damage taken"
+            P_CRESCENDO -> "+${s[B_SPELL] / 10}% spell damage"
             else -> ""
         }
     }

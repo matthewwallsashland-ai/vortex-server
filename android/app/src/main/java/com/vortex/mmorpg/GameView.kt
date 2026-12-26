@@ -25441,7 +25441,7 @@ class GameView(context: Context) : View(context) {
     private val kitOval = RectF()   // v7.68
     private val KIT_WEAPON = setOf(KitRules.STRIKE, KitRules.ARC, KitRules.LEAP, KitRules.SHOT, KitRules.FINISH)
     /** Party codes that come from a Bard (they reach farther). */
-    private val KIT_BARD_CODES = setOf(KitRules.P_SWIFT, KitRules.P_VALOR, KitRules.P_REST, KitRules.P_COUNTER)
+    private val KIT_BARD_CODES = setOf(KitRules.P_SWIFT, KitRules.P_VALOR, KitRules.P_REST, KitRules.P_COUNTER, KitRules.P_CRESCENDO)   // v9.79
 
     private fun kitCls(): String? = heroClass?.name?.takeIf { it in KitRules.CLASSES }
     private fun kitLv(a: KitRules.Ab): Int = (if (a.spell) kitSpellIdx[a.name]?.let { effSpellLevel(it) } else kitSkillIdx[a.name]?.let { effSkillLevel(it) }) ?: 0
@@ -25502,7 +25502,7 @@ class GameView(context: Context) : View(context) {
         for ((i, a) in KitRules.ALL.withIndex()) {
             when (a.kind) {
                 KitRules.PASSIVE -> { val lv = kitLv(a); if (lv > 0 && kitCondOk(a.cond)) add(KitRules.stats(a, lv)) }
-                KitRules.BUFF -> if (kitT[i] > 0f) add(KitRules.stats(a, kitTL[i]))
+                KitRules.BUFF -> if (kitT[i] > 0f && a.party == 0) add(KitRules.stats(a, kitTL[i]))   // v9.79: party buffs add via partyStats
                 KitRules.FORM -> if (a.form == kitForm) { val lv = kitLv(a); if (lv > 0) add(KitRules.stats(a, lv)) }
                 else -> {}
             }
@@ -25521,7 +25521,7 @@ class GameView(context: Context) : View(context) {
             while (j + 2 < pa.size) {
                 val code = pa[j]
                 val range = KitRules.PARTY_RANGE * (if (code in KIT_BARD_CODES) KitRules.BARD_RANGE_MULT else 1f)
-                if (code in 1..KitRules.P_COUNTER && dist2(r.dx, r.dy, hx, hz) <= range * range)
+                if ((code in 1..KitRules.P_COUNTER || code == KitRules.P_CRESCENDO) && dist2(r.dx, r.dy, hx, hz) <= range * range)   // v9.79
                     list.add(code to KitRules.partyStats(code, pa[j + 1].coerceIn(1, 40), pa[j + 2].coerceIn(0, 1000)))
                 j += 3
             }
@@ -25684,7 +25684,7 @@ class GameView(context: Context) : View(context) {
             KitRules.LEAP -> heldT > 0f || dashT > 0f || bashT > 0f || leapT > 0f || kitTarget(kitRange(a)) == null
             KitRules.ARC -> kitAround(hx, hz, max(a.radius.f(kitLv(a)), kitReach())).isEmpty()
             KitRules.ZONE -> a.needsTarget && kitTarget(800f) == null
-            KitRules.HEAL -> heroHp >= maxHp()
+            KitRules.HEAL -> heroHp >= maxHp() && !(a.name == "INSPIRE" && bardHurtAlly979())   // v9.79
             KitRules.PETHEAL -> kitPet == null
             KitRules.SACRIFICE -> heroHp <= max(1, maxHp() / 10) + 1 || curPower >= powerPool()
             KitRules.DASH -> heldT > 0f
@@ -25693,6 +25693,34 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun kitSay(text: String, color: Int) = netText(FloatText(hx, hz - 72f, text, 1.0f, color, true))
+
+    /** v9.79: a hurt friendly player inside Bard song range (for Lantern Inspiration). */
+    private fun bardHurtAlly979(): Boolean {
+        if (!netOnline()) return false
+        val range = KitRules.PARTY_RANGE * KitRules.BARD_RANGE_MULT
+        return remotes.values.any {
+            it.area == "arena" && it.placed && !it.dead && it.hpPct < 100 && !isEnemyRemote(it) &&
+                dist2(it.dx, it.dy, hx, hz) <= range * range
+        }
+    }
+
+    /** v9.79: Lantern Inspiration also heals allies near the Bard (their phones apply it). */
+    private fun bardInspireAllies979(a: KitRules.Ab, lv: Int) {
+        if (!netOnline() || remotes.isEmpty()) return
+        val range = KitRules.PARTY_RANGE * KitRules.BARD_RANGE_MULT
+        // Same amount kitHeal lands on the Bard: heal stat, healMult, spell boost.
+        val amount = a.heal.at(lv) + maxHp() * a.healPct.at(lv) / 1000.0
+        val heal = max(1, (amount * (1.0 + kitStats[KitRules.B_HEAL] / 1000.0) * healMult() * CasterRules.HEAL_BOOST).roundToInt())
+        for (r in remotes.values) {
+            if (r.area != "arena" || !r.placed || r.dead || r.hpPct >= 100 || isEnemyRemote(r)) continue
+            if (dist2(r.dx, r.dy, hx, hz) > range * range) continue
+            wbRecordHeal978(heal, true)   // v9.78/v9.79: healing an ally counts x4
+            online.sendGame(JSONObject().put("t", "cast").put("ab", "INSPIRE_ALLY").put("sp", 1).put("lv", lv)
+                .put("to", r.id).put("heal", heal))
+            netOrb(hx, hz - 20f, r.dx, r.dy - 20f, 700f, a.color, 10f)
+            netText(FloatText(r.dx, r.dy - 110f, "LANTERN INSPIRATION", 0.9f, a.color, false))
+        }
+    }
 
     /** Cast a kit ability (cost and cooldown already paid by castSpellInner / useSkill). */
     private fun kitCast(name: String, lv: Int) {
@@ -25771,6 +25799,7 @@ class GameView(context: Context) : View(context) {
             }
             KitRules.HEAL -> {
                 kitHeal(a.heal.at(lv) + maxHp() * a.healPct.at(lv) / 1000.0, a)
+                if (a.name == "INSPIRE") bardInspireAllies979(a, lv)   // v9.79: friends near you heal too
                 if (!a.hot.zero) kitHot(a.hot.at(lv), a.dur.f(lv), a)
                 spawnRing(hx, hz, a.color, 150f)
                 sound.play("heal")
@@ -26084,7 +26113,7 @@ class GameView(context: Context) : View(context) {
         for (z in KitSync.decZones(o.optJSONArray(KitSync.KEY_ZONES), n)) v.kZones.add(KZone(z.x, z.y, z.t, z.dur, 0f, z.r, KitRules.ALL[z.ab], 1))
         val h = o.optJSONObject("h")
         v.bubbleT = KitSync.decBubble(h)
-        v.aura = KitSync.decAura(h?.optJSONArray(KitSync.H_AURA), KitRules.P_DIRGE)
+        v.aura = KitSync.decAura(h?.optJSONArray(KitSync.H_AURA), KitRules.P_CRESCENDO)   // v9.79
         v.mythic = (h?.optInt("66", 0) ?: 0) == 1   // v7.69
     }
     private fun kitOvStep(v: NetOv, dt: Float) {
@@ -26108,7 +26137,7 @@ class GameView(context: Context) : View(context) {
         val pa = v.party ?: return v.aura
         val out = ArrayList<Int>()
         var j = 0
-        while (j < pa.size) { val c = pa[j]; if (c in 1..KitRules.P_DIRGE && c !in out) out.add(c); j += 3 }
+        while (j < pa.size) { val c = pa[j]; if (c in 1..KitRules.P_CRESCENDO && c !in out) out.add(c); j += 3 }   // v9.79
         return out.toIntArray()
     }
     /** Aura rings (Paladin) and orbiting notes (songs) around a hero. */
@@ -39469,13 +39498,15 @@ class GameView(context: Context) : View(context) {
             }
             return
         }
-        if (o.optString("ab") == "MEND_ALLY" && o.optString("to") == online.myId) {
+        if ((o.optString("ab") == "MEND_ALLY" || o.optString("ab") == "INSPIRE_ALLY") && o.optString("to") == online.myId) {   // v9.79: Bard Inspire too
             if (state == GameState.ARENA && !dead) {
-                wbSuppressHeal978 = true; val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), Color.rgb(0x99, 0xFF, 0xBB)); wbSuppressHeal978 = false   // v9.78 sender gets the credit
+                val inspire979 = o.optString("ab") == "INSPIRE_ALLY"
+                val healCol979 = if (inspire979) Color.rgb(0xFF, 0xEE, 0x99) else Color.rgb(0x99, 0xFF, 0xBB)
+                wbSuppressHeal978 = true; val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), healCol979); wbSuppressHeal978 = false   // v9.78 sender gets the credit
                 if (got > 0) {
-                    spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f)
-                    spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f)
-                    netText(FloatText(hx, hz - 110f, "MEND ALLY", 0.9f, Color.rgb(0x99, 0xFF, 0xBB), false))
+                    spawnBurst(hx, hz, healCol979, 16, 260f)
+                    spawnRing(hx, hz, healCol979, 160f)
+                    netText(FloatText(hx, hz - 110f, if (inspire979) "LANTERN INSPIRATION" else "MEND ALLY", 0.9f, healCol979, false))
                     sound.play("heal")
                 }
             }
