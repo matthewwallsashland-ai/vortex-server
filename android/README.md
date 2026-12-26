@@ -1439,3 +1439,10 @@ Sparse props removed from the 6 Invasion maps (Bastion Siege, Crossroads
 Citadel, Frostpeak Pass, Sunken Temple, Volcanic Foundry, Moonlit
 Sanctum) — no prop art and no prop collision there. The 7 PvM maps keep
 their 10 solid, larger, wall-clear props each.
+
+## v9.68 — One form at a time, death clears form
+Casting a Thornwarden kit form (Thorn Bear / Shard-Wolf) now clears any
+timed transformation (Dragon, Shard Golem, etc.) instead of stacking both
+forms' stats — one creature shape at a time in either cast order, matching
+how timed forms already cleared kit form. Death also clears the form
+(timed or kit), so you respawn human and a dead Dragon's burning aura stops.

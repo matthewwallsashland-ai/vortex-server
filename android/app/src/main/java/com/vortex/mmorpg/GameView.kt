@@ -4659,7 +4659,7 @@ class GameView(context: Context) : View(context) {
         curMagic = magicPool()
         curPower = powerPool()
         powerStrikeBonus = 0
-        form961 = 0; formT961 = 0f   // v9.61
+        form961 = 0; formT961 = 0f; formAuraT961 = 0f   // v9.61/v9.68
         berserkT = 0f
         rageBonus = 0
         parryNext = false
@@ -7893,6 +7893,11 @@ class GameView(context: Context) : View(context) {
         // v7.41: Fortify's extra max HP goes with you.
         fortifyT = 0f
         fortifyBonus = 0
+        // v9.68: death clears any transformation (timed or kit), so you
+        // respawn human and a dead Dragon's aura stops burning.
+        clearTimedForm968()
+        kitForm = KitRules.F_HUMAN
+        kitRecalc()
     }
 
     /** Respawn: you come back at a new random spot, at
@@ -25235,6 +25240,7 @@ class GameView(context: Context) : View(context) {
             }
             KitRules.SUMMON -> kitSummon(lv)
             KitRules.FORM -> {
+                clearTimedForm968()   // v9.68: one creature shape at a time, either cast order
                 kitForm = if (kitForm == a.form) KitRules.F_HUMAN else a.form
                 fxBurst(hx, hz - 10f, 20, 240f, 0.6f, 5f, a.color, 0, drag = 3f, gravity = -60f)
                 kitSay(if (kitForm == KitRules.F_HUMAN) "HUMAN FORM" else a.label.uppercase(), a.color)
@@ -26464,6 +26470,10 @@ class GameView(context: Context) : View(context) {
     private fun formSprite962(code: Int): String = when (code) {
         1 -> "DIREWOLF"; 2 -> "DIRE_BEAR"; 3 -> "VAMPIRE"; 4 -> "OBSIDIAN_GOLEM"; 5 -> "WRAITH"; 6 -> "DUSK_DRAGON"; else -> ""
     }
+    /** v9.68: drop the timed transformation (and its Dragon aura) at once. */
+    private fun clearTimedForm968() {
+        form961 = 0; formT961 = 0f; formAuraT961 = 0f
+    }
     private fun transform961(form: Int, lv: Int, color: Int, label: String) {
         val oldBonus = formHp961()
         form961 = form; formLv961 = lv
@@ -26472,15 +26482,17 @@ class GameView(context: Context) : View(context) {
         kitForm = KitRules.F_HUMAN   // one creature shape at a time
         val gain = formHp961() - oldBonus
         if (gain > 0) heroHp = min(maxHp(), heroHp + gain)
+        kitRecalc()   // v9.68: kit form stats drop now, not at the next recalc tick
         spawnBurst(hx, hz, color, 28, 340f); spawnRing(hx, hz, color, 190f)
         netText(FloatText(hx, hz - 80f, label, 1.2f, color, true))
         sound.play("howl", 0.8f, if (form == 1) 1.2f else 0.7f)
     }
     private fun formTick961(dt: Float) {
+        if (dead) { clearTimedForm968(); return }   // v9.68: no form (or Dragon aura) while dead
         if (formT961 <= 0f) return
         formT961 -= dt
         if (formT961 <= 0f) {
-            form961 = 0; formT961 = 0f
+            clearTimedForm968()
             if (heroHp > maxHp()) heroHp = maxHp()
             spawnBurst(hx, hz, Color.rgb(0xCC, 0xCC, 0xDD), 18, 260f)
             netText(FloatText(hx, hz - 80f, "HUMAN FORM", 1f, Color.rgb(0xCC, 0xCC, 0xDD), true))
