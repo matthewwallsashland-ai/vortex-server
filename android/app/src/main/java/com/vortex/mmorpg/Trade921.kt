@@ -28,7 +28,7 @@ object Trade921 {
 
     fun gearToJson(g: GearInstance): JSONObject = JSONObject()
         .put("w", if (g.isWeapon) 1 else 0).put("n", g.itemName).put("r", g.rarity)
-        .put("lv", g.level).put("set", g.setId)
+        .put("lv", g.level).put("set", g.setId).put("shop", g.shopCost)   // v9.77 marker travels with the copy
         .put("af", JSONArray().also { a -> for (p in g.affixes) a.put(JSONArray().put(p.first).put(p.second)) })
         .put("en", JSONArray().also { a -> for (e in g.enchants) a.put(e) })
 

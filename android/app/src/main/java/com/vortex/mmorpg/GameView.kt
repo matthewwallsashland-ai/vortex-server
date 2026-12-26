@@ -3252,8 +3252,9 @@ class GameView(context: Context) : View(context) {
     private var setGoldFrac = 0f
     private var setXpFrac = 0f
     private fun giPrice(g: GearInstance) = giWeaponOf(g)?.price ?: giArmorOf(g)?.price ?: 0
-    private fun giNew(isWeapon: Boolean, name: String, rarity: Int, lv: Int, affixes: MutableList<Pair<Int, Int>>, ench: List<String> = emptyList()): GearInstance {
+    private fun giNew(isWeapon: Boolean, name: String, rarity: Int, lv: Int, affixes: MutableList<Pair<Int, Int>>, ench: List<String> = emptyList(), shopCost: Int = -1): GearInstance {
         val g = GearInstance(gearNextId++, isWeapon, name, rarity.coerceIn(0, 4), affixes, lv.coerceAtLeast(0), ench.toMutableList())
+        g.shopCost = shopCost.coerceIn(-1, 999_999_999)   // v9.77: only shop purchases pass a cost
         gearInst.add(g)
         return g
     }
@@ -3412,8 +3413,10 @@ class GameView(context: Context) : View(context) {
         body.add("Copies of this kind owned: " + gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName })
         if (eq) body.add("Equipped: its bonuses, +" + g.level + " and enchantments count in combat. Unequip it before selling.")
         else body.add("Sell value: " + giSellValue(g) + " coins.")
-        val sal976 = Craft976.salvageYield(g.rarity, g.level, g.affixes.size, g.enchants.size, giIsSet(g))
+        val sal976 = giSalvageYield977(g)
         body.add("Salvage: " + sal976.dust + " Shard Dust" + (if (sal976.essence > 0) " + " + sal976.essence + " Essence" else "") + " (you have " + shardDust976 + " dust, " + essence976 + " essence). Craft in MENU > ARMORY > CRAFT.")
+        if (g.shopCost >= 0) body.add("Shop-bought for " + g.shopCost + "c: salvages for no Shard Dust and resells for no more than it cost.")
+        if (!eq) giLastCopyWarning977(g).takeIf { it.isNotEmpty() }?.let { body.add(it) }
         val lines = ArrayList<RdLine>()
         lines.add(RdLine(giSetLabel(g), RuneViewRules.titlePx(u), if (giIsSet(g)) SET_GREEN else GearLootRules.rarityColor(g.rarity), true))
         if (giIsSet(g)) {
@@ -3435,7 +3438,7 @@ class GameView(context: Context) : View(context) {
         if (eq) btns.add(MBtn("SELL (unequip first)", RUNE_RED, enabled = false) {})
         else btns.add(MBtn("SELL " + giSellValue(g) + "c", RUNE_RED, armLabel = "SELL FOR " + giSellValue(g) + "c?", closes = true) { giSell(g) })
         if (eq) btns.add(MBtn("SALVAGE (unequip first)", RUNE_RED, enabled = false) {})
-        else btns.add(MBtn("SALVAGE +" + sal976.dust + " DUST" + (if (sal976.essence > 0) " +" + sal976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = "SALVAGE? ITEM DESTROYED", closes = true) { giSalvage976(g) })
+        else btns.add(MBtn("SALVAGE +" + sal976.dust + " DUST" + (if (sal976.essence > 0) " +" + sal976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = giSalvageArm977(g), closes = true) { giSalvage976(g) })
         return MCard(giSetLabel(g), GearLootRules.rarityName(g.rarity).uppercase() + (if (giIsSet(g)) " · SET" else "") + " GEAR", GearLootRules.rarityColor(g.rarity), lines, btns)
     }
 
@@ -5872,6 +5875,7 @@ class GameView(context: Context) : View(context) {
             }
             val g = giNew(isW, name, rar939, lv939, aff, en)
             g.setId = if (!isW && ArmorSetRules.isSet(j.optString("set", ""))) j.optString("set", "") else ""
+            g.shopCost = j.optInt("shop", -1).coerceIn(-1, 999_999_999)   // v9.77: shop marker survives trade
             if (isW) ownedWeapons.add(name) else ownedArmor.add(name)
             got++
         }
@@ -14779,7 +14783,7 @@ class GameView(context: Context) : View(context) {
         if (coins < w.price) return false
         if (giBagFull(true)) { shopNote838 = "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
         coins -= w.price
-        val g863 = giNew(true, w.name, 0, 0, ArrayList())
+        val g863 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = w.price)
         ownedWeapons.add(w.name)
         // v8.63: buying your first weapon equips it, so character creation can enter the arena.
         if (weapon == null && !weaponLocked(w)) giEquip(g863)
@@ -14790,7 +14794,7 @@ class GameView(context: Context) : View(context) {
         if (a.isNone || coins < a.price) return false
         if (giBagFull(false)) { shopNote838 = "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
         coins -= a.price
-        val g863 = giNew(false, a.name, 0, 0, ArrayList())
+        val g863 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = a.price)
         ownedArmor.add(a.name)
         // v8.63: buying armor for an empty slot wears it right away.
         if (pieceIn(a.slot) == null && !armorLocked(a)) giEquip(g863)
@@ -15152,7 +15156,46 @@ class GameView(context: Context) : View(context) {
         saveGear()
     }
 
-    private fun giSellValue(g: GearInstance) = GearLootRules.sellValue(giPrice(g), g.rarity, g.level, g.affixes.size) + (if (giIsSet(g)) ArmorSetRules.SELL_BONUS else 0)
+    private fun giSellValue(g: GearInstance): Int {
+        val v = GearLootRules.sellValue(giPrice(g), g.rarity, g.level, g.affixes.size) + (if (giIsSet(g)) ArmorSetRules.SELL_BONUS else 0)
+        return if (g.shopCost >= 0) min(v, g.shopCost) else v   // v9.77: shop copies never resell above cost
+    }
+
+    /** v9.77: shop-bought copies salvage for no Shard Dust (dropped/crafted
+     *  gear keeps the full v9.76 yield). Essence from forge levels is kept. */
+    private fun giSalvageYield977(g: GearInstance): Craft976.Yield {
+        val y = Craft976.salvageYield(g.rarity, g.level, g.affixes.size, g.enchants.size, giIsSet(g))
+        return if (g.shopCost >= 0) Craft976.Yield(0, y.essence) else y
+    }
+
+    /** v9.77: what lastCopyCleanup939 would silently erase if this copy goes. */
+    private fun giLastCopyLosses977(g: GearInstance): List<String> {
+        if (gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName } != 1) return emptyList()
+        val out = ArrayList<String>()
+        val infusion = if (g.isWeapon) weaponInfusion925[g.itemName] else armorInfusion925[g.itemName]
+        if (!infusion.isNullOrEmpty()) out.add(infusion + " shard infusion")
+        val legendary = when {
+            g.isWeapon && legendary917.isNotEmpty() && legendaryWeapon918 == g.itemName -> legendary917
+            !g.isWeapon && legendaryArmor919.isNotEmpty() && legendaryArmorPiece919 == g.itemName -> legendaryArmor919
+            else -> ""
+        }
+        if (legendary.isNotEmpty()) out.add("legendary " + legendary)
+        return out
+    }
+    private fun giLastCopyWarning977(g: GearInstance): String {
+        val losses = giLastCopyLosses977(g)
+        return if (losses.isEmpty()) "" else
+            "WARNING: this is your last copy — salvaging it also destroys its " + losses.joinToString(" and ") + "."
+    }
+    private fun giSalvageArm977(g: GearInstance): String {
+        val losses = giLastCopyLosses977(g)
+        return when {
+            losses.size >= 2 -> "SALVAGE? LOSES INFUSION + LEGENDARY"
+            losses.any { it.endsWith("shard infusion") } -> "SALVAGE? LOSES INFUSION"
+            losses.isNotEmpty() -> "SALVAGE? LOSES LEGENDARY"
+            else -> "SALVAGE? ITEM DESTROYED"
+        }
+    }
 
     /** v9.39: last copy of a weapon/armor left your bags (sold or traded) — clear everything
      *  keyed by its name so re-buying/receiving it later does not resurrect free power:
@@ -15189,13 +15232,13 @@ class GameView(context: Context) : View(context) {
      *  upgrade points refund only when the last copy of that kind goes. */
     private fun giSalvage976(g: GearInstance): Boolean {
         if (giIsEquipped(g)) { sound.play("error", 0.6f); return false }
-        val y = Craft976.salvageYield(g.rarity, g.level, g.affixes.size, g.enchants.size, giIsSet(g))
+        val y = giSalvageYield977(g)
         val label = giSetLabel(g)
         gearInst.remove(g)
         shardDust976 += y.dust
         essence976 += y.essence
         lastCopyCleanup939(g.isWeapon, g.itemName)
-        addChat("Salvaged " + label + ": +" + y.dust + " Shard Dust" + (if (y.essence > 0) ", +" + y.essence + " Essence" else "") +
+        addChat("Salvaged " + label + ": +" + y.dust + " Shard Dust" + (if (g.shopCost >= 0) " (shop-bought gear gives no dust)" else "") + (if (y.essence > 0) ", +" + y.essence + " Essence" else "") +
             " (now " + shardDust976 + " dust, " + essence976 + " essence). Craft in MENU > ARMORY > CRAFT.", Color.rgb(0xC8, 0xA8, 0xFF))
         sound.play("coin")
         saveGear()
@@ -15240,10 +15283,12 @@ class GameView(context: Context) : View(context) {
 
     private fun buyOrEquipWeapon(w: Weapon) {
         if (weaponLocked(w)) return
+        var bought977: GearInstance? = null
         if (!isOwnedWeapon(w)) {
             if (coins < w.price) return
             coins -= w.price
             ownedWeapons.add(w.name)
+            bought977 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = w.price)   // v9.77
         }
         val prev917b = weapon
         val oldOff953b = offhand917
@@ -15257,6 +15302,7 @@ class GameView(context: Context) : View(context) {
         // Picking up the Shield weapon means putting down
         // any book shield you were wearing.
         if (w == Weapon.SHIELD) { val sh949b = equippedShield; equippedShield = null; refundArmorPoints949(sh949b) }
+        bought977?.let { gearEq["W"] = it.id }
         saveGear()
     }
 
@@ -15264,16 +15310,19 @@ class GameView(context: Context) : View(context) {
         if (armorLocked(a)) return
         val prevPiece949b = pieceIn(a.slot)
         val oldMaxE = maxHp()   // v7.55: Vitality comes and goes with the armor
+        var bought977: GearInstance? = null
         if (!isOwnedArmor(a)) {
             if (coins < a.price) return
             coins -= a.price
             ownedArmor.add(a.name)
+            bought977 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = a.price)   // v9.77
         }
         if (a.isShield) equippedShield = if (a.isNone) null else a
         else if (a.slot == ArmorSlot.CHEST) equippedArmor = if (a.isNone) null else a
         // v7.56: a helm, gloves, legs, boots or cloak: tap the one you wear to take it off.
         else if (equippedPieces[a.slot] == a) equippedPieces.remove(a.slot) else equippedPieces[a.slot] = a
         if (prevPiece949b != null && pieceIn(a.slot) != prevPiece949b) refundArmorPoints949(prevPiece949b)   // v9.49: taken off/replaced refunds free
+        bought977?.let { if (isEquippedArmor(a)) gearEq[a.slot.name] = it.id }
         if (isEquippedArmor(a)) announceArmor919(a)   // v9.19
         maxHpChanged(oldMaxE)
         curMagic = min(curMagic, magicPool())
@@ -16207,11 +16256,14 @@ class GameView(context: Context) : View(context) {
         btns976.add(MBtn(if (sp.maxed) "MAXED" else "UPGRADE " + sp.cost + "c", RUNE_GOLD, enabled = !sp.maxed && coins >= sp.cost) { upgradeGear(item) })
         val gi976 = item as? GearInstance
         if (gi976 != null) {
-            val y976 = Craft976.salvageYield(gi976.rarity, gi976.level, gi976.affixes.size, gi976.enchants.size, giIsSet(gi976))
+            val y976 = giSalvageYield977(gi976)
+            if (gi976.shopCost >= 0) notes.add("Shop-bought for " + gi976.shopCost + "c: salvages for no Shard Dust and resells for no more than it cost." to MenuViewRules.K_WARN)
+            if (!sp.equipped) giLastCopyWarning977(gi976).takeIf { it.isNotEmpty() }?.let { notes.add(it to MenuViewRules.K_WARN) }
             if (sp.equipped) btns976.add(MBtn("SALVAGE (unequip first)", RUNE_RED, enabled = false) {})
-            else btns976.add(MBtn("SALVAGE +" + y976.dust + " DUST" + (if (y976.essence > 0) " +" + y976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = "SALVAGE? ITEM DESTROYED", closes = true) { giSalvage976(gi976) })
+            else btns976.add(MBtn("SALVAGE +" + y976.dust + " DUST" + (if (y976.essence > 0) " +" + y976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = giSalvageArm977(gi976), closes = true) { giSalvage976(gi976) })
         }
-        return MCard(sp.name, "FORGE", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines, btns976)
+        val lines977 = toRd(MenuViewRules.plainLines(sp.name, (if (sp.equipped) "EQUIPPED \u00b7 " else "") + "Upgrade level +" + sp.lv + " of +" + GearRules.maxLevel(level), "", body, notes), if (sp.lv > 0) gearGlowColor(sp.lv) else Color.WHITE, u)
+        return MCard(sp.name, "FORGE", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines977, btns976)
     }
 
     private fun enchCard(arg: String, u: Float): MCard? {
@@ -28276,7 +28328,7 @@ class GameView(context: Context) : View(context) {
             " · owned x" + gearInst.count { it.isWeapon == isWeapon && it.itemName == name },
             RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         lines.add(RdLine("Materials: " + shardDust976 + " Shard Dust · " + essence976 + " Essence · " + coins + " coins. " +
-            "Salvage unequipped weapons/armor (tap them in Satchel or FORGE) for dust; Rare+ and high forge levels also give Essence.",
+            "Salvage unequipped weapons/armor (tap them in Satchel or FORGE) for dust; Rare+ and high forge levels also give Essence. Shop-bought copies give no dust.",
             RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
         lines.add(RdLine("Crafted gear rolls its rarity by grade, plus affixes for that rarity and a forge level near half your hero level. " +
             (if (isWeapon) "Weapons" else "Armor") + " bag: " + giCount(isWeapon) + "/" + (if (isWeapon) GearLootRules.BAG_WEAPONS else GearLootRules.BAG_ARMOR) + ".",

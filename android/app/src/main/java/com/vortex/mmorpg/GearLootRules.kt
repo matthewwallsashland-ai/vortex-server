@@ -15,7 +15,8 @@ class GearInstance(
     val affixes: MutableList<Pair<Int, Int>>,
     var level: Int,
     val enchants: MutableList<String>,
-    var setId: String = ""   // v8.45 named armor set ("" = none)
+    var setId: String = "",   // v8.45 named armor set ("" = none)
+    var shopCost: Int = -1   // v9.77: >=0 = bought from the shop for this many coins
 )
 
 object GearLootRules {
@@ -124,13 +125,14 @@ object GearLootRules {
 
     // ---- save format ----
     // instances separated by ';', fields by '|':
-    // id|W or A|NAME|rarity|level|kind:val/kind:val|ench/ench
+    // id|W or A|NAME|rarity|level|kind:val/kind:val|ench/ench|setId|shopCost
+    // (setId/shopCost absent in older saves; shopCost -1 = dropped/crafted/etc.)
     fun encode(list: List<GearInstance>): String = list.joinToString(";") { g ->
         listOf(
             g.id.toString(), if (g.isWeapon) "W" else "A", g.itemName, g.rarity.toString(), g.level.toString(),
             g.affixes.joinToString("/") { it.first.toString() + ":" + it.second },
-            g.enchants.joinToString("/")
-        ).let { if (g.setId.isNotEmpty()) it + g.setId else it }.joinToString("|")
+            g.enchants.joinToString("/"), g.setId, g.shopCost.toString()
+        ).joinToString("|")
     }
 
     fun decode(s: String?, validWeapon: (String) -> Boolean, validArmor: (String) -> Boolean): MutableList<GearInstance> {
@@ -155,6 +157,7 @@ object GearLootRules {
             val ench = f[6].split("/").filter { it.isNotEmpty() }.toMutableList()
             val gi = GearInstance(id, isW, f[2], rar, aff, lv, ench)
             if (!isW && f.size >= 8 && f[7].isNotEmpty()) gi.setId = f[7]
+            if (f.size >= 9) gi.shopCost = (f[8].toIntOrNull() ?: -1).coerceIn(-1, 999_999_999)
             out.add(gi)
         }
         return out

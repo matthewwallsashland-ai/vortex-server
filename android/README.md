@@ -1555,3 +1555,15 @@ Uncommon 30%, Rare 9%, Epic 1%), FINE (20 dust + 2 essence + full
 price; Uncommon 40%, Rare 40%, Epic 17%, Legendary 3%), MASTERWORK
 (45 dust + 8 essence + double price; Rare 30%, Epic 45%, Legendary
 25%). Crafting respects the 100-piece weapon/armor bag caps.
+
+## v9.77 — Salvage loop fix
+Shop-bought weapon/armor copies are now marked with the price paid
+(saved with the copy, and the marker travels through trade). A
+shop-bought copy salvages for no Shard Dust and resells for no more
+than it cost, closing the buy-cheap/salvage/craft loop; dropped,
+crafted and crate gear keep the full v9.76 salvage yield and sell
+value. Gear and FORGE cards say when a copy is shop-bought. Salvaging
+the last copy of a kind that carries a shard infusion and/or a
+legendary binding now warns on the card, and the confirm button
+names what will be lost (SALVAGE? LOSES INFUSION / LEGENDARY)
+instead of silently wiping it.
