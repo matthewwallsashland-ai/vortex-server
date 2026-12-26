@@ -3021,6 +3021,16 @@ class GameView(context: Context) : View(context) {
         weapon?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) }
     private fun armorInfusion925Obj(): Shards925.Affinity? =
         equippedArmor?.takeIf { !it.isNone }?.let { armorInfusion925[it.name] }?.let { Shards925.byName(it) }
+    // v9.70 forge artifacts: owned set ("W:Ember"/"A:Ember") + one attuned each
+    private val artifactsOwned970: MutableSet<String> =
+        (prefs.getString("artifacts_owned970", null) ?: "").split(",")
+            .filter { it.length > 2 && Shards925.byName(it.substring(2)) != null }.toMutableSet()
+    private var artifactWeapon970: String = prefs.getString("artifact_weapon970", "") ?: ""
+    private var artifactArmor970: String = prefs.getString("artifact_armor970", "") ?: ""
+    private fun artifactWeaponObj970(): Shards925.Affinity? =
+        if (Artifacts970.key(artifactWeapon970, false) in artifactsOwned970) Shards925.byName(artifactWeapon970) else null
+    private fun artifactArmorObj970(): Shards925.Affinity? =
+        if (Artifacts970.key(artifactArmor970, true) in artifactsOwned970) Shards925.byName(artifactArmor970) else null
     private var overcharge919 = 0f
     private var unbreakableCd919 = 0f
     private var phoenixCd919 = 0f
@@ -3665,7 +3675,7 @@ class GameView(context: Context) : View(context) {
 
     private var menuOpen = false
     private var menuTab = 0  // 0 = STATS, 1 = ARMORY, 2 = BACKPACK, 3 = MAGIC SHOP, 4 = SPELLS, 5 = SKILLS
-    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = ENCHANT
+    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70)
     private var armoryScrollY = 0f
     private var armoryPointer = -1
     private var armoryDownY = 0f
@@ -4596,6 +4606,9 @@ class GameView(context: Context) : View(context) {
             .putString("shard_counts925", shardCounts925.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("weapon_infusion925", weaponInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
             .putString("armor_infusion925", armorInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
+            .putString("artifacts_owned970", artifactsOwned970.joinToString(","))
+            .putString("artifact_weapon970", artifactWeapon970)
+            .putString("artifact_armor970", artifactArmor970)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -15774,6 +15787,7 @@ class GameView(context: Context) : View(context) {
             "TRS" -> tradePickScrollCard(u) // v9.22
             "TRH" -> tradePickShardCard(u)  // v9.29
             "SH" -> shardCard925(n ?: return null, u)   // v9.25
+            "AF" -> artifactCard970(n ?: return null, u)   // v9.70
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)
             "SK" -> skillCard(SkillType.values().getOrNull(n ?: return null) ?: return null, u)
@@ -18942,6 +18956,7 @@ class GameView(context: Context) : View(context) {
             gainArmorMastery919(1 + dmg / 10)
             armorOnHit919(src, dmg)
             shardArmorHit925(src, dmg)   // v9.25 armor infusion
+            artifactArmorObj970()?.let { shardArmorHit925(src, dmg, it, Artifacts970.POWER) }   // v9.70 attuned artifact armor
             armorReactive919(dmg)
         }
         return dmg
@@ -27103,6 +27118,7 @@ class GameView(context: Context) : View(context) {
             // host's next state overwrites them), same as Poison Blade below.
             if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit, hitWeapon939())
             if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939())
+            if (enchHit && totalDmg > 0) artifactWeaponObj970()?.let { totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939(), it, Artifacts970.POWER) }   // v9.70 attuned artifact weapon
             netGuestHit(c, totalDmg, crit, fromX, fromY, knockMult, area, weaponKill918)   // v9.38: tell the host if this was a weapon hit
             if (envenom) applyPoison(c)
             return
@@ -27112,6 +27128,7 @@ class GameView(context: Context) : View(context) {
         totalDmg = bossTaken(c, totalDmg)   // v7.65 wyrm in the air / landed, colossus kneeling
         if (enchHit && totalDmg > 0) totalDmg += elementHit917(c, totalDmg, crit, hitWeapon939())   // v9.17 element + legendary crit; v9.39 off-hand's own
         if (enchHit && totalDmg > 0) totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939())   // v9.25 weapon infusion; v9.39 off-hand's own
+        if (enchHit && totalDmg > 0) artifactWeaponObj970()?.let { totalDmg += shardWeaponHit925(c, totalDmg, crit, hitWeapon939(), it, Artifacts970.POWER) }   // v9.70 attuned artifact weapon
         c.hp -= totalDmg
         c.flash = time
         if (envenom && c.hp > 0) applyPoison(c)
@@ -27723,10 +27740,10 @@ class GameView(context: Context) : View(context) {
     }
 
     /** Weapon infusion on-hit effect. Returns bonus damage. */
-    private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean, w: Weapon? = weapon): Int {
-        val aff0 = w?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) } ?: return 0   // v9.39: hitting weapon's infusion
+    private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean, w: Weapon? = weapon, affOverride970: Shards925.Affinity? = null, power970: Int = 1): Int {
+        val aff0 = affOverride970 ?: w?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) } ?: return 0   // v9.39 infusion; v9.70 artifact override
         val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
-        var bonus = max(1, flat940(w ?: heldWeapon(), dmg / 4 + level / 4))   // v9.40 speed-scaled infusion rider
+        var bonus = max(1, flat940(w ?: heldWeapon(), dmg / 4 + level / 4)) * power970   // v9.40 speed-scaled rider; v9.70 artifact x2
         spawnBurst(c.x, c.y - 20f, aff.color, 10, 240f)
         when (aff.name) {
             "Ember" -> { c.bleedT = max(c.bleedT, 3f); c.bleedLv = max(c.bleedLv, 3) }
@@ -27738,7 +27755,7 @@ class GameView(context: Context) : View(context) {
                     floatTexts.add(FloatText(other.x, other.y - 60f, "SHARD CHAIN " + bonus, 0.9f, aff.color, false)) }
             }
             "Venom" -> poisonMonster(c, level + 1)
-            "Radiant" -> { if (isUndead(c)) bonus *= 2; if (!dead) heroHp = min(maxHp(), heroHp + 2) }
+            "Radiant" -> { if (isUndead(c)) bonus *= 2; if (!dead) heroHp = min(maxHp(), heroHp + 2 * power970) }
             "Force" -> { bonus += max(1, dmg / 4); pushCrawler925(c, hx, hz, 90f) }
             "Void" -> { c.nextAttackDisadv = true; c.weakT = max(c.weakT, 3f); c.weakCut = max(c.weakCut, 0.25f) }
             "Thunder" -> { pushCrawler925(c, hx, hz, 70f); c.stunT = max(c.stunT, 0.5f) }
@@ -27753,23 +27770,23 @@ class GameView(context: Context) : View(context) {
             "Tide" -> { pushCrawler925(c, hx, hz, 60f); c.slowT = max(c.slowT, 2f) }
             "Thorn" -> c.rootT = max(c.rootT, 1.6f)
             "Oath" -> { if (isAnyBoss(c.type.name) || isUndead(c)) bonus *= 2
-                if (!dead) heroHp = min(maxHp(), heroHp + 1) }
+                if (!dead) heroHp = min(maxHp(), heroHp + power970) }
             "Luck" -> if (Random.nextFloat() < 0.2f) { bonus += dmg / 2
                 floatTexts.add(FloatText(c.x, c.y - 78f, "LUCK SHARD!", 1f, aff.color, true)) }
         }
-        floatTexts.add(FloatText(c.x, c.y - 62f, aff.name + " shard +" + bonus, 0.8f, aff.color, false))
+        floatTexts.add(FloatText(c.x, c.y - 62f, aff.name + (if (power970 > 1) " artifact +" else " shard +") + bonus, 0.8f, aff.color, false))
         return bonus
     }
 
     /** Armor infusion effect when a hit lands on you. */
-    private fun shardArmorHit925(src: Crawler?, dmg: Int) {
-        val aff0 = armorInfusion925Obj() ?: return
+    private fun shardArmorHit925(src: Crawler?, dmg: Int, affOverride970: Shards925.Affinity? = null, power970: Int = 1) {
+        val aff0 = affOverride970 ?: armorInfusion925Obj() ?: return   // v9.70 artifact override
         if (src == null || !aliveMonster(src)) {
-            if (aff0.name == "Radiant" || aff0.name == "Oath") { if (!dead) heroHp = min(maxHp(), heroHp + 2) }
+            if (aff0.name == "Radiant" || aff0.name == "Oath") { if (!dead) heroHp = min(maxHp(), heroHp + 2 * power970) }
             return
         }
         val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
-        val refl = max(1, dmg / 3 + level / 2)
+        val refl = max(1, dmg / 3 + level / 2) * power970   // v9.70 artifact x2
         spawnBurst(src.x, src.y - 20f, aff.color, 10, 240f)
         fun reflect(amt: Int) { if (pendingReflects.size < PENDING_V41_MAX) pendingReflects.add(PendingHit(src, amt)) }
         when (aff.name) {
@@ -27777,7 +27794,7 @@ class GameView(context: Context) : View(context) {
             "Frost" -> src.slowT = max(src.slowT, 2.5f)
             "Storm" -> reflect(refl + 2)
             "Venom" -> poisonMonster(src, level + 1)
-            "Radiant" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2); if (isUndead(src)) reflect(refl * 2) }
+            "Radiant" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2 * power970); if (isUndead(src)) reflect(refl * 2) }
             "Force" -> { pushCrawler925(src, hx, hz, 110f); reflect(refl) }
             "Void" -> { src.nextAttackDisadv = true; src.weakT = max(src.weakT, 3f); src.weakCut = max(src.weakCut, 0.25f) }
             "Thunder" -> { pushCrawler925(src, hx, hz, 80f); src.stunT = max(src.stunT, 0.5f) }
@@ -27791,12 +27808,12 @@ class GameView(context: Context) : View(context) {
             "Ash" -> { src.nextAttackDisadv = true; src.weakT = max(src.weakT, 2f); src.weakCut = max(src.weakCut, 0.15f) }
             "Tide" -> { pushCrawler925(src, hx, hz, 70f); src.slowT = max(src.slowT, 2f) }
             "Thorn" -> src.rootT = max(src.rootT, 1.6f)
-            "Oath" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2)
+            "Oath" -> { if (!dead) heroHp = min(maxHp(), heroHp + 2 * power970)
                 if (isAnyBoss(src.type.name) || isUndead(src)) reflect(refl * 2) }
-            "Luck" -> if (Random.nextFloat() < 0.2f) { coins += 5 + level
+            "Luck" -> if (Random.nextFloat() < 0.2f) { coins += (5 + level) * power970
                 floatTexts.add(FloatText(hx, hz - 80f, "+" + (5 + level) + "c", 1f, aff.color, false)) }
         }
-        floatTexts.add(FloatText(src.x, src.y - 62f, aff.name.uppercase() + " SHARD ARMOR", 0.8f, aff.color, false))
+        floatTexts.add(FloatText(src.x, src.y - 62f, aff.name.uppercase() + (if (power970 > 1) " ARTIFACT ARMOR" else " SHARD ARMOR"), 0.8f, aff.color, false))
     }
 
     /** Infuse a raw shard into the equipped weapon (toArmor=false) or chest armor. */
@@ -27925,6 +27942,116 @@ class GameView(context: Context) : View(context) {
         btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
             armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
         return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
+    }
+
+    /** v9.70: shards that can pay for an affinity's artifact (matching + Unbound stand-ins). */
+    private fun artifactPayable970(affName: String): Int =
+        shardCount925(affName) + if (affName == "Unbound") 0 else shardCount925("Unbound")
+
+    private fun forgeArtifact970(aff: Shards925.Affinity, armor: Boolean) {
+        val key = Artifacts970.key(aff.name, armor)
+        if (key in artifactsOwned970) { sound.play("error", 0.6f); return }
+        if (artifactPayable970(aff.name) < Artifacts970.SHARD_COST || coins < Artifacts970.COIN_COST) {
+            addChat("Forging " + Artifacts970.nameOf(aff.name, armor) + " needs " + Artifacts970.SHARD_COST + " " +
+                aff.name + " shards (Unbound shards count for any affinity) and " + Artifacts970.COIN_COST + " coins.", RUNE_RED)
+            sound.play("error", 0.6f); return
+        }
+        // Spend matching shards first; Unbound shards fill the rest.
+        var need = Artifacts970.SHARD_COST
+        val fromMatch = min(need, shardCount925(aff.name))
+        shardCounts925[aff.name] = shardCount925(aff.name) - fromMatch; need -= fromMatch
+        if (need > 0) shardCounts925["Unbound"] = shardCount925("Unbound") - need
+        coins -= Artifacts970.COIN_COST
+        artifactsOwned970.add(key)
+        // Auto-attune into an empty slot so a first artifact works at once.
+        if (armor) { if (artifactArmorObj970() == null) artifactArmor970 = aff.name }
+        else if (artifactWeaponObj970() == null) artifactWeapon970 = aff.name
+        addChat("Forged " + Artifacts970.nameOf(aff.name, armor) + "! Attune it in MENU > ARMORY > ARTIFACT — one artifact weapon and one artifact armor at a time.", aff.color)
+        floatTexts.add(FloatText(hx, hz - 120f, "ARTIFACT FORGED!", 1.8f, aff.color, true))
+        spawnRing(hx, hz, aff.color, 260f)
+        sound.play("levelup", 0.9f)
+        saveGear()
+    }
+
+    private fun attuneArtifact970(aff: Shards925.Affinity, armor: Boolean) {
+        if (Artifacts970.key(aff.name, armor) !in artifactsOwned970) { sound.play("error", 0.6f); return }
+        if (armor) artifactArmor970 = if (artifactArmor970 == aff.name) "" else aff.name
+        else artifactWeapon970 = if (artifactWeapon970 == aff.name) "" else aff.name
+        val on = (if (armor) artifactArmor970 else artifactWeapon970) == aff.name
+        addChat((if (on) "Attuned " else "Unattuned ") + Artifacts970.nameOf(aff.name, armor) + ".", aff.color)
+        sound.play("click")
+        saveGear()
+    }
+
+    /** v9.70 ARTIFACT armory rows: 40 recipes, weapon then armor per affinity. */
+    private fun drawArtifactRows970(canvas: Canvas) {
+        for (i in 0 until Artifacts970.ARTIFACTS.size * 2) {
+            val aff = Shards925.AFFINITIES[i / 2]
+            val armor = i % 2 == 1
+            val r = armoryRowRect(i)
+            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+            val owned = Artifacts970.key(aff.name, armor) in artifactsOwned970
+            val attuned = owned && (if (armor) artifactArmor970 else artifactWeapon970) == aff.name
+            val canForge = !owned && artifactPayable970(aff.name) >= Artifacts970.SHARD_COST && coins >= Artifacts970.COIN_COST
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = aff.color, highlighted = attuned || canForge)
+            paint.style = Paint.Style.FILL
+            paint.color = aff.color
+            val gx = r.left + 56f; val gy = r.centerY()
+            paint.alpha = if (owned || canForge) 70 else 25
+            canvas.drawCircle(gx, gy, 34f, paint)
+            paint.alpha = if (owned || canForge) 255 else 110
+            val path970 = android.graphics.Path()
+            path970.moveTo(gx, gy - 28f); path970.lineTo(gx + 14f, gy - 4f)
+            path970.lineTo(gx + 8f, gy + 22f); path970.lineTo(gx - 8f, gy + 22f)
+            path970.lineTo(gx - 14f, gy - 4f); path970.close()
+            canvas.drawPath(path970, paint)
+            paint.alpha = 255
+            val tx = r.left + 112f
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = if (owned || canForge) Color.WHITE else Color.argb(170, 220, 226, 240)
+            canvas.drawText(ellipsize(shopNamePaint, Artifacts970.nameOf(aff.name, armor), r.width() - 112f - 170f), tx, r.top + 42f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(215, 205, 214, 232)
+            val status = when {
+                attuned -> "ATTUNED · " + aff.name + (if (armor) " armor" else " weapon") + " artifact, double infusion strength"
+                owned -> "OWNED · tap to attune (one " + (if (armor) "armor" else "weapon") + " artifact at a time)"
+                else -> "Forge: " + Artifacts970.SHARD_COST + " " + aff.name + " shards (have " + artifactPayable970(aff.name) +
+                    ", Unbound counts) + " + Artifacts970.COIN_COST + "c"
+            }
+            canvas.drawText(ellipsize(shopDescPaint, status, r.width() - 112f - 150f), tx, r.top + 82f, shopDescPaint)
+            shopStatPaint.textAlign = Paint.Align.RIGHT
+            shopStatPaint.color = aff.color
+            canvas.drawText(if (attuned) "ATTUNED" else if (owned) "OWNED" else "OPEN >", r.right - 24f, r.top + 42f, shopStatPaint)
+        }
+    }
+
+    /** v9.70 artifact detail card: recipe, effect, forge/attune. */
+    private fun artifactCard970(idx: Int, u: Float): MCard? {
+        if (idx !in 0 until Artifacts970.ARTIFACTS.size * 2) return null
+        val aff = Shards925.AFFINITIES[idx / 2]
+        val armor = idx % 2 == 1
+        val owned = Artifacts970.key(aff.name, armor) in artifactsOwned970
+        val attuned = owned && (if (armor) artifactArmor970 else artifactWeapon970) == aff.name
+        val lines = ArrayList<RdLine>()
+        lines.add(RdLine(Artifacts970.nameOf(aff.name, armor), RuneViewRules.titlePx(u), aff.color, true))
+        lines.add(RdLine(aff.name + (if (armor) " artifact armor" else " artifact weapon") + " · " +
+            (if (attuned) "ATTUNED" else if (owned) "owned, not attuned" else "not forged yet"),
+            RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
+        lines.add(RdLine("While attuned: " + (if (armor) aff.armorDesc else aff.weaponDesc) +
+            " — at double infusion strength, stacking with a normal shard infusion.",
+            RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
+        lines.add(RdLine("One artifact weapon and one artifact armor can be attuned at a time; attuning another replaces it. Artifacts are permanent and never lost.",
+            RuneViewRules.metaPx(u), RUNE_GREY, false, 6f * u))
+        if (!owned) lines.add(RdLine("Recipe: " + Artifacts970.SHARD_COST + " " + aff.name + " shards (you can pay " +
+            artifactPayable970(aff.name) + " — Unbound shards count for any affinity; matching shards are spent first) + " +
+            Artifacts970.COIN_COST + " coins (you have " + coins + ").",
+            RuneViewRules.metaPx(u), aff.color, true, 10f * u))
+        val btns = ArrayList<MBtn>()
+        if (!owned) btns.add(MBtn("FORGE (" + Artifacts970.SHARD_COST + " " + aff.name.uppercase() + " SHARDS + " + Artifacts970.COIN_COST + "c)",
+            aff.color, armLabel = "FORGE? SHARDS + COINS SPENT",
+            enabled = artifactPayable970(aff.name) >= Artifacts970.SHARD_COST && coins >= Artifacts970.COIN_COST) { forgeArtifact970(aff, armor) })
+        else btns.add(MBtn(if (attuned) "UNATTUNE" else "ATTUNE", aff.color) { attuneArtifact970(aff, armor) })
+        return MCard(Artifacts970.nameOf(aff.name, armor), "FORGE ARTIFACT", aff.color, lines, btns)
     }
 
     private fun tryAttack() {
@@ -32620,11 +32747,12 @@ class GameView(context: Context) : View(context) {
                     armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · " + setProgressText()   // v8.49
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
                     armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"
+                    armoryTab == 5 -> "$coins coins · Forge artifacts: " + Artifacts970.SHARD_COST + " matching shards (Unbound counts) + " + Artifacts970.COIN_COST + "c"
                     armoryTab != 3 -> "$coins coins"
                     smithNote.isNotEmpty() -> "$coins coins · $smithNote"
                     else -> "$coins coins · Blacksmith: tap your gear to read it and upgrade it"
                 }, w / 2f, p.top + 92f, subPaint)
-            for (tab in 0..4) {
+            for (tab in 0..5) {   // v9.70: + ARTIFACT
                 val r = armoryTabRect(tab)
                 val active = armoryTab == tab
                 MenuUiArt.drawTab(canvas, r, 18f, active)
@@ -32635,7 +32763,8 @@ class GameView(context: Context) : View(context) {
                     1 -> "ARMOR"
                     2 -> "SIGILS"
                     3 -> "FORGE"
-                    else -> "SHARDS"
+                    4 -> "SHARDS"
+                    else -> "ARTIFACT"
                 }
                 canvas.drawText(subLabel, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
                 }
@@ -32648,6 +32777,8 @@ class GameView(context: Context) : View(context) {
                 drawEnchantTab(canvas)
             } else if (armoryTab == 4) {
                 drawShardRows925(canvas)   // v9.25 shards + infusion
+            } else if (armoryTab == 5) {
+                drawArtifactRows970(canvas)   // v9.70 forge artifacts
             } else {
                 // v7.54 SMITH: the Blacksmith upgrades your gear.
                 drawSmithRows(canvas)
@@ -32663,6 +32794,7 @@ class GameView(context: Context) : View(context) {
                     1 -> armorRowsAll().size
                     2 -> enchRows().size  // v7.55 ENCHANT rows
                     4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
+                    5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
                     else -> smithItems().size  // v7.54 SMITH
                 }
                 val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())   // v8.49
@@ -35422,7 +35554,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 48f
         val gap = 8f
-        val tabW = (total - gap * 4f) / 5f   // v9.25: + SHARDS
+        val tabW = (total - gap * 5f) / 6f   // v9.25 SHARDS, v9.70 ARTIFACT
         val left = p.left + 24f + tab * (tabW + gap)
         return RectF(left, p.top + 108f, left + tabW, p.top + 152f)
     }
@@ -35443,6 +35575,7 @@ class GameView(context: Context) : View(context) {
             1 -> CrateRules.GRADES   // v8.49 crates
             2 -> enchRows().size  // v7.55 ENCHANT rows
             4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
+            5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
             else -> smithItems().size  // v7.54 SMITH
         }
         val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())
@@ -38892,6 +39025,11 @@ class GameView(context: Context) : View(context) {
                                 armoryScrollY = 0f
                                 return true
                             }
+                            if (armoryTabRect(5).contains(x, y) && armoryTab != 5) {
+                                armoryTab = 5
+                                armoryScrollY = 0f
+                                return true
+                            }
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
@@ -39018,6 +39156,8 @@ class GameView(context: Context) : View(context) {
                                     if (y >= armoryListTop() && y <= armoryListBottom()) enchantTap(row, x, y)
                                 } else if (armoryTab == 4) {
                                     if (row in Shards925.AFFINITIES.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("SH:" + row, 1)
+                                } else if (armoryTab == 5) {
+                                    if (row in 0 until Artifacts970.ARTIFACTS.size * 2 && y >= armoryListTop() && y <= armoryListBottom()) openCard("AF:" + row, 1)   // v9.70
                                 } else if (y >= armoryListTop() && y <= armoryListBottom()) {
                                     // v7.54 SMITH: tap an item to raise it a level.
                                     val items = smithItems()
