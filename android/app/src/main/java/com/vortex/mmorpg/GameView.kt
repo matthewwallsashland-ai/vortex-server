@@ -3027,6 +3027,9 @@ class GameView(context: Context) : View(context) {
             .filter { it.length > 2 && Shards925.byName(it.substring(2)) != null }.toMutableSet()
     private var artifactWeapon970: String = prefs.getString("artifact_weapon970", "") ?: ""
     private var artifactArmor970: String = prefs.getString("artifact_armor970", "") ?: ""
+    // v9.76 salvage/craft materials
+    private var shardDust976: Int = prefs.getInt("shard_dust976", 0).coerceAtLeast(0)
+    private var essence976: Int = prefs.getInt("essence976", 0).coerceAtLeast(0)
     private fun artifactWeaponObj970(): Shards925.Affinity? =
         if (Artifacts970.key(artifactWeapon970, false) in artifactsOwned970) Shards925.byName(artifactWeapon970) else null
     private fun artifactArmorObj970(): Shards925.Affinity? =
@@ -3409,6 +3412,8 @@ class GameView(context: Context) : View(context) {
         body.add("Copies of this kind owned: " + gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName })
         if (eq) body.add("Equipped: its bonuses, +" + g.level + " and enchantments count in combat. Unequip it before selling.")
         else body.add("Sell value: " + giSellValue(g) + " coins.")
+        val sal976 = Craft976.salvageYield(g.rarity, g.level, g.affixes.size, g.enchants.size, giIsSet(g))
+        body.add("Salvage: " + sal976.dust + " Shard Dust" + (if (sal976.essence > 0) " + " + sal976.essence + " Essence" else "") + " (you have " + shardDust976 + " dust, " + essence976 + " essence). Craft in MENU > ARMORY > CRAFT.")
         val lines = ArrayList<RdLine>()
         lines.add(RdLine(giSetLabel(g), RuneViewRules.titlePx(u), if (giIsSet(g)) SET_GREEN else GearLootRules.rarityColor(g.rarity), true))
         if (giIsSet(g)) {
@@ -3429,6 +3434,8 @@ class GameView(context: Context) : View(context) {
         btns.add(MBtn("FORGE", RUNE_GOLD) { openCard("SM:I:" + g.id, cardCtx) })
         if (eq) btns.add(MBtn("SELL (unequip first)", RUNE_RED, enabled = false) {})
         else btns.add(MBtn("SELL " + giSellValue(g) + "c", RUNE_RED, armLabel = "SELL FOR " + giSellValue(g) + "c?", closes = true) { giSell(g) })
+        if (eq) btns.add(MBtn("SALVAGE (unequip first)", RUNE_RED, enabled = false) {})
+        else btns.add(MBtn("SALVAGE +" + sal976.dust + " DUST" + (if (sal976.essence > 0) " +" + sal976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = "SALVAGE? ITEM DESTROYED", closes = true) { giSalvage976(g) })
         return MCard(giSetLabel(g), GearLootRules.rarityName(g.rarity).uppercase() + (if (giIsSet(g)) " · SET" else "") + " GEAR", GearLootRules.rarityColor(g.rarity), lines, btns)
     }
 
@@ -3697,7 +3704,7 @@ class GameView(context: Context) : View(context) {
 
     private var menuOpen = false
     private var menuTab = 0  // 0 = STATS, 1 = ARMORY, 2 = BACKPACK, 3 = MAGIC SHOP, 4 = SPELLS, 5 = SKILLS
-    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70)
+    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70), 6 = CRAFT (v9.76)
     private var armoryScrollY = 0f
     private var armoryPointer = -1
     private var armoryDownY = 0f
@@ -4632,6 +4639,8 @@ class GameView(context: Context) : View(context) {
             .putString("artifacts_owned970", artifactsOwned970.joinToString(","))
             .putString("artifact_weapon970", artifactWeapon970)
             .putString("artifact_armor970", artifactArmor970)
+            .putInt("shard_dust976", shardDust976)
+            .putInt("essence976", essence976)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -15176,6 +15185,59 @@ class GameView(context: Context) : View(context) {
         return true
     }
 
+    /** v9.76: salvage an unequipped copy into Shard Dust + Essence. Like selling,
+     *  upgrade points refund only when the last copy of that kind goes. */
+    private fun giSalvage976(g: GearInstance): Boolean {
+        if (giIsEquipped(g)) { sound.play("error", 0.6f); return false }
+        val y = Craft976.salvageYield(g.rarity, g.level, g.affixes.size, g.enchants.size, giIsSet(g))
+        val label = giSetLabel(g)
+        gearInst.remove(g)
+        shardDust976 += y.dust
+        essence976 += y.essence
+        lastCopyCleanup939(g.isWeapon, g.itemName)
+        addChat("Salvaged " + label + ": +" + y.dust + " Shard Dust" + (if (y.essence > 0) ", +" + y.essence + " Essence" else "") +
+            " (now " + shardDust976 + " dust, " + essence976 + " essence). Craft in MENU > ARMORY > CRAFT.", Color.rgb(0xC8, 0xA8, 0xFF))
+        sound.play("coin")
+        saveGear()
+        return true
+    }
+
+    /** v9.76 craft catalog: every weapon kind, then every armor slot piece. */
+    private fun craftCatalog976(): List<Pair<Boolean, String>> =
+        Weapon.values().map { true to it.name } + Armor.values().filter { !it.isNone }.map { false to it.name }
+
+    private fun craft976(isWeapon: Boolean, name: String, grade: Int) {
+        val gr = Craft976.GRADES.getOrNull(grade) ?: return
+        val w = if (isWeapon) runCatching { Weapon.valueOf(name) }.getOrNull() else null
+        val a = if (!isWeapon) runCatching { Armor.valueOf(name) }.getOrNull()?.takeIf { !it.isNone } else null
+        if (w == null && a == null) { sound.play("error", 0.6f); return }
+        val label = w?.label ?: a!!.label
+        val cost = Craft976.coinCost(grade, w?.price ?: a!!.price)
+        if (giBagFull(isWeapon)) {
+            addChat("Your " + (if (isWeapon) "weapon" else "armor") + " bag is full (" + giCount(isWeapon) + "/" +
+                (if (isWeapon) GearLootRules.BAG_WEAPONS else GearLootRules.BAG_ARMOR) + ") — salvage or sell something first.", RUNE_RED)
+            sound.play("error", 0.6f); return
+        }
+        if (shardDust976 < gr.dust || essence976 < gr.essence || coins < cost) {
+            addChat(gr.name + " " + label + " needs " + gr.dust + " Shard Dust, " + gr.essence + " Essence and " + cost +
+                " coins (you have " + shardDust976 + " dust, " + essence976 + " essence, " + coins + " coins). Salvage gear for materials.", RUNE_RED)
+            sound.play("error", 0.6f); return
+        }
+        shardDust976 -= gr.dust
+        essence976 -= gr.essence
+        coins -= cost
+        val rarity = Craft976.rollRarity(grade, Random)
+        val lv = GearRules.dropLevel(level, Random.nextInt(3) - 1)
+        val g = giNew(isWeapon, name, rarity, lv, GearLootRules.rollAffixes(isWeapon, rarity, Random))
+        if (isWeapon) ownedWeapons.add(name) else ownedArmor.add(name)
+        addChat("Crafted " + GearLootRules.rarityName(rarity) + " " + giSetLabel(g) + " (" + gr.name.lowercase() + ")" +
+            (if (g.affixes.isEmpty()) "" else ": " + giAffixSummary(g)) + ". Find it in your Satchel.", GearLootRules.rarityColor(rarity))
+        floatTexts.add(FloatText(hx, hz - 120f, GearLootRules.rarityName(rarity).uppercase() + " CRAFTED!", 1.6f, GearLootRules.rarityColor(rarity), true))
+        spawnRing(hx, hz, GearLootRules.rarityColor(rarity), 240f)
+        sound.play("levelup", 0.8f)
+        saveGear()
+    }
+
     private fun buyOrEquipWeapon(w: Weapon) {
         if (weaponLocked(w)) return
         if (!isOwnedWeapon(w)) {
@@ -15879,6 +15941,7 @@ class GameView(context: Context) : View(context) {
             "TRH" -> tradePickShardCard(u)  // v9.29
             "SH" -> shardCard925(n ?: return null, u)   // v9.25
             "AF" -> artifactCard970(n ?: return null, u)   // v9.70
+            "CF" -> craftCard976(arg, u)   // v9.76
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)
             "SK" -> skillCard(SkillType.values().getOrNull(n ?: return null) ?: return null, u)
@@ -16140,8 +16203,15 @@ class GameView(context: Context) : View(context) {
         val notes = ArrayList<Pair<String, Int>>()
         if (sp.maxed) notes.add("At the max for hero Lv" + level + ": +" + GearRules.maxLevel(level) + " (it grows by 1 every 2 levels past Lv20)." to MenuViewRules.K_WARN)
         val lines = toRd(MenuViewRules.plainLines(sp.name, (if (sp.equipped) "EQUIPPED \u00b7 " else "") + "Upgrade level +" + sp.lv + " of +" + GearRules.maxLevel(level), "", body, notes), if (sp.lv > 0) gearGlowColor(sp.lv) else Color.WHITE, u)
-        return MCard(sp.name, "FORGE", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines,
-            listOf(MBtn(if (sp.maxed) "MAXED" else "UPGRADE " + sp.cost + "c", RUNE_GOLD, enabled = !sp.maxed && coins >= sp.cost) { upgradeGear(item) }))
+        val btns976 = ArrayList<MBtn>()
+        btns976.add(MBtn(if (sp.maxed) "MAXED" else "UPGRADE " + sp.cost + "c", RUNE_GOLD, enabled = !sp.maxed && coins >= sp.cost) { upgradeGear(item) })
+        val gi976 = item as? GearInstance
+        if (gi976 != null) {
+            val y976 = Craft976.salvageYield(gi976.rarity, gi976.level, gi976.affixes.size, gi976.enchants.size, giIsSet(gi976))
+            if (sp.equipped) btns976.add(MBtn("SALVAGE (unequip first)", RUNE_RED, enabled = false) {})
+            else btns976.add(MBtn("SALVAGE +" + y976.dust + " DUST" + (if (y976.essence > 0) " +" + y976.essence + " ESS" else ""), Color.rgb(0xC0, 0x70, 0xFF), armLabel = "SALVAGE? ITEM DESTROYED", closes = true) { giSalvage976(gi976) })
+        }
+        return MCard(sp.name, "FORGE", if (sp.lv > 0) gearGlowColor(sp.lv) else Color.rgb(0x8A, 0x96, 0xA6), lines, btns976)
     }
 
     private fun enchCard(arg: String, u: Float): MCard? {
@@ -28151,6 +28221,79 @@ class GameView(context: Context) : View(context) {
         return MCard(Artifacts970.nameOf(aff.name, armor), "FORGE ARTIFACT", aff.color, lines, btns)
     }
 
+    /** v9.76 CRAFT armory rows: choose a weapon kind / armor slot to forge. */
+    private fun drawCraftRows976(canvas: Canvas) {
+        val catalog = craftCatalog976()
+        for (i in catalog.indices) {
+            val (isWeapon, name) = catalog[i]
+            val r = armoryRowRect(i)
+            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+            val w = if (isWeapon) runCatching { Weapon.valueOf(name) }.getOrNull() else null
+            val a = if (!isWeapon) runCatching { Armor.valueOf(name) }.getOrNull() else null
+            val label = w?.label ?: a?.label ?: name
+            val price = w?.price ?: a?.price ?: 0
+            val owned = gearInst.count { it.isWeapon == isWeapon && it.itemName == name }
+            val canStd = shardDust976 >= Craft976.GRADES[0].dust && coins >= Craft976.coinCost(0, price) && !giBagFull(isWeapon)
+            val accent = if (isWeapon) Color.rgb(0xFF, 0xB0, 0x40) else Color.rgb(0x70, 0xC8, 0xFF)
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = accent, highlighted = canStd)
+            paint.style = Paint.Style.FILL
+            paint.color = accent
+            paint.alpha = if (canStd) 70 else 25
+            canvas.drawCircle(r.left + 56f, r.centerY(), 34f, paint)
+            paint.alpha = 255
+            if (w != null) ItemIcons.draw(canvas, "weapon_" + w.kind.name, r.left + 56f, r.centerY(), 74f, context.resources)
+            else if (a != null) ItemIcons.draw(canvas, "armor_" + a.slot.name, r.left + 56f, r.centerY(), 74f, context.resources)
+            val tx = r.left + 112f
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = if (canStd) Color.WHITE else Color.argb(190, 220, 226, 240)
+            canvas.drawText(ellipsize(shopNamePaint, label, r.width() - 112f - 170f), tx, r.top + 42f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(215, 205, 214, 232)
+            val kindTxt = if (w != null) kindWord(w.kind) + " weapon" else (a!!.slot.label + " · " + armorWeightWord(a))
+            val desc = kindTxt + " · owned x" + owned + " · craft from " + Craft976.GRADES[0].dust + " dust + " +
+                Craft976.coinCost(0, price) + "c (Fine/Masterwork inside)"
+            canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 150f), tx, r.top + 82f, shopDescPaint)
+            shopStatPaint.textAlign = Paint.Align.RIGHT
+            shopStatPaint.color = accent
+            canvas.drawText("CRAFT >", r.right - 24f, r.top + 42f, shopStatPaint)
+        }
+    }
+
+    /** v9.76 craft detail card: three grades, rarity rolled by grade. */
+    private fun craftCard976(arg: String, u: Float): MCard? {
+        val isWeapon = arg.startsWith("W:")
+        if (!isWeapon && !arg.startsWith("A:")) return null
+        val name = arg.substring(2)
+        val w = if (isWeapon) runCatching { Weapon.valueOf(name) }.getOrNull() else null
+        val a = if (!isWeapon) runCatching { Armor.valueOf(name) }.getOrNull()?.takeIf { !it.isNone } else null
+        if (w == null && a == null) return null
+        val label = w?.label ?: a!!.label
+        val price = w?.price ?: a!!.price
+        val accent = if (isWeapon) Color.rgb(0xFF, 0xB0, 0x40) else Color.rgb(0x70, 0xC8, 0xFF)
+        val lines = ArrayList<RdLine>()
+        lines.add(RdLine(label, RuneViewRules.titlePx(u), accent, true))
+        lines.add(RdLine((if (w != null) kindWord(w.kind) + " weapon · " + w.desc else a!!.slot.label + " · " + armorWeightWord(a) + " · " + a.desc) +
+            " · owned x" + gearInst.count { it.isWeapon == isWeapon && it.itemName == name },
+            RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
+        lines.add(RdLine("Materials: " + shardDust976 + " Shard Dust · " + essence976 + " Essence · " + coins + " coins. " +
+            "Salvage unequipped weapons/armor (tap them in Satchel or FORGE) for dust; Rare+ and high forge levels also give Essence.",
+            RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
+        lines.add(RdLine("Crafted gear rolls its rarity by grade, plus affixes for that rarity and a forge level near half your hero level. " +
+            (if (isWeapon) "Weapons" else "Armor") + " bag: " + giCount(isWeapon) + "/" + (if (isWeapon) GearLootRules.BAG_WEAPONS else GearLootRules.BAG_ARMOR) + ".",
+            RuneViewRules.metaPx(u), RUNE_GREY, false, 6f * u))
+        val btns = ArrayList<MBtn>()
+        for (gi in Craft976.GRADES.indices) {
+            val gr = Craft976.GRADES[gi]
+            val cost = Craft976.coinCost(gi, price)
+            lines.add(RdLine(gr.name + ": " + gr.dust + " dust" + (if (gr.essence > 0) " + " + gr.essence + " essence" else "") +
+                " + " + cost + "c — " + gr.oddsText, RuneViewRules.metaPx(u), accent, true, 8f * u))
+            btns.add(MBtn("CRAFT " + gr.name + " (" + gr.dust + " DUST" + (if (gr.essence > 0) " +" + gr.essence + " ESS" else "") + " +" + cost + "c)",
+                accent, armLabel = "CRAFT " + gr.name + "? MATERIALS SPENT",
+                enabled = shardDust976 >= gr.dust && essence976 >= gr.essence && coins >= cost && !giBagFull(isWeapon)) { craft976(isWeapon, name, gi) })
+        }
+        return MCard(label, "CRAFT GEAR", accent, lines, btns)
+    }
+
     private fun tryAttack() {
         pbInvisT = 0f   // v8.02: attacking breaks invisibility
         if (heldT > 0f) return
@@ -32851,11 +32994,12 @@ class GameView(context: Context) : View(context) {
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
                     armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"
                     armoryTab == 5 -> "$coins coins · Forge artifacts: " + Artifacts970.SHARD_COST + " matching shards (Unbound counts) + " + Artifacts970.COIN_COST + "c"
+                    armoryTab == 6 -> "$coins coins · " + shardDust976 + " Shard Dust · " + essence976 + " Essence · salvage gear, craft chosen kind/slot"
                     armoryTab != 3 -> "$coins coins"
                     smithNote.isNotEmpty() -> "$coins coins · $smithNote"
                     else -> "$coins coins · Blacksmith: tap your gear to read it and upgrade it"
                 }, w / 2f, p.top + 92f, subPaint)
-            for (tab in 0..5) {   // v9.70: + ARTIFACT
+            for (tab in 0..6) {   // v9.70: + ARTIFACT, v9.76: + CRAFT
                 val r = armoryTabRect(tab)
                 val active = armoryTab == tab
                 MenuUiArt.drawTab(canvas, r, 18f, active)
@@ -32867,7 +33011,8 @@ class GameView(context: Context) : View(context) {
                     2 -> "SIGILS"
                     3 -> "FORGE"
                     4 -> "SHARDS"
-                    else -> "ARTIFACT"
+                    5 -> "ARTIFACT"
+                    else -> "CRAFT"
                 }
                 canvas.drawText(subLabel, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
                 }
@@ -32882,6 +33027,8 @@ class GameView(context: Context) : View(context) {
                 drawShardRows925(canvas)   // v9.25 shards + infusion
             } else if (armoryTab == 5) {
                 drawArtifactRows970(canvas)   // v9.70 forge artifacts
+            } else if (armoryTab == 6) {
+                drawCraftRows976(canvas)   // v9.76 salvage + craft
             } else {
                 // v7.54 SMITH: the Blacksmith upgrades your gear.
                 drawSmithRows(canvas)
@@ -32898,6 +33045,7 @@ class GameView(context: Context) : View(context) {
                     2 -> enchRows().size  // v7.55 ENCHANT rows
                     4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
                     5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
+                    6 -> craftCatalog976().size   // v9.76 CRAFT rows
                     else -> smithItems().size  // v7.54 SMITH
                 }
                 val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())   // v8.49
@@ -35657,7 +35805,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 48f
         val gap = 8f
-        val tabW = (total - gap * 5f) / 6f   // v9.25 SHARDS, v9.70 ARTIFACT
+        val tabW = (total - gap * 6f) / 7f   // v9.25 SHARDS, v9.70 ARTIFACT, v9.76 CRAFT
         val left = p.left + 24f + tab * (tabW + gap)
         return RectF(left, p.top + 108f, left + tabW, p.top + 152f)
     }
@@ -35679,6 +35827,7 @@ class GameView(context: Context) : View(context) {
             2 -> enchRows().size  // v7.55 ENCHANT rows
             4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
             5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
+            6 -> craftCatalog976().size   // v9.76 CRAFT rows
             else -> smithItems().size  // v7.54 SMITH
         }
         val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())
@@ -39133,6 +39282,11 @@ class GameView(context: Context) : View(context) {
                                 armoryScrollY = 0f
                                 return true
                             }
+                            if (armoryTabRect(6).contains(x, y) && armoryTab != 6) {
+                                armoryTab = 6
+                                armoryScrollY = 0f
+                                return true
+                            }
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
@@ -39261,6 +39415,10 @@ class GameView(context: Context) : View(context) {
                                     if (row in Shards925.AFFINITIES.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("SH:" + row, 1)
                                 } else if (armoryTab == 5) {
                                     if (row in 0 until Artifacts970.ARTIFACTS.size * 2 && y >= armoryListTop() && y <= armoryListBottom()) openCard("AF:" + row, 1)   // v9.70
+                                } else if (armoryTab == 6) {
+                                    val catalog976 = craftCatalog976()
+                                    if (row in catalog976.indices && y >= armoryListTop() && y <= armoryListBottom())
+                                        openCard("CF:" + (if (catalog976[row].first) "W:" else "A:") + catalog976[row].second, 1)   // v9.76
                                 } else if (y >= armoryListTop() && y <= armoryListBottom()) {
                                     // v7.54 SMITH: tap an item to raise it a level.
                                     val items = smithItems()

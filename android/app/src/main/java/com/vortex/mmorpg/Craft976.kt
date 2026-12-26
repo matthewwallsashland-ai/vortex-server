@@ -1,0 +1,37 @@
+package com.vortex.mmorpg
+
+import kotlin.random.Random
+
+/** v9.76: salvage weapons/armor into Shard Dust + Essence, then craft a chosen
+ *  weapon kind / armor slot at three grades. Rarity is rolled by grade. */
+object Craft976 {
+    class Yield(val dust: Int, val essence: Int)
+    class Grade(val name: String, val dust: Int, val essence: Int, val coinMult: Float, val odds: IntArray, val oddsText: String)
+
+    val GRADES = arrayOf(
+        Grade("STANDARD", 8, 0, 0.5f, intArrayOf(60, 30, 9, 1, 0), "Common 60% · Uncommon 30% · Rare 9% · Epic 1%"),
+        Grade("FINE", 20, 2, 1.0f, intArrayOf(0, 40, 40, 17, 3), "Uncommon 40% · Rare 40% · Epic 17% · Legendary 3%"),
+        Grade("MASTERWORK", 45, 8, 2.0f, intArrayOf(0, 0, 30, 45, 25), "Rare 30% · Epic 45% · Legendary 25%")
+    )
+
+    /** Dust by rarity 2/4/7/12/20, +1 per 2 forge levels, +1 per affix,
+     *  +2 per enchantment, +4 for a named-set piece. Essence only from
+     *  Rare+ (1/2/3) plus +1 per 5 forge levels. */
+    fun salvageYield(rarity: Int, forgeLevel: Int, affixes: Int, enchants: Int, isSet: Boolean): Yield {
+        val r = rarity.coerceIn(0, 4)
+        val dust = intArrayOf(2, 4, 7, 12, 20)[r] + forgeLevel.coerceAtLeast(0) / 2 +
+            affixes.coerceAtLeast(0) + enchants.coerceAtLeast(0) * 2 + if (isSet) 4 else 0
+        val essence = (if (r >= 2) r - 1 else 0) + forgeLevel.coerceAtLeast(0) / 5
+        return Yield(dust, essence)
+    }
+
+    fun coinCost(grade: Int, price: Int): Int =
+        maxOf(5, Math.round(price.coerceAtLeast(0) * GRADES[grade.coerceIn(0, 2)].coinMult))
+
+    fun rollRarity(grade: Int, rnd: Random): Int {
+        var x = rnd.nextInt(100)
+        val odds = GRADES[grade.coerceIn(0, 2)].odds
+        for (i in odds.indices) { x -= odds[i]; if (x < 0) return i }
+        return 0
+    }
+}

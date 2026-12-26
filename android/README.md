@@ -1535,3 +1535,23 @@ then Legendary, Epic, Rare, Uncommon and Common; inside each rarity
 group equipped runes come first, then more slots (a 5-slot rune leads
 its group), then higher total bonus. The Satchel header notes
 "by rarity". Display order only — the saved rune list is untouched.
+
+## v9.76 — Salvage + craft gear
+Weapons and armor can now be salvaged for materials and new gear
+crafted to order. Salvage any unequipped copy from its gear card
+(Satchel, or Armory FORGE) with an arm-to-confirm SALVAGE button —
+equipped gear must be unequipped first, and like selling, upgrade
+points refund free when the last copy of a kind goes. Yield is Shard
+Dust by rarity (Common 2, Uncommon 4, Rare 7, Epic 12, Legendary 20)
+plus 1 per 2 forge levels, 1 per affix, 2 per enchantment and 4 for a
+named-set piece; Rare-or-better also gives Essence (Rare 1, Epic 2,
+Legendary 3, +1 per 5 forge levels). Materials persist in the save.
+
+New MENU > ARMORY > CRAFT tab lists every weapon kind and armor slot
+piece. Pick one and craft at three grades — rarity rolls by grade,
+with affixes for that rarity and a forge level near half your hero
+level: STANDARD (8 dust + half the item's price in coins; Common 60%,
+Uncommon 30%, Rare 9%, Epic 1%), FINE (20 dust + 2 essence + full
+price; Uncommon 40%, Rare 40%, Epic 17%, Legendary 3%), MASTERWORK
+(45 dust + 8 essence + double price; Rare 30%, Epic 45%, Legendary
+25%). Crafting respects the 100-piece weapon/armor bag caps.
