@@ -126,6 +126,19 @@ object MonsterSprites {
         "GLACIER_DRAGON" -> R.drawable.boss_glacier_dragon
         "LEVIATHAN" -> R.drawable.boss_leviathan
         "VAMPIRE_LORD" -> R.drawable.boss_vampire_lord
+        "WORLD_HOLLOW_KING" -> R.drawable.world_hollow_king
+        "WORLD_PYRE_GOD" -> R.drawable.world_pyre_god
+        "WORLD_FROST_KING" -> R.drawable.world_frost_king
+        "WORLD_MIRE_MOTHER" -> R.drawable.world_mire_mother
+        "WORLD_SKY_TYRANT" -> R.drawable.world_sky_tyrant
+        "WORLD_CRYSTAL_COLOSSUS" -> R.drawable.world_crystal_colossus
+        "WORLD_GRAVE_SOVEREIGN" -> R.drawable.world_grave_sovereign
+        "WORLD_THORN_EMPEROR" -> R.drawable.world_thorn_emperor
+        "WORLD_CINDER_MAW" -> R.drawable.world_cinder_maw
+        "WORLD_RIME_BEHEMOTH" -> R.drawable.world_rime_behemoth
+        "WORLD_DROWNED_GOD" -> R.drawable.world_drowned_god
+        "WORLD_MANOR_DEVOURER" -> R.drawable.world_manor_devourer
+        "WORLD_HULLBREAKER" -> R.drawable.world_hullbreaker
         else -> 0
     }
     fun handles(name: String) = drawableId(name) != 0
