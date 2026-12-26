@@ -9,21 +9,22 @@ object RuneTabRules {
     const val SORT_TIER = 0
     const val SORT_TYPE = 1
     const val SORT_NAME = 2
-    val SORT_LABELS = listOf("TIER ↓", "TYPE", "NAME")
+    val SORT_LABELS = listOf("RARITY ↓", "TYPE", "NAME")
 
     fun nextSort(s: Int) = (s.coerceIn(0, 2) + 1) % 3
 
-    class Item(val idx: Int, val kind: Int, val tier: Int, val total: Int, val name: String, val mythic: Boolean)
+    class Item(val idx: Int, val kind: Int, val tier: Int, val total: Int, val name: String, val mythic: Boolean, val slots: Int = 0)
 
     fun matches(it: Item, filter: Int) = filter == FILTER_ALL || it.kind == filter
 
-    /** Indices into the bag, filtered and sorted. Tier order puts Mythic above Legendary etc., then higher total first. */
+    /** Indices into the bag, filtered and sorted. v9.75: rarity order puts Mythic above Legendary
+     *  etc., then more slots, then higher total bonus first. */
     fun order(items: List<Item>, filter: Int, sort: Int): List<Int> {
         val f = items.filter { matches(it, filter) }
         val sorted = when (sort) {
-            SORT_TYPE -> f.sortedWith(compareBy<Item> { it.kind }.thenByDescending { it.tier }.thenByDescending { it.total }.thenBy { it.name })
+            SORT_TYPE -> f.sortedWith(compareBy<Item> { it.kind }.thenByDescending { it.tier }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.name })
             SORT_NAME -> f.sortedWith(compareBy<Item> { it.name }.thenByDescending { it.tier })
-            else -> f.sortedWith(compareByDescending<Item> { it.tier }.thenByDescending { it.total }.thenBy { it.kind }.thenBy { it.name })
+            else -> f.sortedWith(compareByDescending<Item> { it.tier }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.kind }.thenBy { it.name }.thenBy { it.idx })
         }
         return sorted.map { it.idx }
     }

@@ -3369,6 +3369,19 @@ class GameView(context: Context) : View(context) {
             .thenByDescending { it.affixes.size }
             .thenBy { it.itemName }
             .thenBy { it.id }
+    /** v9.75: runes organized by rarity, Mythic first; equipped lead their
+     *  rarity group, then more slots, then higher total bonus. */
+    private fun runeRarityOrder975(): Comparator<Rune> =
+        compareByDescending<Rune> { it.tier.ordinal }
+            .thenByDescending { isRuneEquipped(it) }
+            .thenByDescending { it.slots.size }
+            .thenByDescending { it.totalBonus }
+            .thenBy { it.kind.ordinal }
+            .thenBy { it.name }
+            .thenBy { it.id }
+    /** Bag indices in rarity order, for rows that address runes by index. */
+    private fun runeBagOrder975(): List<Int> =
+        runes.indices.sortedWith(compareBy(runeRarityOrder975()) { runes[it] })
     private fun giWeaponRows(): List<GearInstance> =
         gearInst.filter { it.isWeapon }.sortedWith(giRarityOrder974())
     private fun giArmorSlotMatches(g: GearInstance): Boolean {
@@ -6030,7 +6043,7 @@ class GameView(context: Context) : View(context) {
         val lines = ArrayList<RdLine>(); val btns = ArrayList<MBtn>()
         lines.add(RdLine("Add runes to your offer", RuneViewRules.titlePx(u), RUNE_GOLD, true))
         lines.add(RdLine("Unequipped runes only (max " + Trade921.MAX_RUNES + "). Tap to add/remove.", meta, RUNE_GREY, false, 4f * u))
-        val pool = runes.filter { !isRuneEquipped(it) }.sortedByDescending { it.totalBonus }
+        val pool = runes.filter { !isRuneEquipped(it) }.sortedWith(runeRarityOrder975())   // v9.75: by rarity
         if (pool.isEmpty()) lines.add(RdLine("No unequipped runes in your bag.", body, Color.WHITE, false, 8f * u))
         val per = 6; val pages = max(1, (pool.size + per - 1) / per)
         tradePickPage = tradePickPage.coerceIn(0, pages - 1)
@@ -7449,7 +7462,7 @@ class GameView(context: Context) : View(context) {
         val top = runesListTop() + i * armoryRowH() - backpackScrollY
         return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
     }
-    private fun runeItems852() = runes.mapIndexed { i, r -> RuneTabRules.Item(i, r.kind.ordinal, r.tier.ordinal, r.totalBonus, r.name, r.isMythic) }
+    private fun runeItems852() = runes.mapIndexed { i, r -> RuneTabRules.Item(i, r.kind.ordinal, r.tier.ordinal, r.totalBonus, r.name, r.isMythic, r.slots.size) }
     private fun runeOrder852(): List<Int> = RuneTabRules.order(runeItems852(), runeFilter852, runeSort852)
     private fun runeSlotsUsed852(): Int = (0 until RuneForgeRules.N_SLOTS).count { runeInSlot(it) != null }
     private fun runeSlotsOpen852(): Int = (0 until RuneForgeRules.N_SLOTS).count { level >= RuneForgeRules.slotUnlock(it) }
@@ -16664,12 +16677,12 @@ class GameView(context: Context) : View(context) {
                 out.add(RuneRow(RR_FUSE))
                 val wr = runes.firstOrNull { it.id == forgeWorkId }
                 if (wr != null) { out.add(RuneRow(RR_WORKHEAD)); for (i in wr.slots.indices) out.add(RuneRow(RR_WORK, i)) }
-                if (runes.isEmpty()) out.add(RuneRow(RR_NOTE)) else for (j in runes.indices) out.add(RuneRow(RR_BAG, j))
+                if (runes.isEmpty()) out.add(RuneRow(RR_NOTE)) else for (j in runeBagOrder975()) out.add(RuneRow(RR_BAG, j))   // v9.75: by rarity
             }
             2 -> for (i in RuneForgeRules.WORDS.indices) out.add(RuneRow(RR_WORD, i))
             else -> {
                 for (sl in 0 until RuneForgeRules.N_SLOTS) out.add(RuneRow(RR_SLOT, sl))
-                if (runes.isEmpty()) out.add(RuneRow(RR_NOTE)) else for (j in runes.indices) out.add(RuneRow(RR_BAG, j))
+                if (runes.isEmpty()) out.add(RuneRow(RR_NOTE)) else for (j in runeBagOrder975()) out.add(RuneRow(RR_BAG, j))   // v9.75: by rarity
             }
         }
         return out
@@ -32901,7 +32914,7 @@ class GameView(context: Context) : View(context) {
             // equip it. Coins at the top, WEAPONS/ARMOR
             // sub-tabs, then only what you own.
             canvas.drawText(
-                if (backpackTab == 4) "$coins coins · Runes ${runes.size}/${RuneRules.BAG_MAX} · Dust $runeDust" + (if (runePowerPm() < RuneForgeRules.POWER_FULL) " · Power ${runePowerPm() / 10}%" else "") else if (backpackTab == 0) "$coins coins · WEAPONS " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · by rarity" else if (backpackTab == 1) "$coins coins · ARMOR " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · by rarity" else "$coins coins",
+                if (backpackTab == 4) "$coins coins · Runes ${runes.size}/${RuneRules.BAG_MAX} · by rarity · Dust $runeDust" + (if (runePowerPm() < RuneForgeRules.POWER_FULL) " · Power ${runePowerPm() / 10}%" else "") else if (backpackTab == 0) "$coins coins · WEAPONS " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · by rarity" else if (backpackTab == 1) "$coins coins · ARMOR " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · by rarity" else "$coins coins",
                 w / 2f, p.top + 92f, subPaint
             )
             val bpLabels = backpackTabLabels()

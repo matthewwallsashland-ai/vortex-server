@@ -1524,3 +1524,14 @@ Common; inside each rarity group equipped copies come first, then
 higher forge level and more rolled affixes. The Satchel header notes
 "by rarity". (Trade's gear picker already sorted this way; shop/crate
 catalogs have no rolled rarity, so they keep their catalog order.)
+
+## v9.75 — Runes organized by rarity
+Runes are now organized by rarity everywhere they are listed, like gear
+in v9.74: the Satchel RUNES tab (its default sort is now labelled
+"RARITY ↓"), the Armory rune bag and Rune Forge lists (previously raw
+acquisition order), and the trade ADD RUNE picker (previously total
+bonus only, which could sink a Mythic). Mythic runes sit at the top,
+then Legendary, Epic, Rare, Uncommon and Common; inside each rarity
+group equipped runes come first, then more slots (a 5-slot rune leads
+its group), then higher total bonus. The Satchel header notes
+"by rarity". Display order only — the saved rune list is untouched.
