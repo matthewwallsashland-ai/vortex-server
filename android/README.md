@@ -1596,3 +1596,22 @@ healing counts, and if the host leaves the contribution table is
 preserved for the new host. A world boss that takes no damage for
 5 minutes despawns and the ~15-minute spawn timer resumes, instead
 of one ignored boss blocking all future world bosses.
+
+## v9.81 — Map-matched props, properly sized
+The sparse prop layer (10 solid props per PvM map, none on Invasion)
+now uses 39 new painted props made for each map — three per map:
+gothic tombs/dead tree/lantern in the Graveyard, pine/moss boulder/
+mushrooms in the Dark Forest, charred tree/ash spire/ember crystal
+in the Ashen Wastes, ice spire/snow pine/frozen boulder in Frozen
+Hollow, coral pillar/drowned statue/shells in Sunken Ruins, clock/
+haunted armor/candelabra in the Manor, shard/crater rock/ribcage
+in The Scar, mast/cargo/engine pillar in The Hull, crystal cluster/
+geode/pillars in Crystal Caverns, cypress/blood reeds/idol in Blood
+Mire, marble pillar/floating ruin/banner in Sky Ruins, lava spire/
+anvil/ember crystal in Ember Depths, sarcophagus/frost grave/frozen
+statue in Frost King's Tomb. Each prop has its own assigned height
+(trees, pillars and masts tall at ~270px; boulders, shells and
+anvils low and wide at ~200-220px), repeats are flipped and lightly
+rescaled, and the solid footprint is derived from each sprite's
+real content width so collision matches the drawn base. Wall
+clearance and prop spacing were widened for the larger art.

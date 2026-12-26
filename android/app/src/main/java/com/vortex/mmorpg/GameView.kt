@@ -8757,8 +8757,8 @@ class GameView(context: Context) : View(context) {
         // ~200px art never overlaps a wall or another prop. Cramped maps
         // (Manor rooms) relax the clearance step by step rather than drop
         // a prop; spacing is only relaxed as a last resort.
-        val wallClear966 = 180f
-        val propGap966 = 320f
+        val wallClear966 = 195f   // v9.81: taller map props
+        val propGap966 = 340f
         // Snapshot pre-existing blockers (NewMaps pillars) before marking
         // prop footprints, so placed props are not mistaken for walls.
         val blocked966 = Array(MAP_H) { y -> BooleanArray(MAP_W) { x -> solid[y][x] || scBlock[y][x] } }
@@ -8792,8 +8792,8 @@ class GameView(context: Context) : View(context) {
             cand966.sortBy { (it.first - p.x) * (it.first - p.x) + (it.second - p.y) * (it.second - p.y) }
             var chosen966: Pair<Float, Float>? = null
             val relax966 = arrayOf(
-                Pair(wallClear966, propGap966), Pair(150f, propGap966),
-                Pair(120f, propGap966), Pair(90f, 280f), Pair(60f, 240f), Pair(30f, 200f))
+                Pair(wallClear966, propGap966), Pair(165f, propGap966),
+                Pair(135f, propGap966), Pair(100f, 300f), Pair(65f, 255f), Pair(35f, 210f))
             for ((needClear, needGap) in relax966) {
                 for (c in cand966) {
                     val tx = (c.first / TILE).toInt(); val ty = (c.second / TILE).toInt()
@@ -8808,10 +8808,10 @@ class GameView(context: Context) : View(context) {
                 if (chosen966 != null) break
             }
             val spot966 = chosen966 ?: continue
-            val prop966 = SparseProps964.Prop(p.kind, spot966.first, spot966.second, p.scale)
+            val prop966 = SparseProps964.Prop(p.kind, spot966.first, spot966.second, p.scale, p.sprite, p.flip, p.height, p.radius)
             placed.add(prop966)
             // Mark every tile the drawn base footprint circle touches.
-            val r = SceneryRules.radius(prop966.kind) * prop966.scale * 1.35f   // v9.65: footprint matches larger art
+            val r = prop966.radius * prop966.scale   // v9.81: footprint from sprite content width
             val x0 = floor((prop966.x - r) / TILE).toInt(); val x1 = floor((prop966.x + r) / TILE).toInt()
             val y0 = floor((prop966.y - r) / TILE).toInt(); val y1 = floor((prop966.y + r) / TILE).toInt()
             for (gy in y0..y1) for (gx in x0..x1) {
@@ -32849,17 +32849,17 @@ class GameView(context: Context) : View(context) {
     private fun drawSparseProps964(canvas: Canvas) {
         val x0 = camX - width / 2f - 160f
         val x1 = camX + width / 2f + 160f
-        val y0 = camY - height / 2f - 220f
+        val y0 = camY - height / 2f - 320f
         val y1 = camY + height / 2f + 80f
         for (p in sparseProps964) {
             if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue
             canvas.save()
             canvas.translate(p.x, p.y)
-            if (p.scale != 1f) canvas.scale(p.scale, p.scale)
-            // v9.65: ground shadow so every solid prop reads against the floor
+            canvas.scale(if (p.flip) -p.scale else p.scale, p.scale)   // v9.81 flip repeats
+            // Ground shadow sized to the prop's real footprint.
             scPaint.style = Paint.Style.FILL; scPaint.color = Color.argb(110, 0, 0, 0)
-            canvas.drawOval(RectF(-52f, -14f, 52f, 16f), scPaint)
-            val drew965 = PropSprites.draw(canvas, p.kind, SceneryRules.isTall(p.kind), context.resources)
+            canvas.drawOval(RectF(-p.radius - 8f, -14f, p.radius + 8f, 16f), scPaint)
+            val drew965 = PropSprites.drawMapProp981(canvas, p.sprite, p.height, context.resources)
             if (!drew965) {
                 // Fallback: never an invisible solid — code-drawn rock/tree
                 scPaint.color = Color.rgb(0x8A, 0x7A, 0x5C)

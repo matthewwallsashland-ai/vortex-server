@@ -53,4 +53,60 @@ object PropSprites {
         cv.drawBitmap(bmp, null, RectF(-w / 2f, -h * 0.82f, w / 2f, h * 0.18f), paint)
         return true
     }
+
+    // v9.81: 39 map-matched props, 3 per PvM map (order = SparseProps964).
+    private val mapPaint981 = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            1.18f, 0f, 0f, 0f, 8f, 0f, 1.18f, 0f, 0f, 8f, 0f, 0f, 1.18f, 0f, 8f, 0f, 0f, 0f, 1f, 0f)))
+    }
+    private val mapDrawables981 = intArrayOf(
+        R.drawable.prop981_graveyard_tomb,
+        R.drawable.prop981_graveyard_tree,
+        R.drawable.prop981_graveyard_lantern,
+        R.drawable.prop981_forest_pine,
+        R.drawable.prop981_forest_boulder,
+        R.drawable.prop981_forest_mushroom,
+        R.drawable.prop981_ashen_tree,
+        R.drawable.prop981_ashen_spire,
+        R.drawable.prop981_ashen_crystal,
+        R.drawable.prop981_frozen_spire,
+        R.drawable.prop981_frozen_pine,
+        R.drawable.prop981_frozen_boulder,
+        R.drawable.prop981_sunken_pillar,
+        R.drawable.prop981_sunken_statue,
+        R.drawable.prop981_sunken_shell,
+        R.drawable.prop981_manor_clock,
+        R.drawable.prop981_manor_armor,
+        R.drawable.prop981_manor_candelabra,
+        R.drawable.prop981_scar_shard,
+        R.drawable.prop981_scar_rock,
+        R.drawable.prop981_scar_ribs,
+        R.drawable.prop981_hull_mast,
+        R.drawable.prop981_hull_cargo,
+        R.drawable.prop981_hull_engine,
+        R.drawable.prop981_crystal_cluster,
+        R.drawable.prop981_crystal_geode,
+        R.drawable.prop981_crystal_pillar,
+        R.drawable.prop981_mire_cypress,
+        R.drawable.prop981_mire_reeds,
+        R.drawable.prop981_mire_idol,
+        R.drawable.prop981_sky_pillar,
+        R.drawable.prop981_sky_rock,
+        R.drawable.prop981_sky_banner,
+        R.drawable.prop981_ember_spire,
+        R.drawable.prop981_ember_anvil,
+        R.drawable.prop981_ember_crystal,
+        R.drawable.prop981_tomb_sarcophagus,
+        R.drawable.prop981_tomb_grave,
+        R.drawable.prop981_tomb_statue)
+    /** Draw a map prop at its assigned height, base at y=0. Square canvas,
+     *  content bottom at 248/256, so the box is offset to land the base. */
+    fun drawMapProp981(cv: Canvas, sprite: Int, height: Float, res: Resources): Boolean {
+        if (sprite !in mapDrawables981.indices) return false
+        val bmp = cache.getOrPut(1000 + sprite) {
+            try { BitmapFactory.decodeResource(res, mapDrawables981[sprite]) } catch (e: Exception) { null }
+        } ?: return false
+        cv.drawBitmap(bmp, null, RectF(-height / 2f, -height * 0.97f, height / 2f, height * 0.03f), mapPaint981)
+        return true
+    }
 }
