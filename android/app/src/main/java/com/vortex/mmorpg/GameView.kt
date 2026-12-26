@@ -2817,6 +2817,12 @@ class GameView(context: Context) : View(context) {
     /** v7.74 Scenery: tiles taken by a boulder, great dead tree or broken pillar. Filled once, after the
      *  graves are known. Declared here so movement can read it at any time. */
     private val scBlock = Array(MAP_H) { BooleanArray(MAP_W) }
+    /** v9.82: exact prop footprints (ellipse rx=radius*scale,
+     *  ry=0.42*rx, centred on the prop) for pushOutWalls. Declared
+     *  early so movement can read it at any time; refreshed with
+     *  sparseProps964. Props no longer mark scBlock tiles — tile
+     *  blocks were bigger than the art and misaligned with it. */
+    private var propFootprints982: List<SparseProps964.Prop> = emptyList()
     private fun scBlockedAt(x: Float, y: Float): Boolean {
         val tx = floor(x / TILE).toInt(); val ty = floor(y / TILE).toInt()
         return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && scBlock[ty][tx]
@@ -8749,7 +8755,7 @@ class GameView(context: Context) : View(context) {
     private var sparseProps964: List<SparseProps964.Prop> = emptyList()
     private fun refreshSparseProps964() {
         // v9.67: no sparse props (art or collision) on Invasion maps.
-        if (currentMap.isInvasionMap()) { sparseProps964 = emptyList(); return }
+        if (currentMap.isInvasionMap()) { sparseProps964 = emptyList(); propFootprints982 = emptyList(); return }
         // v9.66: props sit in open floor, away from walls and each other.
         // Each themed prop is relocated to the nearest tile centre with at
         // least WALL_CLEAR px to any solid/blocked tile (and the arena
@@ -8808,21 +8814,13 @@ class GameView(context: Context) : View(context) {
                 if (chosen966 != null) break
             }
             val spot966 = chosen966 ?: continue
-            val prop966 = SparseProps964.Prop(p.kind, spot966.first, spot966.second, p.scale, p.sprite, p.flip, p.height, p.radius)
+            val prop966 = SparseProps964.Prop(p.kind, spot966.first, spot966.second, p.scale, p.sprite, p.flip, p.height, p.radius, p.baseDx)
             placed.add(prop966)
-            // Mark every tile the drawn base footprint circle touches.
-            val r = prop966.radius * prop966.scale   // v9.81: footprint from sprite content width
-            val x0 = floor((prop966.x - r) / TILE).toInt(); val x1 = floor((prop966.x + r) / TILE).toInt()
-            val y0 = floor((prop966.y - r) / TILE).toInt(); val y1 = floor((prop966.y + r) / TILE).toInt()
-            for (gy in y0..y1) for (gx in x0..x1) {
-                if (gx !in 0 until MAP_W || gy !in 0 until MAP_H || solid[gy][gx]) continue
-                val nx = prop966.x.coerceIn(gx * TILE, gx * TILE + TILE)
-                val ny = prop966.y.coerceIn(gy * TILE, gy * TILE + TILE)
-                val dx = prop966.x - nx; val dy = prop966.y - ny
-                if (dx * dx + dy * dy <= r * r) scBlock[gy][gx] = true
-            }
+            // v9.82: no scBlock tile marking — pushOutWalls collides
+            // with the exact ellipse footprint instead.
         }
         sparseProps964 = placed.sortedBy { it.y }
+        propFootprints982 = sparseProps964
     }
     init {   // v9.73: starting map is The Hull — load its obstacle grids (applyArenaMap can't run yet: lists it clears are declared later)
         val (hullSolid973, hullBlock973) = NewMaps.grids(ArenaMap.THE_HULL)
@@ -27412,6 +27410,20 @@ class GameView(context: Context) : View(context) {
                     pushed = true
                 }
             }
+            // v9.82: exact prop footprints — ellipse centred on the
+            // prop, rx = drawn base half-width, ry = 0.42*rx. The body
+            // circle is pushed out of the ellipse expanded by its
+            // radius, so contact happens exactly at the drawn base.
+            for (prop982 in propFootprints982) {
+                val rx982 = prop982.radius * prop982.scale + r
+                val ry982 = prop982.radius * prop982.scale * 0.42f + r
+                val dx982 = px - prop982.x; val dy982 = py - prop982.y
+                if (dx982 > rx982 || dx982 < -rx982 || dy982 > ry982 || dy982 < -ry982) continue
+                val q982 = sqrt((dx982 / rx982) * (dx982 / rx982) + (dy982 / ry982) * (dy982 / ry982))
+                if (q982 >= 1f) continue
+                if (q982 < 0.0001f) { py = prop982.y + ry982 } else { px = prop982.x + dx982 / q982; py = prop982.y + dy982 / q982 }
+                pushed = true
+            }
             if (!pushed) return Pair(px, py)
         }
         return Pair(px, py)
@@ -32856,9 +32868,16 @@ class GameView(context: Context) : View(context) {
             canvas.save()
             canvas.translate(p.x, p.y)
             canvas.scale(if (p.flip) -p.scale else p.scale, p.scale)   // v9.81 flip repeats
-            // Ground shadow sized to the prop's real footprint.
+            // v9.82: ground shadow IS the collision footprint ellipse
+            // (rx = drawn base half-width, ry = 0.42*rx), centred on
+            // the prop — art covers it exactly, nothing invisible
+            // blocks and no drawn base is walk-through.
             scPaint.style = Paint.Style.FILL; scPaint.color = Color.argb(110, 0, 0, 0)
-            canvas.drawOval(RectF(-p.radius - 8f, -14f, p.radius + 8f, 16f), scPaint)
+            canvas.drawOval(RectF(-p.radius, -p.radius * 0.42f, p.radius, p.radius * 0.42f), scPaint)
+            // Centre the measured base on the footprint and put its
+            // bottom on the footprint's south edge. Local dx is
+            // -baseDx in both flip states (the flip mirrors it back).
+            canvas.translate(-p.baseDx, p.radius * 0.42f)
             val drew965 = PropSprites.drawMapProp981(canvas, p.sprite, p.height, context.resources)
             if (!drew965) {
                 // Fallback: never an invisible solid — code-drawn rock/tree

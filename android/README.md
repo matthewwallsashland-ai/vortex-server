@@ -1615,3 +1615,16 @@ anvils low and wide at ~200-220px), repeats are flipped and lightly
 rescaled, and the solid footprint is derived from each sprite's
 real content width so collision matches the drawn base. Wall
 clearance and prop spacing were widened for the larger art.
+
+## v9.82 — Prop art covers its collision exactly
+Prop collision is now an ellipse footprint whose width is exactly
+each sprite's measured drawn base width (alpha in the bottom band
+of all 39 prop sprites) and whose height is 0.42x that width. The
+ground shadow is that exact ellipse, the art base is centred on it
+(per-sprite base-centre offsets, flip-aware) with the base bottom
+on its south edge, and movement collides with the ellipse itself
+instead of coarse 60px blocked tiles — so nothing invisible blocks
+you and no drawn base is walk-through. Props are drawn lower than
+v9.81 as a result (base bottom moved from the footprint centre to
+its south edge). Placement, count and sizing are unchanged; no
+props on Invasion maps.

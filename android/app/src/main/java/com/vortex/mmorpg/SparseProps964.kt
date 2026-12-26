@@ -9,15 +9,19 @@ package com.vortex.mmorpg
  * small scale range so repeats do not read as clones. Heights are
  * assigned per prop (trees/pillars/masts tall, boulders/shells/anvils
  * low and wide) instead of forcing every sprite into one box.
- * Collision radius is derived from each sprite's real content width
- * and assigned height, so the solid footprint matches the drawn base.
+ * Collision footprint is an ellipse whose width is exactly the
+ * sprite's measured base width (alpha in the bottom band) and whose
+ * height is 0.42x that width; GameView draws the base centred on it
+ * with the base bottom on its south edge, so art covers the solid
+ * footprint exactly.
  * GameView relocates placements for wall clearance and prop spacing.
  */
 object SparseProps964 {
     const val COUNT = 10
 
     class Prop(val kind: Int, val x: Float, val y: Float, val scale: Float,
-               val sprite: Int, val flip: Boolean, val height: Float, val radius: Float)
+               val sprite: Int, val flip: Boolean, val height: Float, val radius: Float,
+               val baseDx: Float = 0f)   // v9.82: base centre offset from sprite centre, local px
 
     private val SPOTS = arrayOf(
         floatArrayOf(0.16f, 0.20f), floatArrayOf(0.34f, 0.16f),
@@ -31,7 +35,11 @@ object SparseProps964 {
 
     // Sprite order: 3 per map in mapIndex() order. Names in PropSprites.
     private val HEIGHTS = floatArrayOf(235.0f, 275.0f, 260.0f, 275.0f, 205.0f, 225.0f, 270.0f, 245.0f, 230.0f, 255.0f, 275.0f, 205.0f, 260.0f, 260.0f, 200.0f, 270.0f, 255.0f, 240.0f, 235.0f, 205.0f, 215.0f, 275.0f, 220.0f, 255.0f, 235.0f, 210.0f, 245.0f, 275.0f, 230.0f, 240.0f, 270.0f, 225.0f, 270.0f, 245.0f, 205.0f, 230.0f, 240.0f, 245.0f, 260.0f)
-    private val WIDTHS = floatArrayOf(198.0f, 156.0f, 104.0f, 156.0f, 226.0f, 170.0f, 176.0f, 157.0f, 176.0f, 165.0f, 141.0f, 216.0f, 157.0f, 147.0f, 234.0f, 76.0f, 133.0f, 130.0f, 170.0f, 240.0f, 229.0f, 220.0f, 200.0f, 135.0f, 149.0f, 207.0f, 157.0f, 178.0f, 198.0f, 160.0f, 92.0f, 196.0f, 100.0f, 196.0f, 219.0f, 182.0f, 123.0f, 174.0f, 116.0f) // content px in 256 canvas
+    // v9.82: measured base-band alpha widths (bottom 12% of each 256px
+    // sprite) and base centres, in sprite order. Footprint width =
+    // drawn base width exactly.
+    private val WIDTHS = floatArrayOf(179f, 126f, 101f, 126f, 208f, 163f, 172f, 157f, 169f, 164f, 106f, 194f, 157f, 147f, 205f, 74f, 82f, 87f, 156f, 184f, 229f, 135f, 196f, 135f, 149f, 187f, 157f, 171f, 170f, 160f, 92f, 82f, 74f, 196f, 106f, 161f, 123f, 174f, 116f)
+    private val BASE_CENTRES = floatArrayOf(126.5f, 123f, 128.5f, 133f, 126f, 129.5f, 128f, 127.5f, 126.5f, 127f, 127f, 133f, 127.5f, 127.5f, 128.5f, 127f, 111f, 126.5f, 129f, 117f, 127.5f, 122.5f, 130f, 127.5f, 127.5f, 129.5f, 127.5f, 124.5f, 124f, 128f, 128f, 131f, 127f, 128f, 141f, 129.5f, 127.5f, 128f, 128f)
 
     private fun mapIndex(map: ArenaMap): Int = when (map) {
         ArenaMap.GRAVEYARD -> 0
@@ -69,10 +77,11 @@ object SparseProps964 {
                 val v = VARIANTS[i]
                 val sprite = mi * 3 + v
                 val h = HEIGHTS[sprite]
-                // Solid base = ~72% of the drawn content half-width.
-                val r = (h * (WIDTHS[sprite] / 256f) * 0.36f).coerceIn(26f, 58f)
+                // Footprint half-width = drawn base half-width exactly.
+                val r = h * (WIDTHS[sprite] / 256f) * 0.5f
+                val baseDx = (BASE_CENTRES[sprite] - 128f) / 256f * h
                 Prop(fallbackKind(v), (SPOTS[i][0] + ox) * arenaW,
-                    (SPOTS[i][1] + oy) * arenaH, SCALES[i], sprite, i % 2 == 1, h, r)
+                    (SPOTS[i][1] + oy) * arenaH, SCALES[i], sprite, i % 2 == 1, h, r, baseDx)
             }.sortedBy { it.y }
         }
     }
