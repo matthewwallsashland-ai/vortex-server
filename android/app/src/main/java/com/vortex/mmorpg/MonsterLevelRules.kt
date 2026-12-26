@@ -121,7 +121,33 @@ object MonsterLevelRules {
         lv <= 24 -> 1.30 + 0.03 * (lv - 19)
         else -> 1.45
     }
-    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv)
+    // ---- v9.71: ALL stats grow per level past Lv5 (Lv1-5 unchanged, early
+    // game stays easy). Before, attack capped at +4 past Lv20, AC's +1/10
+    // was cancelled by heroic hit, and damage square-rooted past Lv30, so a
+    // 1000-kill spree (+200 monster levels) plateaued and got boring.
+    // Every bonus below is capped so extreme levels stay dangerous, not
+    // impossible: hit chances saturate on a d20 anyway.
+    /** Levels past the easy start that count toward v9.71 growth. */
+    fun grown971(lv: Int) = max(0, clampLevel(lv) - 5)
+    /** Extra HP and damage: +1% per level past 5, capped +100% (Lv105+). */
+    fun powerMult971(lv: Int) = 1.0 + min(100, grown971(lv)) / 100.0
+    /** Extra attack bonus (accuracy): +1 per 5 levels past 5, capped +10. */
+    fun atkBonus971(lv: Int) = min(10, grown971(lv) / 5)
+    /** Extra armor class: +1 per 6 levels past 5, capped +8. */
+    fun acBonus971(lv: Int) = min(8, grown971(lv) / 6)
+    /** Move speed: +0.6% per level past 5, capped +60%. */
+    fun speedMult971(lv: Int) = 1.0 + min(60, grown971(lv) * 3 / 5) / 100.0
+    /** Attack rate: bite cooldown shrinks up to ~33% (attacks ~50% faster). */
+    fun biteCdMult971(lv: Int) = 1.0 / (1.0 + min(50, grown971(lv) / 2) / 100.0)
+    /** Crit: bites crit on this die or higher (20 down to 16), x1.5 damage. */
+    fun critAt971(lv: Int) = 20 - min(4, grown971(lv) / 15)
+    const val CRIT_MULT971 = 1.5
+    /** Toughness: damage taken cut 0.4% per level past 5, capped 40%. */
+    fun damageTaken971(lv: Int) = 1.0 - min(40, grown971(lv) * 2 / 5) / 100.0
+    /** Regen: share of max HP per second, capped 1%/s. */
+    fun regenFrac971(lv: Int) = min(100, grown971(lv)) / 10000.0
+
+    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv) * powerMult971(lv)
     /** v9.34: damage ease is gentler than HP ease late (the EHP curve already
      *  accounts for hero growth; stacking 1.45 on top made same-level brutes
      *  hit for a quarter of a hero's HP before armor). Early easing unchanged. */
@@ -132,7 +158,7 @@ object MonsterLevelRules {
         lv <= 19 -> 1.05 + 0.01 * (lv - 14)  // v9.40 ramped, was a step at Lv15
         else -> 1.10
     }
-    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * dmgEaseFactor(lv)
+    fun dmgMult(typeLv: Int, lv: Int) = max(DMG_FLOOR.toDouble(), dmgCurve(lv) / dmgCurve(typeLv)) * dmgEaseFactor(lv) * powerMult971(lv)
 
     fun hp(base: Int, typeLv: Int, lv: Int) = toInt(base * hpMult(typeLv, lv))
 
@@ -143,14 +169,14 @@ object MonsterLevelRules {
         val l = clampLevel(lv)
         val past = max(0, l - HeroLevelRules.SOFT_CAP)
         val pastAtk = min(ATK_PAST_MAX, past / ATK_PAST_EVERY)
-        return max(ATK_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / ATK_EVERY + pastAtk)
+        return max(ATK_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / ATK_EVERY + pastAtk + atkBonus971(l))   // v9.71 accuracy keeps growing
     }
 
     fun ac(base: Int, typeLv: Int, lv: Int): Int {
         val l = clampLevel(lv)
         val past = max(0, l - HeroLevelRules.SOFT_CAP)
         // v7.90: -AC_EASE for every monster, boss and scaled level; never below AC_MIN.
-        return max(AC_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / AC_EVERY + past / AC_PAST_EVERY - AC_EASE)
+        return max(AC_MIN, base + (min(l, HeroLevelRules.SOFT_CAP) - typeLv) / AC_EVERY + past / AC_PAST_EVERY - AC_EASE + acBonus971(l))   // v9.71 AC keeps growing
     }
 
     fun baseXp(xp: Int, typeLv: Int, lv: Int) =

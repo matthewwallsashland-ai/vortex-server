@@ -3979,6 +3979,7 @@ class GameView(context: Context) : View(context) {
         var netVisPl = 0f
         // v7.57 undead state (looks travel to guests as u1..u4 / mx).
         var hpMax = 0            // 0 = type.maxHp (the Lich scales with guests)
+        var regenAcc971 = 0f     // v9.71 fractional HP regen
     var lvl = 0              // v7.58 its own level (0 = its type's, -1 = an older host didn't say)
         var castT = 0f           // a telegraphed cast winding up
         var castKind = 0         // 1 wail, 2 smash, 3 frost nova
@@ -8464,6 +8465,10 @@ class GameView(context: Context) : View(context) {
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
     private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c)).toInt())   // v9.20
+    /** v9.71: move speed grows per level (capped +60% past Lv5). */
+    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat()
+    /** v9.71: bite cooldown shrinks per level (attacks up to ~50% faster). */
+    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat()
     /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
      *  scales raw base damage via mlvDmg, so feeding it mdmg() scaled twice —
      *  quadratically — which is why high-level bosses/specials one-hit heroes. */
@@ -8888,7 +8893,7 @@ class GameView(context: Context) : View(context) {
         if (c.type == MonsterType.CULTIST && c.castT <= 0f && c.aggroed) {
             val st = Mon779.cultistStep(d)
             if (st <= 0) {
-                val sp = c.type.speed * slow * dt
+                val sp = monSpeed971(c) * slow * dt
                 val nx = if (st < 0) mox - dx / d * sp else mox - dy / d * sp * 0.6f * c.orbitDir
                 val ny = if (st < 0) moy - dy / d * sp else moy + dx / d * sp * 0.6f * c.orbitDir
                 val (wx, wy) = pushOutWalls(nx, ny, CRAWLER_R)
@@ -8906,11 +8911,11 @@ class GameView(context: Context) : View(context) {
                 c.x = mox + bx / bd * st; c.y = moy + by / bd * st
             }
             c.ghostFaded && c.aggroed -> {
-                val sp = c.type.speed * 1.1f * slow
+                val sp = monSpeed971(c) * 1.1f * slow
                 c.x = mox + dx / d * sp * dt; c.y = moy + dy / d * sp * dt
             }
             c.formT > 0f -> {
-                val sp = c.type.speed * 1.8f
+                val sp = monSpeed971(c) * 1.8f
                 if (c.formT > UndeadRules.VAMP_BAT_T * 0.5f) { c.x = mox - dx / d * sp * dt; c.y = moy - dy / d * sp * dt }
                 else {
                     c.x = mox + (-dy / d * c.orbitDir * 0.8f + dx / d * 0.6f) * sp * dt
@@ -10726,7 +10731,7 @@ class GameView(context: Context) : View(context) {
         val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
         val keep = when (c.type) { MonsterType.GRIM_REAPER -> 110f; MonsterType.LICH_KING -> 260f; MonsterType.BAT_QUEEN -> 210f; else -> 150f }
         val orbit = when (c.type) { MonsterType.BAT_QUEEN -> 0.8f; MonsterType.LICH_KING -> 0.35f; else -> 0.2f }
-        val sp = c.type.speed * slow * dt
+        val sp = monSpeed971(c) * slow * dt
         val dir = if (d < keep - 50f) -1f else if (d > keep + 60f) 1f else 0f
         val nx = mox + dx / d * sp * dir - dy / d * sp * orbit * c.orbitDir
         val ny = moy + dy / d * sp * dir + dx / d * sp * orbit * c.orbitDir
@@ -18706,7 +18711,7 @@ class GameView(context: Context) : View(context) {
         // v8.41: enemy spells roll vs your Wisdom Defense (nat 1 misses, nat 20 hits).
         if (kind == HIT_SPELL && src != null && netProxy == null && !dead) {
             val die = Random.nextInt(1, 21)
-            if (die == 1 || (die != 20 && die + src.type.attackBonus + lvOf(src) / 5 < heroWisDef())) {
+            if (die == 1 || (die != 20 && die + monAtk(src) < heroWisDef())) {   // v9.71 spell accuracy scales like bites
                 netText(FloatText(hx, hz - 70f, "RESIST", 0.9f, Color.rgb(0xBB, 0xBB, 0xEE), false))
                 return 0
             }
@@ -26913,7 +26918,7 @@ class GameView(context: Context) : View(context) {
         val l = lvOf(c)
         val boss = isAnyBoss(c.type.name)
         val caster = c.type.attackBonus >= 5 && c.type.speed <= 140f
-        return (9 + c.type.ac / 4 + l / 4 + (if (boss) 2 else 0) + (if (caster) 1 else 0)).coerceIn(10, 24)
+        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0)).coerceIn(10, 30)   // v9.71 magic defense grows too
     }
     private val SPELL_ACC_BASE = 2
     private val SKILL_ACC_BASE = 3
@@ -27109,6 +27114,8 @@ class GameView(context: Context) : View(context) {
         if (!ally && deathWeakT > 0f) totalDmg = max(1, (totalDmg * PotionBarRules.WEAK_MULT).toInt())
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
+        // v9.71: toughness grows per level — damage taken cut up to 40%.
+        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c))).toInt())
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
             // v9.39: a guest's weapon build counts too — elemental/infusion/legendary bonus is
@@ -27512,7 +27519,7 @@ class GameView(context: Context) : View(context) {
 
     private fun monsterBite(c: Crawler, adv: Boolean) {
         if (invisTarget()) return   // v8.02 invisibility (v8.03: of the targeted hero)
-        c.biteCd = 1.0f
+        c.biteCd = biteCd971(c)   // v9.71 attack rate grows per level
         // v7.37 Dash: mid-roll nothing can touch you.
         if (invulnT > 0f) return
         // v7.41 Parry Stance: every bite is turned aside and
@@ -27528,9 +27535,12 @@ class GameView(context: Context) : View(context) {
         // v7.39 Smoke Bomb: a monster in the smoke bites at
         // disadvantage; advantage and disadvantage cancel.
         val smoked = c.smokeT > 0f
-        val roll1 = 1 + Random.nextInt(20) + monAtk(c)
-        val roll = if (effAdv && !smoked) max(roll1, 1 + Random.nextInt(20) + monAtk(c))
-            else if (smoked && !effAdv) min(roll1, 1 + Random.nextInt(20) + monAtk(c)) else roll1
+        val die1 = 1 + Random.nextInt(20)
+        val die2 = 1 + Random.nextInt(20)
+        val die971 = if (effAdv && !smoked) max(die1, die2) else if (smoked && !effAdv) min(die1, die2) else die1
+        val roll = die971 + monAtk(c)
+        // v9.71: crit range widens per level (20 at Lv5 down to 16), x1.5 bite damage.
+        val crit971 = die971 >= MonsterLevelRules.critAt971(lvOf(c))
         val ironAc = PassiveRules.ironSkinAc(passiveSkillLv(SkillType.IRON_SKIN))
         if (roll < armorClass() && ironAc > 0 && roll >= armorClass() - ironAc) {
             // v7.37 Iron Skin turned this bite aside.
@@ -27552,7 +27562,8 @@ class GameView(context: Context) : View(context) {
             val toCrawler = atan2(c.y - hz, c.x - hx)
             val blocked = weapon == Weapon.SHIELD && blocking &&
                 abs(angleDiff(facing, toCrawler)) < PI.toFloat() / 3f
-            val biteDmg = if (blocked) BLOCKED_BITE else c.type.dmg
+            val biteDmg = if (blocked) BLOCKED_BITE else if (crit971) max(1, (c.type.dmg * MonsterLevelRules.CRIT_MULT971).toInt()) else c.type.dmg
+            if (crit971 && !blocked) netText(FloatText(hx, hz - 84f, "CRIT!", 0.9f, Color.rgb(0xFF, 0x55, 0x33), true))   // v9.71
             // Potion of Stoneskin: bites deal half damage.
             hurtHero(biteDmg, c, HIT_MELEE)
             // Cinder Veins (Demon Spider, passive): its
@@ -28596,6 +28607,12 @@ class GameView(context: Context) : View(context) {
             else { heroNode = heroNodeBase; distToHero = distToHeroBase }
             try {
             val dt = dtFrame * warpScale(c)
+            // v9.71: HP regen grows per level (up to 1% max HP/s past Lv5).
+            if (c.hp > 0 && c.hp < mhp(c)) {
+                c.regenAcc971 += (mhp(c) * MonsterLevelRules.regenFrac971(lvOf(c)) * dt).toFloat()
+                val heal971 = c.regenAcc971.toInt()
+                if (heal971 > 0) { c.hp = min(mhp(c), c.hp + heal971); c.regenAcc971 -= heal971 }
+            }
             c.biteCd -= dt
             c.stealCd -= dt
             c.refuseCd -= dt
@@ -28803,7 +28820,7 @@ class GameView(context: Context) : View(context) {
             // in, far off wanders, closing in weaves, and
             // in bite range it strafes instead of standing
             // still.
-            val crawlerSpeed = c.type.speed * Med783.speedMult(c.type.name, time + c.weavePhase) * (if (c.speedBoostT > 0f) 1.5f else 1f) * (if (c.slowT > 0f) 0.5f else 1f)
+            val crawlerSpeed = monSpeed971(c) * Med783.speedMult(c.type.name, time + c.weavePhase) * (if (c.speedBoostT > 0f) 1.5f else 1f) * (if (c.slowT > 0f) 0.5f else 1f)
             val sdx = tx - c.x
             val sdy = ty - c.y
             val sd = sqrt(sdx * sdx + sdy * sdy).coerceAtLeast(0.001f)
@@ -28860,7 +28877,7 @@ class GameView(context: Context) : View(context) {
                 // it stands still, waiting for you to come
                 // close.
                 if (c.limpT <= 0f) {
-                    val sp = c.type.speed *
+                    val sp = monSpeed971(c) *
                         (if (c.speedBoostT > 0f) 1.5f else 1f) *
                         (if (c.chaseT > 0f) 2f else 1f) *
                         (if (c.slowT > 0f) 0.5f else 1f)
@@ -28874,16 +28891,16 @@ class GameView(context: Context) : View(context) {
                 c.x += ux * crawlerSpeed * dt
                 c.y += uy * crawlerSpeed * dt
             } else if (c.fleeT > 0f) {
-                c.x -= ux * c.type.speed * 1.3f * dt
-                c.y -= uy * c.type.speed * 1.3f * dt
+                c.x -= ux * monSpeed971(c) * 1.3f * dt
+                c.y -= uy * monSpeed971(c) * 1.3f * dt
             } else if (c.hiddenT > 0f) {
                 // Sneaking: a spiral stalk — circles the
                 // hero while closing in for the strike.
                 val mx = px * c.orbitDir * 0.6f + ux * 0.8f
                 val my = py * c.orbitDir * 0.6f + uy * 0.8f
                 val ml = sqrt(mx * mx + my * my).coerceAtLeast(0.001f)
-                c.x += mx / ml * c.type.speed * 0.9f * dt
-                c.y += my / ml * c.type.speed * 0.9f * dt
+                c.x += mx / ml * monSpeed971(c) * 0.9f * dt
+                c.y += my / ml * monSpeed971(c) * 0.9f * dt
             } else if (td > tBiteRange) {
                 if (td > 450f) {
                     // Far off: wander in a loose, random
@@ -28943,14 +28960,14 @@ class GameView(context: Context) : View(context) {
                 c.x = mox
                 c.y = moy
             } else if (c.fearT > 0f) {
-                val fs = c.type.speed * 1.15f * (if (c.slowT > 0f) 0.5f else 1f)
+                val fs = monSpeed971(c) * 1.15f * (if (c.slowT > 0f) 0.5f else 1f)
                 c.x = mox - dx / d * fs * dt
                 c.y = moy - dy / d * fs * dt
             } else if (c.smokeT > 0f) {
                 // v7.39 Smoke Bomb: lost in the smoke, it
                 // stumbles about instead of coming for you.
                 val sa = c.weavePhase * 3f + time * 0.8f
-                val ss = c.type.speed * 0.45f * (if (c.slowT > 0f) 0.5f else 1f)
+                val ss = monSpeed971(c) * 0.45f * (if (c.slowT > 0f) 0.5f else 1f)
                 c.x = mox + cos(sa) * ss * dt
                 c.y = moy + sin(sa) * ss * dt
             }
@@ -28966,7 +28983,7 @@ class GameView(context: Context) : View(context) {
             // instead of you. The gun takes the monster's bite
             // damage; at 0 HP it is destroyed.
             if (gunActive && c.telegraphT <= 0f && c.distractedT <= 0f && c.fleeT <= 0f && c.fearT <= 0f && gd <= GUN_BITE_RANGE && c.biteCd <= 0f) {
-                c.biteCd = 1.0f
+                c.biteCd = biteCd971(c)   // v9.71 attack rate grows per level
                 // The gun's armor scales with its level:
                 // AC 12 at Lv1, 14 at Lv2, 16 at Lv3. The
                 // monster rolls d20 + its attack bonus
@@ -28986,7 +29003,7 @@ class GameView(context: Context) : View(context) {
             // its attack bonus against the skeleton's AC.
             if (allyT != null && c.telegraphT <= 0f && c.distractedT <= 0f && c.fleeT <= 0f && c.fearT <= 0f && ad <= SummonRules.BITE_RANGE && c.biteCd <= 0f &&
                 !wallBetween(c.x, c.y, allyT.x, allyT.y)) {
-                c.biteCd = 1.0f
+                c.biteCd = biteCd971(c)   // v9.71 attack rate grows per level
                 if (1 + Random.nextInt(20) + monAtk(c) >= allyT.ac) {
                     var dmg = mdmg(c)
                     if (c.type == MonsterType.DEMON_SPIDER) dmg += 3
@@ -39671,7 +39688,7 @@ class GameView(context: Context) : View(context) {
                         val d = sqrt(dx * dx + dy * dy)
                         if (d > 1f) {
                             val slow = if (c.slowT > 0f || c.frostT > 0f) 0.55f else 1f
-                            val spd = c.type.speed * InvasionRules.waveSpeedMult(invWave) * slow
+                            val spd = monSpeed971(c) * InvasionRules.waveSpeedMult(invWave) * slow
                             // Axis-separated X then Y movement + pushOutWalls so corners never snag
                             val stepX = (dx / d) * spd * dt
                             val stepY = (dy / d) * spd * dt
