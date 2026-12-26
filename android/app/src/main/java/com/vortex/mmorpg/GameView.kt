@@ -8326,7 +8326,7 @@ class GameView(context: Context) : View(context) {
     /** v7.60: the gear levels of every armor piece and the shield you wear. */
     private fun gearOverLevels(): List<Int> = ArmorSlot.values().mapNotNull { pieceIn(it) }.filter { !it.focus }.map { armorLevel(it) }
 
-    /** XP to reach the next level: current level × 1,000. */
+    /** XP to reach the next level: level x 3,000, doubling every 20 levels (v9.69). */
     private fun xpForNext(lv: Int) = HeroLevelRules.xpForNext(lv)   // v7.60: Long-safe, no cap
 
     private fun saveProgress() {

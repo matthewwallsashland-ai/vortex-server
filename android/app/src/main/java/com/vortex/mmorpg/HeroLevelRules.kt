@@ -4,8 +4,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * v7.60 no level cap. The hero levels forever: every level still costs
- * 3,000 x level XP and still rolls max HP and gives 2 stat and 2 ability
+ * v7.60 no level cap. The hero levels forever: every level costs
+ * level x 3,000 XP, with that requirement doubling every 20 levels
+ * (v9.69: levels 1-20 x1, 21-40 x2, 41-60 x4, and so on), and still
+ * rolls max HP and gives 2 stat and 2 ability
  * points. Spells and skills still stop at their caps (class 20, off-class 5,
  * Apprentice 10, plus runes) and stats stop at 20, so from Lv21 on every level
  * also gives a small Heroic bonus: +1% damage and, every 10 levels, +1 to hit.
@@ -28,8 +30,22 @@ object HeroLevelRules {
 
     fun clampLevel(lv: Int) = lv.coerceIn(1, HARD_MAX)
 
-    /** XP to reach the next level: level x 3,000 (Long math, saved as Int). */
-    fun xpForNext(lv: Int): Int = (XP_PER_LEVEL * clampLevel(lv)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    /**
+     * XP to reach the next level (v9.69): level x 3,000, doubled for every
+     * completed block of 20 levels — levels 1-20 x1, 21-40 x2, 41-60 x4,
+     * 61-80 x8, etc. Long math with saturation, returned as Int for the
+     * existing save/UI fields. Banked XP is untouched; only the target moves.
+     */
+    fun xpForNext(lv: Int): Int {
+        val level = clampLevel(lv)
+        val doublings = (level - 1) / 20
+        var required = XP_PER_LEVEL * level
+        repeat(doublings) {
+            if (required >= Int.MAX_VALUE.toLong()) return Int.MAX_VALUE
+            required *= 2L
+        }
+        return required.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
 
     fun pastCap(lv: Int) = max(0, lv - SOFT_CAP)
     /** +1% damage per level past 20. */

@@ -1446,3 +1446,11 @@ timed transformation (Dragon, Shard Golem, etc.) instead of stacking both
 forms' stats — one creature shape at a time in either cast order, matching
 how timed forms already cleared kit form. Death also clears the form
 (timed or kit), so you respawn human and a dead Dragon's burning aura stops.
+
+## v9.69 — XP requirement doubles every 20 levels
+Leveling slows down as heroes climb: XP to reach the next level is now
+level x 3,000 x 2^floor((level - 1) / 20). Levels 1-20 use the old cost,
+21-40 cost double, 41-60 cost 4x, 61-80 cost 8x, and so on (for example,
+Lv20->21 is 60,000 XP, Lv21->22 is 126,000, Lv40->41 is 240,000, and
+Lv41->42 is 492,000). Existing heroes keep their level and banked XP; the
+HUD progress bar/text uses the new requirement immediately.
