@@ -19,6 +19,7 @@ import kotlin.math.max
  */
 object WorldBoss978 {
     const val SPAWN_EVERY = 900f          // ~15 minutes between world bosses
+    const val STALE_AFTER = 300f          // v9.80: despawn after 5 min with no damage dealt
     const val HEAL_ALLY_WEIGHT = 4.0      // contribution points per ally HP healed
     const val HEAL_SELF_WEIGHT = 1.5      // contribution points per self HP healed
 

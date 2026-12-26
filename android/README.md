@@ -1578,3 +1578,21 @@ allies the same +% spell damage it gives the Bard, for its full
 duration, through the same party-aura sync as the songs. Inspire
 can be cast when only an ally is hurt. Solo play is unchanged,
 and older clients simply ignore the new effects.
+
+## v9.80 — World boss audit fixes
+Healer contribution now credits HP that actually landed (the healed
+ally's phone reports it; Mend Ally / Lantern Inspiration no longer
+credit the full cast on a nearly-full ally), and only once the boss
+has been damaged — no farming credit before the fight starts. Kit
+heals count too: Inspire's self-heal, Lay on Hands and other kit
+heals, Druid HoTs, song regen and kit leech/hit-heals. The six
+periodic-shield world bosses (Hollow King, Crystal Colossus, Grave
+Sovereign, Cinder Maw, Drowned God, Manor Devourer) now actually
+raise their shields, and the Frost King's Ice Shield reforms after
+it breaks. Songs, Starfall Crescendo and party auras no longer buff
+enemies in FFA/PvP. Guests see their real contribution % (host syncs
+the table every 2s), late joiners learn the active boss and their
+healing counts, and if the host leaves the contribution table is
+preserved for the new host. A world boss that takes no damage for
+5 minutes despawns and the ~15-minute spawn timer resumes, instead
+of one ignored boss blocking all future world bosses.

@@ -5486,6 +5486,7 @@ class GameView(context: Context) : View(context) {
             .put("vs", voteStarter).put("vm", voteTarget.ordinal).put("vb", vb)
             .put("rk", rk).put("top", topPlayerId).put("rs", pvpRedKills).put("bs", pvpBlueKills)
             .put("mva", if (mapVoteActive) 1 else 0).put("mvt", r1(mapVoteT)))
+        wbSendState980()   // v9.80: late joiner learns the active world boss + table
     }
 
     private fun castModeVote(m: GameMode) {
@@ -5651,8 +5652,10 @@ class GameView(context: Context) : View(context) {
             "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel", "tr_ack", "tr_done" -> tradeRecv(fromId, o)   // v9.39 ack ops
             "wb_alert" -> wbAlert978(o.optInt("id", 0), false)   // v9.78
             "wb_heal" -> if (netHost()) wbAddHealPoints978(fromId, o.optDouble("pts", 0.0), o.optInt("amt", 0))
+            "wb_heal_credit" -> if (netHost()) { val to = o.optString("to"); if (to == online.myId || remotes.containsKey(to)) wbAddHealPoints978(to, o.optDouble("pts", 0.0), o.optInt("amt", 0)) }   // v9.80 actual HP landed
+            "wb_state" -> wbStateRecv980(o)   // v9.80 contribution sync / late join / host takeover
             "wb_reward" -> wbRewardRecv978(o)
-            "wb_end" -> { wbId978 = 0; wbSpawned978 = false }
+            "wb_end" -> { wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f; wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear(); wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0 }
             "map_go" -> {
                 startNextMatch(GameModeRules.mapByOrdinal(o.optInt("map", 0)))
             }
@@ -13577,19 +13580,37 @@ class GameView(context: Context) : View(context) {
     private var wbPendingHealPts978 = 0.0
     private var wbPendingHealAmt978 = 0
     private var wbHealSendT978 = 0f
+    private var wbIdle980 = 0f          // v9.80: seconds since the boss last took damage
+    private var wbStateT980 = 0f        // v9.80: host contribution-table sync timer
 
     private fun wbMyId978() = online.myId.ifEmpty { "solo" }
     private fun wbPoints978(id: String) = (wbDmg978[id] ?: 0.0) + (wbHealPts978[id] ?: 0.0)
     private fun wbMyShare978(): Int {
-        val total = (wbDmg978.keys + wbHealPts978.keys).sumOf { wbPoints978(it) }
-        return if (total <= 0.0) 0 else (wbPoints978(wbMyId978()) * 100.0 / total).toInt()
+        // v9.80: guests see their real share — host table (wb_state sync) plus
+        // healing still in flight to the host.
+        val total = (wbDmg978.keys + wbHealPts978.keys).sumOf { wbPoints978(it) } + wbPendingHealPts978
+        return if (total <= 0.0) 0 else ((wbPoints978(wbMyId978()) + wbPendingHealPts978) * 100.0 / total).toInt()
+    }
+
+    /** v9.80: the fight has actually started (someone has damaged the boss). */
+    private fun wbEngaged980(): Boolean {
+        if (wbDmg978.values.sum() > 0.0) return true
+        val boss = crawlers.firstOrNull { it.wb978 == wbId978 && wbId978 != 0 && it.hp > 0 } ?: return false
+        return boss.hp < mhp(boss)
+    }
+
+    /** v9.80: a late joiner who missed the alert learns the boss from the mirrored monster. */
+    private fun wbInferId980() {
+        if (wbId978 != 0) return
+        crawlers.firstOrNull { it.wb978 > 0 && it.hp > 0 }?.let { wbId978 = it.wb978 }
     }
 
     private fun wbAlert978(id: Int, startVote: Boolean) {
         val def = WorldBoss978.def(id) ?: return
         if (wbId978 == id && wbBannerT978 > 0f) return
-        wbId978 = id; wbSpawned978 = false; wbHpFrac978 = 1f; wbBannerT978 = 6f
+        wbId978 = id; wbSpawned978 = false; wbHpFrac978 = 1f; wbBannerT978 = 6f; wbIdle980 = 0f
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         addChat("⚠ WORLD BOSS: " + def.name + " has awakened on " + def.map.label + "! Travel there and fight together — rewards by damage AND healing!", def.color)
         addChat(def.name + " — " + def.movement + " · " + def.spell + " · " + def.skill + " · " + def.defense, Color.WHITE)
         sound.play("howl", 1f, 0.5f); sound.play("thunder", 0.9f, 0.7f)
@@ -13611,6 +13632,12 @@ class GameView(context: Context) : View(context) {
             }
         }
         if (netMirror()) return
+        // v9.80: host left and we took over (or went solo) with healing still
+        // pending — apply it to the preserved table instead of losing it.
+        if (wbPendingHealPts978 > 0.0) {
+            wbAddHealPoints978(wbMyId978(), wbPendingHealPts978, wbPendingHealAmt978)
+            wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
+        }
         if (gameMode != GameMode.PVM || state != GameState.ARENA) return
         if (wbId978 == 0) {
             wbTimer978 -= dt
@@ -13622,6 +13649,14 @@ class GameView(context: Context) : View(context) {
             return
         }
         val def = WorldBoss978.def(wbId978) ?: run { wbId978 = 0; return }
+        // v9.80: an ignored boss despawns instead of blocking every future
+        // world boss; the spawn timer then resumes.
+        wbIdle980 += dt
+        if (wbIdle980 >= WorldBoss978.STALE_AFTER) { wbDespawn980(def); return }
+        // v9.80: keep guests' contribution table (and late joiners) in sync,
+        // so a host leaving mid-fight hands over the full table.
+        wbStateT980 -= dt
+        if (wbStateT980 <= 0f) { wbStateT980 = 2f; wbSendState980() }
         val boss = crawlers.firstOrNull { it.wb978 == wbId978 && it.hp > 0 }
         if (boss == null) {
             wbSpawned978 = false
@@ -13642,8 +13677,10 @@ class GameView(context: Context) : View(context) {
         c.hpMax = WorldBoss978.maxHp(medianHeroLevel(), players)
         c.hp = max(1, (c.hpMax * wbHpFrac978).toInt())
         c.aggroed = true; c.spawnX = c.x; c.spawnY = c.y
-        c.wbSpecCd978 = 6f; c.wbMoveCd978 = 5f; c.wbPhase978 = 0
-        if (def.id == 3) c.wbShieldHp978 = c.hpMax / 12
+        c.wbSpecCd978 = 6f; c.wbMoveCd978 = 5f; c.wbPhase978 = 0; wbIdle980 = 0f
+        // v9.80: shield bosses start partway to their first shield window.
+        if (def.id in intArrayOf(1, 6, 7, 9, 11, 12)) c.wbShieldT978 = -9f
+        if (def.id == 3) { c.wbShieldHp978 = c.hpMax / 12; c.wbShieldT978 = 0f }
         wbSpawned978 = true
         addChat("⚠ " + def.name + " is here on " + def.map.label + "! HP " + c.hp + " — good luck, heroes!", def.color)
         floatTexts.add(FloatText(c.x, c.y - 140f, def.name, 2.6f, def.color, true))
@@ -13686,7 +13723,7 @@ class GameView(context: Context) : View(context) {
             sound.play("howl", 1f, 0.6f)
         }
         // Defenses tick
-        if (c.wbShieldT978 > 0f) c.wbShieldT978 -= dt
+        c.wbShieldT978 = max(-30f, c.wbShieldT978 - dt)   // v9.80: runs negative to the next shield window (was stuck at 0)
         when (def.id) {
             1, 6, 7, 9, 11, 12 -> if (c.wbShieldT978 <= -14f) { c.wbShieldT978 = 5f; floatTexts.add(FloatText(c.x, c.y - 130f, def.defense.substringBefore(":").uppercase(), 1.4f, def.color, true)) }
             3 -> if (c.wbShieldHp978 <= 0 && c.wbShieldT978 <= -20f) { c.wbShieldHp978 = mhp(c) / 12; c.wbShieldT978 = 0f; floatTexts.add(FloatText(c.x, c.y - 130f, "ICE SHIELD", 1.4f, def.color, true)) }
@@ -13793,22 +13830,87 @@ class GameView(context: Context) : View(context) {
     private fun wbRecordDamage978(c: Crawler, dmg: Int) {
         if (netMirror()) return
         val id = netHitFrom.ifEmpty { wbMyId978() }
-        wbDmg978[id] = (wbDmg978[id] ?: 0.0) + min(dmg, max(0, c.hp)).toDouble()
+        val dealt = min(dmg, max(0, c.hp)).toDouble()
+        if (dealt > 0.0) wbIdle980 = 0f   // v9.80: engaged — stale timer resets
+        wbDmg978[id] = (wbDmg978[id] ?: 0.0) + dealt
     }
 
     private fun wbRecordHeal978(amount: Int, ally: Boolean) {
-        if (amount <= 0 || wbId978 == 0) return
+        if (amount <= 0) return
+        wbInferId980()   // v9.80: late joiners who missed the alert still count
+        if (wbId978 == 0) return
         val def = WorldBoss978.def(wbId978) ?: return
         if (currentMap != def.map || state != GameState.ARENA) return
+        if (!wbEngaged980()) return   // v9.80: no credit before the boss is touched
         val pts = amount * (if (ally) WorldBoss978.HEAL_ALLY_WEIGHT else WorldBoss978.HEAL_SELF_WEIGHT)
         if (netMirror()) { wbPendingHealPts978 += pts; wbPendingHealAmt978 += amount }
         else wbAddHealPoints978(wbMyId978(), pts, amount)
     }
 
     private fun wbAddHealPoints978(id: String, pts: Double, amt: Int) {
-        if (id.isEmpty() || pts <= 0.0) return
-        wbHealPts978[id] = (wbHealPts978[id] ?: 0.0) + pts.coerceAtMost(10_000_000.0)
+        if (id.isEmpty() || pts <= 0.0 || amt <= 0) return
+        if (wbDmg978.values.sum() <= 0.0) return   // v9.80: boss-engaged gate on the host table
+        // v9.80: credit is capped at the ally weight of HP that actually landed.
+        val capped = min(pts, amt * WorldBoss978.HEAL_ALLY_WEIGHT).coerceAtMost(10_000_000.0)
+        if (capped <= 0.0) return
+        wbHealPts978[id] = (wbHealPts978[id] ?: 0.0) + capped
         wbHealAmt978[id] = (wbHealAmt978[id] ?: 0) + amt.coerceIn(0, 10_000_000)
+    }
+
+    /** v9.80: the healed ally's phone reports HP that actually landed; the healer gets the credit. */
+    private fun wbCreditAllyHeal980(senderId: String, landed: Int) {
+        if (senderId.isEmpty() || senderId == online.myId || landed <= 0) return
+        wbInferId980()
+        val def = WorldBoss978.def(wbId978) ?: return
+        if (currentMap != def.map || state != GameState.ARENA) return
+        val pts = landed * WorldBoss978.HEAL_ALLY_WEIGHT
+        if (netHost()) wbAddHealPoints978(senderId, pts, landed)
+        else if (netMirror()) gmSend(JSONObject().put("op", "wb_heal_credit").put("to", senderId).put("pts", pts).put("amt", landed))
+    }
+
+    /** v9.80: host broadcasts boss + contribution table (guests' %, late joiners, host takeover). */
+    private fun wbSendState980() {
+        if (!netHost() || remotes.isEmpty() || wbId978 == 0) return
+        val tbl = JSONArray()
+        for (id in wbDmg978.keys + wbHealPts978.keys)
+            tbl.put(JSONArray().put(id).put(wbDmg978[id] ?: 0.0).put(wbHealPts978[id] ?: 0.0).put(wbHealAmt978[id] ?: 0))
+        gmSend(JSONObject().put("op", "wb_state").put("id", wbId978)
+            .put("frac", (wbHpFrac978 * 1000f).toInt()).put("idle", wbIdle980.toInt()).put("tbl", tbl))
+    }
+
+    private fun wbStateRecv980(o: JSONObject) {
+        if (!netMirror()) return   // host table is authoritative; guests adopt it
+        val def = WorldBoss978.def(o.optInt("id", 0)) ?: return
+        if (wbId978 != def.id) {
+            // Late joiner: learn the active boss (banner + chat, no vote spam).
+            wbId978 = def.id; wbBannerT978 = 6f
+            wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
+            addChat("⚠ WORLD BOSS: " + def.name + " is on " + def.map.label + " — rewards by damage AND healing!", def.color)
+            sound.play("howl", 1f, 0.5f)
+        }
+        wbHpFrac978 = (o.optInt("frac", 1000) / 1000f).coerceIn(0.01f, 1f)
+        wbIdle980 = o.optInt("idle", 0).toFloat().coerceAtLeast(0f)
+        wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        o.optJSONArray("tbl")?.let { tbl ->
+            for (i in 0 until min(tbl.length(), 32)) {
+                val e = tbl.optJSONArray(i) ?: continue
+                val id = e.optString(0); if (id.isEmpty()) continue
+                wbDmg978[id] = e.optDouble(1, 0.0).coerceAtLeast(0.0)
+                wbHealPts978[id] = e.optDouble(2, 0.0).coerceAtLeast(0.0)
+                wbHealAmt978[id] = e.optInt(3, 0).coerceAtLeast(0)
+            }
+        }
+    }
+
+    /** v9.80: nobody engaged for 5 minutes — boss fades, spawn timer resumes. */
+    private fun wbDespawn980(def: WorldBoss978.Def) {
+        crawlers.removeAll { it.wb978 == def.id }
+        addChat("🌫 " + def.name + " faded from " + def.map.label + " — no damage for 5 minutes. The next world boss will wake in ~15 minutes.", def.color)
+        if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_end"))
+        wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f; wbIdle980 = 0f
+        wbTimer978 = WorldBoss978.SPAWN_EVERY
+        wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
     }
 
     private fun wbOnDeath978(c: Crawler) {
@@ -13831,9 +13933,10 @@ class GameView(context: Context) : View(context) {
         }
         if (ids.isEmpty()) addChat("  No contribution recorded — no rewards.", Color.WHITE)
         if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_end"))
-        wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f
+        wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f; wbIdle980 = 0f
         wbTimer978 = WorldBoss978.SPAWN_EVERY
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         sound.play("levelup", 1f)
     }
 
@@ -13843,7 +13946,9 @@ class GameView(context: Context) : View(context) {
         val r = WorldBoss978.Reward(o.optString("tier", "D"), o.optInt("shards", 1), o.optInt("essence", 0),
             o.optInt("dust", 0), o.optInt("coins", 0), o.optInt("xp", 0), o.optInt("gear", 0), o.optInt("gtier", 1))
         wbGrant978(def, r, o.optInt("share", 0) / 100.0, o.optInt("rank", 9), o.optInt("dmg", 0), o.optInt("heal", 0))
-        wbId978 = 0; wbSpawned978 = false
+        wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f
+        wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
+        wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
     }
 
     private fun wbGrant978(def: WorldBoss978.Def, r: WorldBoss978.Reward, share: Double, rank: Int, dmg: Int, heal: Int) {
@@ -25514,6 +25619,7 @@ class GameView(context: Context) : View(context) {
                 list.add(a.party to KitRules.partyStats(a.party, kitTL[i], if (a.kind == KitRules.SONG) songPm else 0))
         if (netOnline()) for (r in remotes.values) {
             if (r.area != "arena" || !r.placed || r.dead) continue
+            if (isEnemyRemote(r)) continue   // v9.80: songs/Crescendo/auras never buff enemies in FFA/PvP
             val v = netOvs[r.id] ?: continue
             val pa = v.party ?: continue
             if (time - v.seen > 3f) continue
@@ -25562,6 +25668,7 @@ class GameView(context: Context) : View(context) {
         if (c.kVulnT > 0f && (netHitFrom.isEmpty() || netHitVuln)) d *= 1.0 + c.kVulnPm / 1000.0
         val out = if (d >= 1.0e9) 1_000_000_000 else max(1, d.roundToInt())   // v8.06: no overflow at very high levels
         if (weaponHit && !dead && heroHp > 0) {
+            val hpBefore980 = heroHp
             if (kitStats[KitRules.B_LEECH] > 0 && heroHp < maxHp()) {
                 kitLeechAcc += out * kitStats[KitRules.B_LEECH] / 1000f
                 val n = kitLeechAcc.toInt()
@@ -25571,6 +25678,7 @@ class GameView(context: Context) : View(context) {
                 kitHitHealT = KitRules.PALADIN_HEAL_ICD
                 heroHp = min(maxHp(), heroHp + KitRules.PALADIN_HIT_HEAL)
             }
+            if (heroHp > hpBefore980) wbRecordHeal978(heroHp - hpBefore980, false)   // v9.80: kit leech/hit-heal counts
         }
         return out
     }
@@ -25581,7 +25689,10 @@ class GameView(context: Context) : View(context) {
         if (a != null && a.cls == KitRules.DRUID && heroClass == HeroClass.DRUID && kitForm == KitRules.F_HUMAN) m += KitRules.DRUID_HUMAN_HEAL_PM / 1000.0
         if (a != null && a.spell) m *= CasterRules.HEAL_BOOST   // v7.93: healing spells
         val n = max(1, (amount * m).roundToInt())
+        val before980 = heroHp
         heroHp = min(maxHp(), heroHp + n)
+        val landed980 = heroHp - before980
+        if (landed980 > 0) wbRecordHeal978(landed980, false)   // v9.80: kit heals count (Inspire/Lay on Hands/…)
         if (show) netText(FloatText(hx, hz - 64f, "+$n", 0.7f, Color.rgb(0x77, 0xEE, 0x77), false))
     }
     private fun kitHot(total: Double, dur: Float, a: KitRules.Ab) {
@@ -25714,7 +25825,7 @@ class GameView(context: Context) : View(context) {
         for (r in remotes.values) {
             if (r.area != "arena" || !r.placed || r.dead || r.hpPct >= 100 || isEnemyRemote(r)) continue
             if (dist2(r.dx, r.dy, hx, hz) > range * range) continue
-            wbRecordHeal978(heal, true)   // v9.78/v9.79: healing an ally counts x4
+            // v9.80: ally's phone reports HP that actually landed; sender credited then
             online.sendGame(JSONObject().put("t", "cast").put("ab", "INSPIRE_ALLY").put("sp", 1).put("lv", lv)
                 .put("to", r.id).put("heal", heal))
             netOrb(hx, hz - 20f, r.dx, r.dy - 20f, 700f, a.color, 10f)
@@ -25979,7 +26090,7 @@ class GameView(context: Context) : View(context) {
         if (hps > 0f && !dead && heroHp in 1 until maxHp()) {
             kitHealAcc += hps * dt
             val n = kitHealAcc.toInt()
-            if (n > 0) { kitHealAcc -= n; heroHp = min(maxHp(), heroHp + n) }
+            if (n > 0) { kitHealAcc -= n; val got980 = min(n, maxHp() - heroHp); heroHp += got980; if (got980 > 0) wbRecordHeal978(got980, false) }   // v9.80: Druid HoTs / song regen count
         } else kitHealAcc = 0f
         kitPet?.let { p -> if (skeletons.none { it === p }) kitPet = null }
         updateKitShots(dt)
@@ -39380,7 +39491,7 @@ class GameView(context: Context) : View(context) {
             val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB))
             if (got > 0) { spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f); spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f) }
         } else {
-            wbRecordHeal978(heal, true)   // v9.78 healing an ally counts x4
+            // v9.80: ally's phone reports HP that actually landed; sender credited then
             online.sendGame(JSONObject().put("t", "cast").put("ab", "MEND_ALLY").put("sp", 1).put("lv", lv)
                 .put("to", t.id).put("heal", heal))
             netOrb(hx, hz - 20f, t.dx, t.dy - 20f, 700f, Color.rgb(0x99, 0xFF, 0xBB), 10f)
@@ -39503,6 +39614,7 @@ class GameView(context: Context) : View(context) {
                 val inspire979 = o.optString("ab") == "INSPIRE_ALLY"
                 val healCol979 = if (inspire979) Color.rgb(0xFF, 0xEE, 0x99) else Color.rgb(0x99, 0xFF, 0xBB)
                 wbSuppressHeal978 = true; val got = v7Heal(o.optInt("heal", 0).coerceIn(0, 9999), healCol979); wbSuppressHeal978 = false   // v9.78 sender gets the credit
+                if (got > 0) wbCreditAllyHeal980(o.optString("id"), got)   // v9.80: actual HP landed, not cast size
                 if (got > 0) {
                     spawnBurst(hx, hz, healCol979, 16, 260f)
                     spawnRing(hx, hz, healCol979, 160f)
