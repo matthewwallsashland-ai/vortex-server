@@ -1866,3 +1866,14 @@ orbiting crystals and a ◆ SHARD GUARDIAN name. Online the host rolls
 the storm and spawns the guardians (mirrored to guests); every player
 gets their own fallen shard to pick up, and gathering it rolls
 Corruption like a boss shard.
+
+## v9.97 — monsters move twice as fast
+Every monster's movement speed is doubled: regular monsters, bosses,
+world bosses, Shard Guardians, Hollow hunters, corrupted shard-carriers
+and Invasion marchers (all through the central monster-speed function,
+so level/corrupted/guardian multipliers stack on top as before), plus
+the special movement paths that bypass it — burrowing/tunnelling, the
+tomb beetle's roll, Great Witch/Necromancer/Lich King/Shadow Twin
+kiting, Storm Wyrm and Sky Tyrant orbits, and the polymorph chicken.
+Rooted/stationary bosses (Thornmaw, Spectral Serpent, Void Horror)
+stay rooted. Player and pet speed are unchanged.

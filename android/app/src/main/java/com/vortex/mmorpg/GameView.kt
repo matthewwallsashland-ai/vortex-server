@@ -8675,8 +8675,8 @@ class GameView(context: Context) : View(context) {
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
     private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
-    /** v9.71: move speed grows per level (capped +60% past Lv5). */
-    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
+    /** v9.71: move speed grows per level (capped +60% past Lv5). v9.97: every monster moves twice as fast. */
+    private fun monSpeed971(c: Crawler): Float = c.type.speed * 2f * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
     /** v9.71: bite cooldown shrinks per level (attacks up to ~50% faster). */
     private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_BITE_CD_MULT else if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
     /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
@@ -9119,7 +9119,7 @@ class GameView(context: Context) : View(context) {
                 val bx = c.digTx - mox
                 val by = c.digTy - moy
                 val bd = sqrt(bx * bx + by * by).coerceAtLeast(0.001f)
-                val st = min(bd, (if (c.type == MonsterType.GRAVEYARD_RAT) Rat783.TUNNEL_SPEED else UndeadRules.DIG_SPEED) * slow * dt)
+                val st = min(bd, (if (c.type == MonsterType.GRAVEYARD_RAT) Rat783.TUNNEL_SPEED else UndeadRules.DIG_SPEED) * 2f * slow * dt)   // v9.97 doubled
                 c.x = mox + bx / bd * st; c.y = moy + by / bd * st
             }
             c.ghostFaded && c.aggroed -> {
@@ -9748,7 +9748,7 @@ class GameView(context: Context) : View(context) {
 
     /** Host: one step of the beetle's roll: straight on, hits the first hero it touches, crashes into a wall. */
     private fun beetleRollMove(c: Crawler, dt: Float, mox: Float, moy: Float) {
-        val step = Beetle784.ROLL_SPEED * (if (c.slowT > 0f) 0.5f else 1f) * dt
+        val step = Beetle784.ROLL_SPEED * 2f * (if (c.slowT > 0f) 0.5f else 1f) * dt   // v9.97 doubled
         val nx = mox + c.digTx * step; val ny = moy + c.digTy * step
         if (solidAt(nx + c.digTx * 26f, ny + c.digTy * 26f) || scBlockedAt(nx + c.digTx * 26f, ny + c.digTy * 26f)) {
             c.x = mox; c.y = moy
@@ -10386,7 +10386,7 @@ class GameView(context: Context) : View(context) {
             }
             MonsterType.GREAT_WITCH -> {
                 if (c.castT > 0f || c.rootT > 0f) { c.x = mox; c.y = moy; return true }
-                val sp = SetBoss.WITCH_SPEED * slow * dt
+                val sp = SetBoss.WITCH_SPEED * 2f * slow * dt   // v9.97 doubled
                 val dir = if (d < SetBoss.WITCH_KEEP - 60f) -1f else if (d > SetBoss.WITCH_KEEP + 140f) 1f else 0f
                 val nx = mox + dx / d * sp * dir - dy / d * sp * 0.45f * c.orbitDir
                 val ny = moy + dy / d * sp * dir + dx / d * sp * 0.45f * c.orbitDir
@@ -10400,13 +10400,13 @@ class GameView(context: Context) : View(context) {
                 if (c.b65St == 1) {
                     val bx = SetBoss.CIRCLE_X - mox; val by = SetBoss.CIRCLE_Y - moy
                     val bd = sqrt(bx * bx + by * by).coerceAtLeast(0.001f)
-                    val st = min(bd, SetBoss.NECRO_SPEED * SetBoss.RETURN_SPEED * dt)
+                    val st = min(bd, SetBoss.NECRO_SPEED * 2f * SetBoss.RETURN_SPEED * dt)   // v9.97 doubled
                     val (wx, wy) = pushOutWalls(mox + bx / bd * st, moy + by / bd * st, CRAWLER_R)
                     c.x = wx; c.y = wy
                     return true
                 }
                 if (c.castT > 0f) { c.x = mox; c.y = moy; return true }
-                val sp = SetBoss.NECRO_SPEED * slow * dt
+                val sp = SetBoss.NECRO_SPEED * 2f * slow * dt   // v9.97 doubled
                 var nx = mox; var ny = moy
                 if (d > SetBoss.NECRO_KEEP + 150f) { nx += dx / d * sp; ny += dy / d * sp }        // follows you (so he can be pulled out)
                 else if (d < SetBoss.NECRO_KEEP - 80f) {                                           // backs off, toward his circle
@@ -10948,7 +10948,7 @@ class GameView(context: Context) : View(context) {
             if (c.b65St == 2) { c.x = SB8.LK_SEAT_X; c.y = SB8.LK_SEAT_Y; return true }
             val bx = SB8.LK_SEAT_X - mox; val by = SB8.LK_SEAT_Y - moy
             val bd = sqrt(bx * bx + by * by).coerceAtLeast(0.001f)
-            val st = min(bd, SB8.LK_SPEED * 1.8f * dt)
+            val st = min(bd, SB8.LK_SPEED * 2f * 1.8f * dt)   // v9.97 doubled
             c.x = mox + bx / bd * st; c.y = moy + by / bd * st
             return true
         }
@@ -12354,7 +12354,7 @@ class GameView(context: Context) : View(context) {
             R.AIR -> {
                 val (ax, ay) = R.drift(c.b65Ax, c.b65Ay, hx, hz, dt)
                 c.b65Ax = ax; c.b65Ay = ay
-                c.b65A += R.ORBIT_SPEED * dt * c.orbitDir
+                c.b65A += R.ORBIT_SPEED * 2f * dt * c.orbitDir   // v9.97 doubled
                 val (ox, oy) = R.orbit(ax, ay, c.b65A)
                 c.b65X = ox.coerceIn(60f, MAP_W * TILE - 60f); c.b65Y = oy.coerceIn(60f, MAP_H * TILE - 60f)
                 c.phaseT -= dt
@@ -12395,7 +12395,7 @@ class GameView(context: Context) : View(context) {
                     val dx = hx - mox; val dy = hz - moy
                     val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
                     if (d < TwinRules.KEEP_D) {
-                        val sp = TwinRules.SPEED * (if (c.slowT > 0f) 0.5f else 1f) * dt
+                        val sp = TwinRules.SPEED * 2f * (if (c.slowT > 0f) 0.5f else 1f) * dt   // v9.97 doubled
                         val nx = mox - dx / d * sp; val ny = moy - dy / d * sp
                         if (!solidAt(nx, ny)) { c.x = nx; c.y = ny } else { c.x = mox; c.y = moy }
                     }
@@ -14119,7 +14119,7 @@ class GameView(context: Context) : View(context) {
             val heroes = wbHeroes978()
             if (heroes.isNotEmpty()) {
                 val t = heroes.minByOrNull { dist2(it.second, it.third, c.x, c.y) }!!
-                val ang = atan2(c.y - t.third, c.x - t.second) + dt * 1.5f
+                val ang = atan2(c.y - t.third, c.x - t.second) + dt * 3.0f   // v9.97 doubled
                 c.x = t.second + cos(ang) * 330f; c.y = t.third + sin(ang) * 330f
                 val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy
             }
@@ -24866,7 +24866,7 @@ class GameView(context: Context) : View(context) {
         val wy = c.wanderY - c.y
         val wd = sqrt(wx * wx + wy * wy)
         if (wd > 6f) {
-            val sp = MysticRules.POLY_SPEED * (if (c.slowT > 0f) 0.5f else 1f)
+            val sp = MysticRules.POLY_SPEED * 2f * (if (c.slowT > 0f) 0.5f else 1f)   // v9.97 doubled
             c.x += wx / wd * sp * dt
             c.y += wy / wd * sp * dt
         }
