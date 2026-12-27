@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -4406,6 +4408,18 @@ class GameView(context: Context) : View(context) {
     private var skillScrollY = 0f
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // v10.05: everything drawn is brightened 50% (RGB x1.50,
+    // alpha untouched) so the game is easier to see. Applied
+    // once over the whole frame in onDraw, so maps, sprites,
+    // effects, HUD and menus all lift together.
+    private val brightnessPaint1005 = Paint().apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            1.50f, 0f, 0f, 0f, 0f,
+            0f, 1.50f, 0f, 0f, 0f,
+            0f, 0f, 1.50f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )))
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = 46f
@@ -35061,6 +35075,8 @@ class GameView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        // v10.05: +50% brightness over the whole frame.
+        @Suppress("DEPRECATION") val brightnessLayer1005 = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), brightnessPaint1005, Canvas.ALL_SAVE_FLAG)
         when (state) {
             GameState.MENU -> drawMenu(canvas)
             GameState.NAME -> drawName(canvas)
@@ -35079,6 +35095,7 @@ class GameView(context: Context) : View(context) {
             GameState.ARENA -> drawArenaGame(canvas)
             GameState.OUTFIT -> drawOutfit(canvas)
         }
+        canvas.restoreToCount(brightnessLayer1005)
     }
 
 

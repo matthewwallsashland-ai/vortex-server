@@ -2079,3 +2079,14 @@ still check your raw stats, so corruption never strips
 your equipment — it just makes you frail in it. Stat
 cards show effective (raw) values while corrupted, and
 the Corruption tab's STATS chip shows the debuff.
+
+## v10.05 — Brightness up 50%
+
+Everything in the game is 50% brighter so it is easier
+to see. The whole frame — maps, monsters, heroes, pets,
+props, spell and skill effects, HUD and every menu tab —
+is drawn through a x1.50 brightness lift (red, green and
+blue scaled, transparency untouched), so dark floors and
+dim sprites read clearly while colours stay true. Bright
+whites and glows clip to white sooner, which is the
+trade-off of a lift this strong.
