@@ -4111,6 +4111,7 @@ class GameView(context: Context) : View(context) {
         var shardAff994 = ""     // v9.94 its predetermined shard affinity
         var guard996 = false     // v9.96 Shard Guardian of a fallen storm shard
         var guardAff996 = ""    // v9.96 affinity of the shard it guards
+        var hunt1001 = false     // v10.01 Hollow hunter (Wraith/Void Spawn sent by the King)
         var styleCd994 = 3f      // v9.94 fighting-style ability cooldown
         var fxT994 = -9f         // v9.94 last monster signature (dedupe)
         var wbSpecCd978 = 6f; var wbMoveCd978 = 5f; var wbCycle978 = 0
@@ -8706,11 +8707,11 @@ class GameView(context: Context) : View(context) {
     private fun lvOf(c: Crawler) = if (c.lvl > 0) c.lvl else c.type.level
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
-    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
+    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.hunt1001) Corruption992.HUNT_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     /** v9.71: move speed grows per level (capped +60% past Lv5). v9.97: every monster moves twice as fast. */
-    private fun monSpeed971(c: Crawler): Float = c.type.speed * 2f * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
+    private fun monSpeed971(c: Crawler): Float = c.type.speed * 2f * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.hunt1001) Corruption992.HUNT_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
     /** v9.71: bite cooldown shrinks per level (attacks up to ~50% faster). */
-    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_BITE_CD_MULT else if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
+    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_BITE_CD_MULT else if (c.hunt1001) Corruption992.HUNT_BITE_CD_MULT else if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
     /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
      *  scales raw base damage via mlvDmg, so feeding it mdmg() scaled twice —
      *  quadratically — which is why high-level bosses/specials one-hit heroes. */
@@ -8722,11 +8723,11 @@ class GameView(context: Context) : View(context) {
     }
     private fun mlvDmg(raw: Int, c: Crawler): Int {
         val id = bossTuneId(c.type.name)   // v7.66: the bosses use the tier balance (v7.79: set-piece bosses borrow one)
-        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
+        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.hunt1001) Corruption992.HUNT_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     }
     /** Your XP for a kill: with your own level (an older host's monster: the type's XP). */
     private fun killXp(c: Crawler) =
-        (if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)) * (if (c.guard996) ShardfallStorm996.GUARD_XP_MULT else if (c.shard994) Corrupted994.XP_MULT else 1)
+        (if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)) * (if (c.guard996) ShardfallStorm996.GUARD_XP_MULT else if (c.hunt1001) Corruption992.HUNT_XP_MULT else if (c.shard994) Corrupted994.XP_MULT else 1)
     /** The level of the hero nearest a spot (the host and guests in the arena). */
     private fun nearestHeroLevel(x: Float, y: Float): Int {
         var best = level
@@ -27572,7 +27573,7 @@ class GameView(context: Context) : View(context) {
 
     /** A monster's attack bonus; a hexed one fights worse. */
     private fun monAtk(c: Crawler) =
-        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) + (if (c.guard996) ShardfallStorm996.GUARD_ATK_BONUS else if (c.shard994) Corrupted994.ATK_BONUS else 0) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
+        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) + (if (c.guard996) ShardfallStorm996.GUARD_ATK_BONUS else if (c.hunt1001) Corruption992.HUNT_ATK_BONUS else if (c.shard994) Corrupted994.ATK_BONUS else 0) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
 
     /** The curse bolt arrives: the hex lands on the target
      *  (or the nearest monster if it died on the way),
@@ -29872,7 +29873,7 @@ class GameView(context: Context) : View(context) {
         val l = lvOf(c)
         val boss = isAnyBoss(c.type.name)
         val caster = c.type.attackBonus >= 5 && c.type.speed <= 140f
-        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0) + (if (c.guard996) ShardfallStorm996.GUARD_WIS_BONUS else if (c.shard994) Corrupted994.WIS_BONUS else 0)).coerceIn(10, 32)
+        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0) + (if (c.guard996) ShardfallStorm996.GUARD_WIS_BONUS else if (c.hunt1001) Corruption992.HUNT_WIS_BONUS else if (c.shard994) Corrupted994.WIS_BONUS else 0)).coerceIn(10, 32)
     }
     private val SPELL_ACC_BASE = 2
     private val SKILL_ACC_BASE = 3
@@ -29895,7 +29896,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun crawlerAc(c: Crawler): Int =
-        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod + (if (c.guard996) ShardfallStorm996.GUARD_AC_BONUS else if (c.shard994) Corrupted994.AC_BONUS else 0) - (if (c.sunderT > 0f) c.sunderAc else 0)
+        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod + (if (c.guard996) ShardfallStorm996.GUARD_AC_BONUS else if (c.hunt1001) Corruption992.HUNT_AC_BONUS else if (c.shard994) Corrupted994.AC_BONUS else 0) - (if (c.sunderT > 0f) c.sunderAc else 0)
 
     private fun rollAttack(w: Weapon, targetAc: Int, dis: Boolean = false, dmgScale: Float = 1f, statScale: Float = 1f): Pair<Int, Boolean>? {
         val statModValue = when {
@@ -30069,7 +30070,7 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v9.71: toughness grows per level — damage taken cut up to 40%.
-        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
+        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.hunt1001) Corruption992.HUNT_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
         // v9.92 warping traits: your damage grows, Claimed+ drink a little of it back.
         if (!ally && totalDmg > 0 && corruption992 >= 5) {
             totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
@@ -30168,7 +30169,7 @@ class GameView(context: Context) : View(context) {
             // Level 1–2 (Customs, Ghoul, Rat) 2–4,
             // level 3 (Shard Crawlers and hounds) 4–7.
             // Walk over the pile to pick it up.
-            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
+            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.hunt1001) Corruption992.HUNT_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
             coinPiles.add(CoinPile(c.x, c.y, drop + c.stolen))
             // v7.28: and a rune, just beside the coins.
             dropRune(c.x + 36f, c.y + 10f)
@@ -30775,6 +30776,10 @@ class GameView(context: Context) : View(context) {
                         val type = if (i == 0) MonsterType.WRAITH else MonsterType.VOID_SPAWN
                         val c = spawnCrawler(type, hx + cos(a) * 430f, hz + sin(a) * 430f,
                             max(1, level + if (corruption992 >= 20) 3 else 1))
+                        c.shard994 = false; c.shardAff994 = ""   // hunters serve the King; they carry no shard
+                        c.hunt1001 = true   // v10.01: much stronger than a plain Wraith/Void Spawn
+                        applyMonLevel(c, c.lvl)   // reset any corrupted-carrier HP roll first
+                        c.hpMax = max(1, (c.hpMax * Corruption992.HUNT_HP_MULT).toInt()); c.hp = c.hpMax
                         c.aggroed = true
                         spawnRing(c.x, c.y, Corruption992.color(corruption992), 140f)
                     }
@@ -41957,6 +41962,7 @@ class GameView(context: Context) : View(context) {
         c.wb978 = fx?.optInt("wb", 0) ?: 0   // v9.78
         val gd996 = fx?.optString("gd", "") ?: ""   // v9.96
         c.guard996 = gd996.isNotEmpty(); if (c.guard996) c.guardAff996 = gd996
+        c.hunt1001 = (fx?.optInt("hu", 0) ?: 0) == 1   // v10.01
     }
 
     // ==================== v7.50 shared battles ====================
@@ -42087,6 +42093,7 @@ class GameView(context: Context) : View(context) {
             if (c.hpMax > 0 && isAnyBoss(c.type.name)) put("mx", c.hpMax)   // v7.58: others send it in "n"
             if (c.wb978 > 0) put("wb", c.wb978)   // v9.78 world boss identity for guests
             if (c.guard996) put("gd", c.guardAff996)   // v9.96 Shard Guardian + affinity
+            if (c.hunt1001) put("hu", 1)   // v10.01 Hollow hunter
             // v7.68 kit marks (Hunter's Mark, Judgment, Savage Roar, Dirge, bleeds) for every phone.
             if (c.kVulnT > 0.05f || c.kWeakT > 0.05f || c.kDotT > 0.05f || c.netVisK > 0.05f) {
                 if (o == null) o = JSONObject()
@@ -42569,7 +42576,7 @@ class GameView(context: Context) : View(context) {
         if (killerMine938 && weaponKill938) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }
         if (killerMine938) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
             if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
-        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
+        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.hunt1001) Corruption992.HUNT_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
         val stolen938 = if (e.length() > 5) e.optInt(5).coerceAtLeast(0) else c.stolen.coerceAtLeast(0)   // v9.38: stolen coins come back in the pile, like the host's
         coinPiles.add(CoinPile(c.x, c.y, drop + stolen938))
         dropRune(c.x + 36f, c.y + 10f)

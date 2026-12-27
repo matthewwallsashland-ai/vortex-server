@@ -84,6 +84,19 @@ object Corruption992 {
     fun price(c: Int, base: Int): Int =
         if (base <= 0) base else max(base, (base * priceMult(c)).roundToInt())
 
+    // v10.01: Hollow hunters (Wraith / Void Spawn) are much stronger than
+    // plain monsters of their level — the King's servants, not strays.
+    const val HUNT_HP_MULT = 3f
+    const val HUNT_DMG_MULT = 1.75f
+    const val HUNT_ATK_BONUS = 4
+    const val HUNT_AC_BONUS = 4
+    const val HUNT_WIS_BONUS = 3
+    const val HUNT_SPEED_MULT = 1.15f
+    const val HUNT_BITE_CD_MULT = 0.8f
+    const val HUNT_TAKEN_MULT = 0.8f
+    const val HUNT_XP_MULT = 2
+    const val HUNT_COIN_MULT = 2
+
     /** Seconds between Hollow hunts (0 = the King does not hunt you yet). */
     fun huntEvery(c: Int): Float = when (stage(c)) {
         3 -> 180f; 4 -> 90f; else -> 0f

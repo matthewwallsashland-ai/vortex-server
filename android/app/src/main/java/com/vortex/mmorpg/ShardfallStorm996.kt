@@ -21,7 +21,7 @@ object ShardfallStorm996 {
     const val CRATER_SECONDS = 45f   // blast crater glow lingers
     // Shard Guardians: formidable, well past a corrupted carrier.
     const val GUARD_LEVEL_BONUS = 3
-    const val GUARD_HP_MULT = 4f
+    const val GUARD_HP_MULT = 2.5f   // v10.01: lowered from 4f (Matthew: guardian HP too high)
     const val GUARD_DMG_MULT = 1.6f
     const val GUARD_ATK_BONUS = 4
     const val GUARD_AC_BONUS = 4

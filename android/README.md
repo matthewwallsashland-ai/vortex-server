@@ -1965,3 +1965,15 @@ no longer pop up, locally or from other players. Important
 float alerts and rewards still show (boss/world-boss/wave/match,
 quest complete, mastery, legendary, Corruption stage/trait/hunt,
 death saves, shard fallen, pickups).
+
+## v10.01 — guardian HP down, Hollow hunters up
+
+Shard Guardians (Shardfall Storm) have less HP: HP multiplier
+x4 -> x2.5 (their damage, attack, AC, speed and triple
+XP/coins are unchanged). The Hollow King's hunters — the
+Wraith and Void Spawns sent at Claimed/Lost Corruption — are
+much stronger than plain monsters of their level: HP x3,
+damage x1.75, +4 attack, +4 AC, +3 magic defense, 15% faster,
+attacks 20% faster, take 20% less damage, double XP/coins.
+Hunt count and levels are unchanged (3 at hero level +1 when
+Claimed, 4 at +3 when Lost), and hunters never carry a shard.
