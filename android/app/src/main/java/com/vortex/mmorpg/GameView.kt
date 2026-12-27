@@ -4110,6 +4110,8 @@ class GameView(context: Context) : View(context) {
         var wb978 = 0            // v9.78 world boss id (0 = not a world boss)
         var shard994 = false     // v9.94 corrupted shard-carrier: will drop a shard, much stronger
         var shardAff994 = ""     // v9.94 its predetermined shard affinity
+        var guard996 = false     // v9.96 Shard Guardian of a fallen storm shard
+        var guardAff996 = ""    // v9.96 affinity of the shard it guards
         var styleCd994 = 3f      // v9.94 fighting-style ability cooldown
         var fxT994 = -9f         // v9.94 last monster signature (dedupe)
         var wbSpecCd978 = 6f; var wbMoveCd978 = 5f; var wbCycle978 = 0
@@ -5759,6 +5761,7 @@ class GameView(context: Context) : View(context) {
             }
             "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel", "tr_ack", "tr_done" -> tradeRecv(fromId, o)   // v9.39 ack ops
             "wb_alert" -> wbAlert978(o.optInt("id", 0), false)   // v9.78
+            "storm996" -> stormRecv996(o)   // v9.96 host rolled a Shardfall Storm
             "wb_heal" -> if (netHost()) wbAddHealPoints978(fromId, o.optDouble("pts", 0.0), o.optInt("amt", 0))
             "wb_heal_credit" -> if (netHost()) { val to = o.optString("to"); if (to == online.myId || remotes.containsKey(to)) wbAddHealPoints978(to, o.optDouble("pts", 0.0), o.optInt("amt", 0)) }   // v9.80 actual HP landed
             "wb_state" -> wbStateRecv980(o)   // v9.80 contribution sync / late join / host takeover
@@ -8671,11 +8674,11 @@ class GameView(context: Context) : View(context) {
     private fun lvOf(c: Crawler) = if (c.lvl > 0) c.lvl else c.type.level
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
-    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
+    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     /** v9.71: move speed grows per level (capped +60% past Lv5). */
-    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.shard994) Corrupted994.SPEED_MULT else 1f)
+    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
     /** v9.71: bite cooldown shrinks per level (attacks up to ~50% faster). */
-    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
+    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_BITE_CD_MULT else if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
     /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
      *  scales raw base damage via mlvDmg, so feeding it mdmg() scaled twice —
      *  quadratically — which is why high-level bosses/specials one-hit heroes. */
@@ -8687,11 +8690,11 @@ class GameView(context: Context) : View(context) {
     }
     private fun mlvDmg(raw: Int, c: Crawler): Int {
         val id = bossTuneId(c.type.name)   // v7.66: the bosses use the tier balance (v7.79: set-piece bosses borrow one)
-        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c) * (if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
+        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     }
     /** Your XP for a kill: with your own level (an older host's monster: the type's XP). */
     private fun killXp(c: Crawler) =
-        (if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)) * (if (c.shard994) Corrupted994.XP_MULT else 1)
+        (if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)) * (if (c.guard996) ShardfallStorm996.GUARD_XP_MULT else if (c.shard994) Corrupted994.XP_MULT else 1)
     /** The level of the hero nearest a spot (the host and guests in the arena). */
     private fun nearestHeroLevel(x: Float, y: Float): Int {
         var best = level
@@ -13680,6 +13683,249 @@ class GameView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
             canvas.drawText("WEAK", hx, hz - 64f, monsterLabelPaint)
         }
+    }
+
+    // ==================== v9.96 SHARDFALL STORM ====================
+    // Every 1-3 minutes in PvM/FFA arena the sky darkens for 3 seconds
+    // and 1-3 raw shards blast down; each is guarded by 3 formidable
+    // Shard Guardians. Host rolls sites + spawns guardians (mirrored);
+    // every player gets their own fallen shard, like other loot.
+    private class StormSite996(val x: Float, val y: Float, val affinity: String, val landAt: Float) {
+        var landed = false
+        var craterT = 0f
+    }
+    private var stormTimer996 = ShardfallStorm996.nextEvery()
+    private var stormDarkT996 = 0f          // seconds of darkness left (3 -> 0)
+    private var stormAge996 = 0f            // seconds since the sky darkened
+    private val stormSites996 = mutableListOf<StormSite996>()
+
+    private fun stormTick996(dt: Float) {
+        // Sites keep ageing (craters fade) whatever the mode/state.
+        val it996 = stormSites996.iterator()
+        while (it996.hasNext()) {
+            val s = it996.next()
+            if (s.landed) { s.craterT -= dt; if (s.craterT <= 0f) it996.remove() }
+        }
+        if (stormDarkT996 > 0f) {
+            stormDarkT996 -= dt
+            stormAge996 += dt
+            for (s in stormSites996) if (!s.landed && stormAge996 >= s.landAt) stormLand996(s)
+            if (stormDarkT996 <= 0f) stormDarkT996 = 0f
+            return
+        }
+        if (netMirror()) return   // guests only storm when the host says so
+        if (state != GameState.ARENA || (gameMode != GameMode.PVM && gameMode != GameMode.FFA)) return
+        stormTimer996 -= dt
+        if (stormTimer996 <= 0f) {
+            stormTimer996 = ShardfallStorm996.nextEvery()
+            stormStart996()
+        }
+    }
+
+    /** Host/solo: roll 1-3 blast sites near the hero, tell the room, darken. */
+    private fun stormStart996() {
+        val count = ShardfallStorm996.shardCount()
+        val sites = mutableListOf<StormSite996>()
+        var guard = 0
+        while (sites.size < count && guard++ < 300) {
+            val a = Random.nextFloat() * 6.2832f
+            val d = ShardfallStorm996.SITE_MIN_DIST + Random.nextFloat() *
+                (ShardfallStorm996.SITE_MAX_DIST - ShardfallStorm996.SITE_MIN_DIST)
+            val x = (hx + cos(a) * d).coerceIn(120f, ARENA_W - 120f)
+            val y = (hz + sin(a) * d).coerceIn(120f, ARENA_H - 120f)
+            if (solidAt(x, y) || scBlockedAt(x, y)) continue
+            if (sites.any { dist2(x, y, it.x, it.y) < ShardfallStorm996.SITE_SEPARATION * ShardfallStorm996.SITE_SEPARATION }) continue
+            sites.add(StormSite996(x, y, Shards925.roll().name, ShardfallStorm996.landAt(sites.size)))
+        }
+        if (sites.isEmpty()) return
+        if (netOnline() && remotes.isNotEmpty()) {
+            val arr = JSONArray()
+            for (s in sites) arr.put(JSONArray().put(s.x.roundToInt()).put(s.y.roundToInt()).put(s.affinity))
+            gmSend(JSONObject().put("op", "storm996").put("sites", arr))
+        }
+        stormBegin996(sites)
+    }
+
+    /** Guest: the host's storm — same sky, same sites, own fallen shards. */
+    private fun stormRecv996(o: JSONObject) {
+        if (!netMirror()) return
+        val arr = o.optJSONArray("sites") ?: return
+        val sites = mutableListOf<StormSite996>()
+        for (i in 0 until min(arr.length(), ShardfallStorm996.MAX_SHARDS)) {
+            val e = arr.optJSONArray(i) ?: continue
+            val aff = e.optString(2, "")
+            if (Shards925.byName(aff) == null) continue
+            sites.add(StormSite996(e.optInt(0).toFloat(), e.optInt(1).toFloat(), aff, ShardfallStorm996.landAt(sites.size)))
+        }
+        if (sites.isNotEmpty()) stormBegin996(sites)
+    }
+
+    private fun stormBegin996(sites: List<StormSite996>) {
+        stormSites996.clear()
+        stormSites996.addAll(sites)
+        stormDarkT996 = ShardfallStorm996.DARK_SECONDS
+        stormAge996 = 0f
+        addChat("⚡ SHARDFALL STORM! The sky darkens — " + sites.size +
+            (if (sites.size == 1) " shard is" else " shards are") +
+            " falling! Each will be guarded by " + ShardfallStorm996.GUARDIANS_PER_SHARD + " Shard Guardians!", Color.rgb(0xC0, 0x7B, 0xFF))
+        sound.play("thunder", 1f, 0.6f); sound.play("howl", 0.7f, 0.7f)
+    }
+
+    /** A shard blasts down: crater, your own ground shard, and (host) its guardians. */
+    private fun stormLand996(s: StormSite996) {
+        s.landed = true
+        s.craterT = ShardfallStorm996.CRATER_SECONDS
+        val aff = Shards925.byName(s.affinity) ?: return
+        groundShards.add(GroundShard(s.x, s.y, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f, true))
+        while (groundShards.size > Shards925.GROUND_MAX) groundShards.removeAt(0)
+        spawnBurst(s.x, s.y, aff.color, 42, 520f, 8f, 0.9f)
+        spawnBurst(s.x, s.y, Color.WHITE, 18, 340f, 6f, 0.6f)
+        spawnRing(s.x, s.y, aff.color, 300f, 1f)
+        spawnRing(s.x, s.y, Color.WHITE, 170f, 0.7f)
+        floatTexts.add(FloatText(s.x, s.y - 110f, aff.name.uppercase() + " SHARD FALLEN!", 2.2f, aff.color, true))
+        if (dist2(s.x, s.y, hx, hz) < 1400f * 1400f) shakeT = max(shakeT, 0.45f)
+        sound.play("thunder", 1f, 0.8f)
+        addChat("◆ A raw " + aff.name + " shard blasts into the ground — 3 Shard Guardians rise around it!", aff.color)
+        if (netMirror()) return   // guardians are the host's; they mirror over
+        val lv = medianHeroLevel() + ShardfallStorm996.GUARD_LEVEL_BONUS
+        for (k in 0 until ShardfallStorm996.GUARDIANS_PER_SHARD) {
+            val type = runCatching { MonsterType.valueOf(ShardfallStorm996.GUARD_TYPES[k % ShardfallStorm996.GUARD_TYPES.size]) }.getOrNull() ?: continue
+            val a = k * 2.094f + Random.nextFloat() * 0.5f
+            val gx = (s.x + cos(a) * 150f).coerceIn(60f, ARENA_W - 60f)
+            val gy = (s.y + sin(a) * 150f).coerceIn(60f, ARENA_H - 60f)
+            val c = spawnCrawler(type, gx, gy, lv)
+            c.x = gx; c.y = gy; c.spawnX = gx; c.spawnY = gy; c.wanderX = gx; c.wanderY = gy
+            val (wx, wy) = pushOutWalls(c.x, c.y, CRAWLER_R); c.x = wx; c.y = wy
+            c.shard994 = false; c.shardAff994 = ""   // guardians guard the shard; they don't carry one
+            c.guard996 = true; c.guardAff996 = aff.name; c.b65Add = true
+            applyMonLevel(c, lv)
+            c.hpMax = max(1, (c.hpMax * ShardfallStorm996.GUARD_HP_MULT).toInt()); c.hp = c.hpMax
+            c.aggroed = true
+            spawnBurst(c.x, c.y - 20f, aff.color, 20, 320f)
+            spawnRing(c.x, c.y, aff.color, 150f)
+        }
+    }
+
+    /** World-space storm art: telegraph rings, falling crystals, blast craters. */
+    private fun drawStorm996(canvas: Canvas) {
+        for (s in stormSites996) {
+            val aff = Shards925.byName(s.affinity) ?: continue
+            val col = aff.color
+            if (!s.landed) {
+                val p = (stormAge996 / s.landAt).coerceIn(0f, 1f)
+                // Telegraph: pulsing target rings + shrinking inner ring.
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 5f
+                paint.color = Color.argb((150 + 90 * sin(time * 10f)).toInt().coerceIn(40, 240), Color.red(col), Color.green(col), Color.blue(col))
+                canvas.drawCircle(s.x, s.y, 120f, paint)
+                paint.strokeWidth = 3f; paint.color = Color.argb(200, 255, 255, 255)
+                canvas.drawCircle(s.x, s.y, 120f * (1f - p) + 18f, paint)
+                // Light beam down the fall line.
+                paint.strokeWidth = 10f
+                paint.color = Color.argb((70 + 120 * p).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                canvas.drawLine(s.x + 130f, s.y - 760f, s.x, s.y, paint)
+                // Falling crystal with a long glowing trail.
+                val fx = s.x + 130f * (1f - p)
+                val fy = s.y - 760f * (1f - p) * (1f - p)
+                paint.strokeCap = Paint.Cap.ROUND
+                for (tI in 1..6) {
+                    val tp = (p - tI * 0.035f).coerceAtLeast(0f)
+                    val tx = s.x + 130f * (1f - tp); val ty = s.y - 760f * (1f - tp) * (1f - tp)
+                    paint.strokeWidth = 16f - tI * 2f
+                    paint.color = Color.argb(150 - tI * 20, Color.red(col), Color.green(col), Color.blue(col))
+                    canvas.drawLine(fx, fy, tx, ty, paint)
+                }
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(110, Color.red(col), Color.green(col), Color.blue(col))
+                canvas.drawCircle(fx, fy, 52f, paint)
+                val cp = Path()
+                cp.moveTo(fx, fy - 44f); cp.lineTo(fx + 20f, fy - 6f); cp.lineTo(fx + 10f, fy + 34f)
+                cp.lineTo(fx - 10f, fy + 34f); cp.lineTo(fx - 20f, fy - 6f); cp.close()
+                paint.color = col; canvas.drawPath(cp, paint)
+                val core = Path()
+                core.moveTo(fx, fy - 26f); core.lineTo(fx + 9f, fy - 2f); core.lineTo(fx, fy + 18f); core.lineTo(fx - 9f, fy - 2f); core.close()
+                paint.color = Color.argb(235, 255, 255, 255); canvas.drawPath(core, paint)
+            } else {
+                val fade = (s.craterT / ShardfallStorm996.CRATER_SECONDS).coerceIn(0f, 1f)
+                // Blast crater: scorched ellipse, glowing cracks, light pillar.
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb((150 * fade).toInt(), 0x12, 0x0A, 0x1E)
+                canvas.drawOval(RectF(s.x - 130f, s.y - 52f, s.x + 130f, s.y + 52f), paint)
+                paint.color = Color.argb((70 * fade).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                canvas.drawOval(RectF(s.x - 92f, s.y - 36f, s.x + 92f, s.y + 36f), paint)
+                paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+                for (k in 0..7) {
+                    val a = k * 0.785f + s.x * 0.01f
+                    val len = 70f + ((k * 37) % 50)
+                    paint.strokeWidth = 4f
+                    paint.color = Color.argb((190 * fade).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                    canvas.drawLine(s.x + cos(a) * 22f, s.y + sin(a) * 10f, s.x + cos(a) * len, s.y + sin(a) * len * 0.42f, paint)
+                }
+                val pillarA = (90f * fade * (0.7f + 0.3f * sin(time * 3f + s.x))).toInt().coerceIn(0, 160)
+                paint.style = Paint.Style.FILL
+                paint.shader = LinearGradient(s.x, s.y - 420f, s.x, s.y,
+                    Color.argb(0, Color.red(col), Color.green(col), Color.blue(col)),
+                    Color.argb(pillarA, Color.red(col), Color.green(col), Color.blue(col)), Shader.TileMode.CLAMP)
+                canvas.drawRect(s.x - 26f, s.y - 420f, s.x + 26f, s.y, paint)
+                paint.shader = null
+                // Orbiting embers over the crater.
+                for (k in 0..5) {
+                    val a = time * 1.8f + k * 1.047f + s.y * 0.01f
+                    paint.color = Color.argb((200 * fade).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                    canvas.drawCircle(s.x + cos(a) * 74f, s.y - 26f + sin(a * 2f) * 22f, 4.5f, paint)
+                }
+            }
+        }
+        paint.style = Paint.Style.FILL; paint.alpha = 255; paint.shader = null
+    }
+
+    /** Screen-space: the darkened sky, shard rain, lightning, banner. */
+    private fun drawStormSky996(canvas: Canvas, w: Float, h: Float) {
+        if (stormDarkT996 <= 0f) return
+        val p = stormAge996 / ShardfallStorm996.DARK_SECONDS
+        val env = min(1f, min(stormAge996 / 0.45f, stormDarkT996 / 0.7f)).coerceIn(0f, 1f)
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(0f, 0f, 0f, h,
+            Color.argb((205 * env).toInt(), 0x08, 0x04, 0x18),
+            Color.argb((150 * env).toInt(), 0x1E, 0x0A, 0x38), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        // Violet shard-rain streaks slanting down.
+        paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+        for (i in 0 until 90) {
+            val seed = i * 2654435761L
+            val rx = ((seed % 1000L) / 1000f) * (w + 240f) - 120f
+            val speed = 900f + (seed % 700L).toFloat()
+            val ry = ((seed % 997L) / 997f * h + time * speed) % (h + 160f) - 80f
+            val len = 34f + (seed % 46L).toFloat()
+            paint.strokeWidth = if (i % 5 == 0) 3.5f else 2f
+            paint.color = if (i % 4 == 0) Color.argb((190 * env).toInt(), 0xC0, 0x7B, 0xFF)
+                else Color.argb((130 * env).toInt(), 0x8A, 0x6B, 0xE0)
+            canvas.drawLine(rx, ry, rx - len * 0.28f, ry + len, paint)
+        }
+        // Lightning flash near each blast.
+        val flash = stormSites996.any { !it.landed && abs(stormAge996 - it.landAt) < 0.09f } ||
+            (sin(time * 23f) > 0.985f)
+        if (flash) {
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb((70 * env).toInt(), 0xE8, 0xDC, 0xFF)
+            canvas.drawRect(0f, 0f, w, h, paint)
+        }
+        // Banner.
+        val ba = (env * 255f).toInt().coerceIn(0, 255)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb((170 * env).toInt(), 0x14, 0x08, 0x2A)
+        canvas.drawRoundRect(RectF(w / 2f - 330f, 64f, w / 2f + 330f, 138f), 18f, 18f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
+        paint.color = Color.argb(ba, 0xC0, 0x7B, 0xFF)
+        canvas.drawRoundRect(RectF(w / 2f - 330f, 64f, w / 2f + 330f, 138f), 18f, 18f, paint)
+        paint.style = Paint.Style.FILL
+        val oldSize = monsterLabelPaint.textSize
+        monsterLabelPaint.textSize = 40f
+        monsterLabelPaint.color = Color.argb(ba, 0xE8, 0xDC, 0xFF)
+        canvas.drawText("⚡ SHARDFALL STORM ⚡", w / 2f, 114f, monsterLabelPaint)
+        monsterLabelPaint.textSize = oldSize
+        paint.alpha = 255
     }
 
     // ==================== v9.78 WORLD BOSSES ====================
@@ -27106,7 +27352,7 @@ class GameView(context: Context) : View(context) {
 
     /** A monster's attack bonus; a hexed one fights worse. */
     private fun monAtk(c: Crawler) =
-        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) + (if (c.shard994) Corrupted994.ATK_BONUS else 0) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
+        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) + (if (c.guard996) ShardfallStorm996.GUARD_ATK_BONUS else if (c.shard994) Corrupted994.ATK_BONUS else 0) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
 
     /** The curse bolt arrives: the hex lands on the target
      *  (or the nearest monster if it died on the way),
@@ -29406,7 +29652,7 @@ class GameView(context: Context) : View(context) {
         val l = lvOf(c)
         val boss = isAnyBoss(c.type.name)
         val caster = c.type.attackBonus >= 5 && c.type.speed <= 140f
-        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0) + (if (c.shard994) Corrupted994.WIS_BONUS else 0)).coerceIn(10, 32)
+        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0) + (if (c.guard996) ShardfallStorm996.GUARD_WIS_BONUS else if (c.shard994) Corrupted994.WIS_BONUS else 0)).coerceIn(10, 32)
     }
     private val SPELL_ACC_BASE = 2
     private val SKILL_ACC_BASE = 3
@@ -29429,7 +29675,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun crawlerAc(c: Crawler): Int =
-        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod + (if (c.shard994) Corrupted994.AC_BONUS else 0) - (if (c.sunderT > 0f) c.sunderAc else 0)
+        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod + (if (c.guard996) ShardfallStorm996.GUARD_AC_BONUS else if (c.shard994) Corrupted994.AC_BONUS else 0) - (if (c.sunderT > 0f) c.sunderAc else 0)
 
     private fun rollAttack(w: Weapon, targetAc: Int, dis: Boolean = false, dmgScale: Float = 1f, statScale: Float = 1f): Pair<Int, Boolean>? {
         val statModValue = when {
@@ -29603,7 +29849,7 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v9.71: toughness grows per level — damage taken cut up to 40%.
-        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
+        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
         // v9.92 warping traits: your damage grows, Claimed+ drink a little of it back.
         if (!ally && totalDmg > 0 && corruption992 >= 5) {
             totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
@@ -29702,7 +29948,7 @@ class GameView(context: Context) : View(context) {
             // Level 1–2 (Customs, Ghoul, Rat) 2–4,
             // level 3 (Shard Crawlers and hounds) 4–7.
             // Walk over the pile to pick it up.
-            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.shard994) Corrupted994.COIN_MULT else 1)
+            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
             coinPiles.add(CoinPile(c.x, c.y, drop + c.stolen))
             // v7.28: and a rune, just beside the coins.
             dropRune(c.x + 36f, c.y + 10f)
@@ -31015,6 +31261,7 @@ class GameView(context: Context) : View(context) {
         questTick987(dt)   // v9.87 quest expiry + explore tracking
         petTick988(dt)   // v9.88 companion follow / fight / heal
         corruptTick992(dt)   // v9.92 hoarding / whispers / Hollow hunt
+        stormTick996(dt)   // v9.96 Shardfall Storm
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
@@ -35757,6 +36004,7 @@ class GameView(context: Context) : View(context) {
         netDrawObjects(canvas, 2)
         drawV741Air(canvas)
         drawSwing(canvas)
+        drawStorm996(canvas)   // v9.96 falling shards, blast craters
         drawFloatTexts(canvas)
         canvas.restore()
         // Moonlight: a cool, even night light over the
@@ -35778,6 +36026,7 @@ class GameView(context: Context) : View(context) {
             paint.color = Color.argb(150, 0, 0, 0)
             canvas.drawRect(0f, 0f, w, h, paint)
         }
+        drawStormSky996(canvas, w, h)   // v9.96 darkened sky, shard rain, banner
         // HUD (screen space).
         // v7.88: the "MMO RPG VORTEX  vX" title in the top-left corner is gone (the player asked for it).
         drawBossBar(canvas, w, h)   // v7.57
@@ -36945,6 +37194,27 @@ class GameView(context: Context) : View(context) {
             paint.color = affC; canvas.drawPath(shardPath, paint)
             paint.color = Color.argb(220, 255, 255, 255); canvas.drawCircle(sx, sy - 4f, 3f, paint)
         }
+        if (c.guard996) {   // v9.96 Shard Guardian: affinity aura, twin rings, orbiting crystals
+            val gp = 0.7f + sin(time * 6f + c.weavePhase) * 0.3f
+            val gAff = Shards925.byName(c.guardAff996)
+            val gCol = gAff?.color ?: Color.rgb(0xC0, 0x7B, 0xFF)
+            paint.color = Color.argb((70 * gp).toInt(), Color.red(gCol), Color.green(gCol), Color.blue(gCol))
+            canvas.drawCircle(c.x, c.y, CRAWLER_R + 42f + sin(time * 6f + c.weavePhase) * 7f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 5f; paint.color = Color.argb((220 * gp).toInt(), Color.red(gCol), Color.green(gCol), Color.blue(gCol))
+            canvas.drawCircle(c.x, c.y, CRAWLER_R + 26f, paint)
+            paint.strokeWidth = 2.5f; paint.color = Color.argb((160 * gp).toInt(), 255, 255, 255)
+            canvas.drawCircle(c.x, c.y, CRAWLER_R + 36f, paint)
+            paint.style = Paint.Style.FILL
+            for (k in 0..2) {
+                val ga = time * 3.2f + c.weavePhase + k * 2.094f
+                val gx2 = c.x + cos(ga) * (CRAWLER_R + 34f); val gy2 = c.y - 30f + sin(ga) * 18f
+                val gp2 = Path()
+                gp2.moveTo(gx2, gy2 - 15f); gp2.lineTo(gx2 + 8f, gy2); gp2.lineTo(gx2, gy2 + 15f); gp2.lineTo(gx2 - 8f, gy2); gp2.close()
+                paint.color = gCol; canvas.drawPath(gp2, paint)
+                paint.color = Color.argb(230, 255, 255, 255); canvas.drawCircle(gx2, gy2 - 3f, 2.5f, paint)
+            }
+        }
         // Shadow: it stands on the floor.
         paint.color = Color.argb(90, 0, 0, 0)
         canvas.drawOval(RectF(c.x - 26f, c.y + 14f, c.x + 26f, c.y + 30f), paint)
@@ -37910,12 +38180,12 @@ class GameView(context: Context) : View(context) {
         }
         canvas.restore()
         // Name and HP bar when hurt (the Lich has its big bar at the top).
-        if (c.type != MonsterType.LICH && (c.hp < mhp(c) || c.shard994)) {
+        if (c.type != MonsterType.LICH && (c.hp < mhp(c) || c.shard994 || c.guard996)) {
             val up = (Med783.scale(c.type.name) - 1f) * 40f   // v7.83 medium monsters are taller
-            canvas.drawText(if (c.shard994) "☠ CORRUPTED " + c.type.label else if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.name ?: c.type.label else if (isBoss765(c.type) || isAnyBoss(c.type.name)) c.type.label else c.type.label + " · " + Styles994.NAMES[style994(c)], c.x, c.y - 56f - up, monsterLabelPaint)
+            canvas.drawText(if (c.guard996) "◆ SHARD GUARDIAN" else if (c.shard994) "☠ CORRUPTED " + c.type.label else if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.name ?: c.type.label else if (isBoss765(c.type) || isAnyBoss(c.type.name)) c.type.label else c.type.label + " · " + Styles994.NAMES[style994(c)], c.x, c.y - 56f - up, monsterLabelPaint)
             paint.color = Color.rgb(0x1A, 0x1A, 0x1A)
             canvas.drawRect(c.x - 22f, c.y - 48f - up, c.x + 22f, c.y - 42f - up, paint)
-            paint.color = if (c.shard994) Color.rgb(0xA0, 0x4B, 0xFF) else Color.rgb(0xE0, 0x40, 0x40)
+            paint.color = if (c.guard996) (Shards925.byName(c.guardAff996)?.color ?: Color.rgb(0xC0, 0x7B, 0xFF)) else if (c.shard994) Color.rgb(0xA0, 0x4B, 0xFF) else Color.rgb(0xE0, 0x40, 0x40)
             canvas.drawRect(c.x - 22f, c.y - 48f - up, c.x - 22f + 44f * c.hp / mhp(c), c.y - 42f - up, paint)
         }
         drawMonLv(canvas, c)   // v7.58
@@ -41445,6 +41715,8 @@ class GameView(context: Context) : View(context) {
         val mx = fx?.optInt("mx", 0) ?: 0
         if (mx > 0) c.hpMax = mx
         c.wb978 = fx?.optInt("wb", 0) ?: 0   // v9.78
+        val gd996 = fx?.optString("gd", "") ?: ""   // v9.96
+        c.guard996 = gd996.isNotEmpty(); if (c.guard996) c.guardAff996 = gd996
     }
 
     // ==================== v7.50 shared battles ====================
@@ -41574,6 +41846,7 @@ class GameView(context: Context) : View(context) {
             if (c.b65Stag > 0f) put("sg", (c.b65Stag * 10f).roundToInt())
             if (c.hpMax > 0 && isAnyBoss(c.type.name)) put("mx", c.hpMax)   // v7.58: others send it in "n"
             if (c.wb978 > 0) put("wb", c.wb978)   // v9.78 world boss identity for guests
+            if (c.guard996) put("gd", c.guardAff996)   // v9.96 Shard Guardian + affinity
             // v7.68 kit marks (Hunter's Mark, Judgment, Savage Roar, Dirge, bleeds) for every phone.
             if (c.kVulnT > 0.05f || c.kWeakT > 0.05f || c.kDotT > 0.05f || c.netVisK > 0.05f) {
                 if (o == null) o = JSONObject()
@@ -42056,7 +42329,7 @@ class GameView(context: Context) : View(context) {
         if (killerMine938 && weaponKill938) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }
         if (killerMine938) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
             if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
-        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.shard994) Corrupted994.COIN_MULT else 1)
+        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_COIN_MULT else if (c.shard994) Corrupted994.COIN_MULT else 1)
         val stolen938 = if (e.length() > 5) e.optInt(5).coerceAtLeast(0) else c.stolen.coerceAtLeast(0)   // v9.38: stolen coins come back in the pile, like the host's
         coinPiles.add(CoinPile(c.x, c.y, drop + stolen938))
         dropRune(c.x + 36f, c.y + 10f)

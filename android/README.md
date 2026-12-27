@@ -1852,3 +1852,17 @@ level, enchantments, set and shop cost exactly, and the vault persists
 with the character. Stored shards are not carried, so they do not feed
 the hoarding Corruption roll; taking your own shard back out is not
 gathering and never rolls Corruption.
+
+## v9.96 — Shardfall Storm
+Every 1-3 minutes in PvM/FFA arena the sky darkens for 3 seconds —
+violet shard-rain, lightning, a SHARDFALL STORM banner — and 1-3 raw
+shards blast down onto the map near you, each with a telegraph ring,
+a falling crystal with a glowing trail, and a blast crater with
+glowing cracks and a light pillar. Each fallen shard is guarded by
+3 formidable Shard Guardians (Obsidian Golem, Gargoyle, Crystal
+Crawler at your level +3: HP x4, damage x1.6, +4 attack/AC, takes
+25% less damage, triple XP/coins) wearing an affinity aura with
+orbiting crystals and a ◆ SHARD GUARDIAN name. Online the host rolls
+the storm and spawns the guardians (mirrored to guests); every player
+gets their own fallen shard to pick up, and gathering it rolls
+Corruption like a boss shard.
