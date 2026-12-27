@@ -78,12 +78,16 @@ object RuneForgeRules {
     /** v7.70: the forge's "+1" never takes a slot past this, on any rune. Better slots have to be found. */
     const val FORGE_MAX = 5
     fun tierOf(total: Int, mythic: Boolean): Int = if (mythic) T_MYTHIC else TIER_MIN.indices.last { total >= TIER_MIN[it] || it == 0 }
-    /** v7.70: +1 per 4 levels up to +5 at Lv16 (as before), then +1 per 8 levels: +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56. */
+    /** v7.70: +1 per 4 levels up to +5 at Lv16 (as before), then +1 per 8 levels: +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56.
+     *  v10.02: this only gates forging UP TO +5; past +5 the forge has no limit (see raiseCost). */
     fun baseMaxBonus(level: Int): Int = if (level < 16) (1 + level / 4).coerceAtLeast(1) else min(MAX_BONUS, 5 + (level - 16) / 8)
     /** The highest bonus a slot can have by rolling (drops, fusion, Mythics): Mythic slots go 2 higher, to +12. */
     fun maxBonus(level: Int, mythic: Boolean) = if (mythic) min(MYTHIC_MAX_BONUS, baseMaxBonus(level) + 2) else baseMaxBonus(level)
-    /** v7.70: how far the forge's "+1" may raise a slot at this level: never past FORGE_MAX (+5), Mythics included. */
+    /** How far the forge's "+1" may raise a slot at this level on the way to +5.
+     *  v10.02: a slot already at +5 or higher can always be forged further — no limit. */
     fun forgeMax(level: Int, mythic: Boolean) = min(FORGE_MAX, maxBonus(level, mythic))
+    /** v10.02: can this slot be forged +1? Up to +5 needs the hero-level limit; past +5, always. */
+    fun canForgeRaise(level: Int, mythic: Boolean, bonus: Int) = bonus >= FORGE_MAX || bonus < forgeMax(level, mythic)
     /** Bonus points above +5 on a rune (they raise its sell price and salvage dust). */
     fun overFive(bonuses: List<Int>) = bonuses.sumOf { max(0, it - FORGE_MAX) }
     const val SELL_PER_OVER = 40
@@ -119,11 +123,24 @@ object RuneForgeRules {
     val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200)
     /** Rerolling one slot's ability, by tier. */
     val REROLL_COST = intArrayOf(4, 8, 16, 35, 80, 150)
-    /** Raising one slot by 1: 3 x the new bonus x (tier + 1). Always more than salvaging gives back. */
-    fun raiseCost(tier: Int, newBonus: Int) = 3 * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
+    /** Raising one slot by 1, in Rune Dust.
+     *  Up to +5: 3 x the new bonus x (tier + 1), as before.
+     *  v10.02: past +5 there is NO limit, but it gets really expensive —
+     *  100 x (tier + 1) dust to reach +6, doubling every step after:
+     *  Legendary +6 = 500, +7 = 1,000, +8 = 2,000, +9 = 4,000,
+     *  +10 = 8,000, +11 = 16,000, +12 = 32,000, +13 = 64,000,
+     *  +14 = 128,000, +15 = 256,000, +16 = 512,000, and so on.
+     *  Mythic is 6/5 of that (+6 = 600, +10 = 9,600, +15 = 307,200);
+     *  Common is 1/5 (+6 = 100, +10 = 1,600, +15 = 51,200). */
+    fun raiseCost(tier: Int, newBonus: Int): Long {
+        if (newBonus <= FORGE_MAX) return 3L * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
+        var cost = 100L * (tier.coerceIn(0, T_MYTHIC) + 1)
+        repeat(min(newBonus - FORGE_MAX - 1, 40)) { cost *= 2L }
+        return cost
+    }
     fun salvage(tier: Int) = DUST_SALVAGE[tier.coerceIn(0, T_MYTHIC)]
     fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_MYTHIC)]
-    const val DUST_MAX = 999_999
+    const val DUST_MAX = 99_999_999   // v10.02: raised so past-+5 forging is not capped by the dust wallet
 
     /** Fusing three runes of one tier gives one of the next; three Legendaries give a top Legendary
      *  (total 13+ when the level allows) and a small chance of a Mythic. Mythics can't be fused. */

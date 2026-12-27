@@ -404,7 +404,8 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
                     else "$label Rune: " + groups.values.joinToString(", ") { g -> "${g[0].abilityName} +${g.sumOf { it.bonus }}" + (if (g.size > 1) " (x${g.size})" else "") }
                 }
                 else "$label Rune: " + slots.joinToString(", ") { "${it.abilityName} +${it.bonus}" }
-            return if (isMythic) "Mythic $base" else base
+            // v10.02: a 6-slot rune is a God rune.
+            return if (slots.size >= 6) "God $base" else if (isMythic) "Mythic $base" else base
         }
 
     /** Saved as id:KIND:S0.3-K1.2-W4.1 (S = spell, K = skill,
@@ -534,13 +535,14 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
 object RuneRules {
     const val DROP_CHANCE = 0.0666f  // 6.66% per kill (v7.29; was 100%)
     // v8.70: 4 slots super rare (about 1 in 200), 5 slots mega rare (about 1 in 1,000).
-    val SLOT_WEIGHTS = intArrayOf(7000, 2500, 500, 50, 10)
+    // v10.02: 6 slots = a God rune, about 1 in 5,000 (2 in 10,062).
+    val SLOT_WEIGHTS = intArrayOf(7000, 2500, 500, 50, 10, 2)
     /** v7.70: +1..+5 as before (x10), then +6..+10 each about half as rare as the one below (about 4% of slots at Lv56+). */
     val BONUS_WEIGHTS = intArrayOf(500, 250, 130, 80, 40, 22, 12, 6, 3, 1)
     /** v7.40: the kind of a drop, in RuneKind order
      *  (SPELL, SKILL, COMBO, WEAPON), as percentages. */
     val KIND_WEIGHTS = RuneForgeRules.KIND_WEIGHTS   // v7.69: 7 kinds
-    const val MAX_SLOTS = 5   // v8.70: was 3
+    const val MAX_SLOTS = 6   // v10.02: 6 = God rune (v8.70: was 5, before that 3)
     const val MAX_BONUS = RuneForgeRules.MAX_BONUS   // v7.70: 10 (was 5)
     const val LEVELS_PER_BONUS = 4
     /** Seconds a dropped rune lies on the ground. */
@@ -4153,7 +4155,7 @@ class GameView(context: Context) : View(context) {
      *  pop up in combat. Important alerts and rewards still show:
      *  boss/world-boss/wave/match/vote, quest complete, mastery,
      *  legendary/mythic, Corruption stage/trait/hunt, death saves,
-     *  shard fallen, pickups and mixed-case feedback. Applied at
+     *  shard fallen and mixed-case feedback. Applied at
      *  draw time (covers direct adds), in netText (not sent), and
      *  on receipt from older clients. */
     private fun combatPopupSpam1000(text: String): Boolean {
@@ -5108,7 +5110,6 @@ class GameView(context: Context) : View(context) {
         // death pile pickup
         if (deathPileOn && !dead && state == GameState.ARENA && dist2(hx, hz, deathPileX, deathPileY) < 46f * 46f) {
             coins += deathPileAmt
-            netText(FloatText(hx, hz - 60f, "+" + deathPileAmt + " coins recovered", 1.6f, Color.rgb(0xF2, 0xCC, 0x33), true))
             deathPileOn = false; deathPileAmt = 0
             sound.play("coin")
             saveGear()
@@ -6826,14 +6827,12 @@ class GameView(context: Context) : View(context) {
                 full = true
                 val v = max(1, PotionAlchemyRules.sellValue(id))
                 coins += v
-                netText(FloatText(c.x, c.y - 70f, "Potion bag full · +" + v + "c", 1.3f, Color.rgb(0xF2, 0xCC, 0x33), true))
                 continue
             }
             pbAdd(id, 1)
             val col = pb847Color(id)
-            netText(FloatText(c.x, c.y - 70f, "+ " + PotionAlchemyRules.label(id), 1.5f, col, true))
             spawnBurst(c.x, c.y, col, 10, 160f)
-            // v10.00: float text shows the find; no chat line per potion.
+            // v10.02: no on-screen text for pickups; burst only.
         }
         if (full) saveGear()   // v9.40 coins from converted drops
         pbSave(); savePotions()
@@ -7489,6 +7488,15 @@ class GameView(context: Context) : View(context) {
     private fun runeNormal852() = runeMode == 0
 
     /** Faceted glowing rune stone with a sigil for the rune kind. [size] is the stone width. */
+    /** v10.02: 4- and 5-slot runes are golden; a 6-slot God rune
+     *  is radiant violet, whatever their tier/kind. */
+    private fun runeGolden1002(r: Rune) = r.slots.size in 4..5
+    private fun runeGod1002(r: Rune) = r.slots.size >= 6
+    private fun runeColor1002(r: Rune) = when {
+        runeGod1002(r) -> Color.rgb(0xC8, 0x6B, 0xFF)
+        runeGolden1002(r) -> Color.rgb(0xFF, 0xC8, 0x2E)
+        else -> r.tier.color
+    }
     private fun drawRuneStone(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int, tier: Int, kind: Int, tierColor: Int = color) {
         val u = size / 80f
         fun al(c: Int, a: Int) = (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
@@ -7590,7 +7598,8 @@ class GameView(context: Context) : View(context) {
         paint.style = svS; paint.strokeWidth = svW; paint.color = svC
     }
     private fun drawRuneStoneFor(canvas: Canvas, cx: Float, cy: Float, size: Float, r: Rune) =
-        drawRuneStone(canvas, cx, cy, size, r.kind.color, r.tier.ordinal, r.kind.ordinal, r.tier.color)
+        if (runeGolden1002(r) || runeGod1002(r)) drawRuneStone(canvas, cx, cy, size, runeColor1002(r), max(r.tier.ordinal, 4), r.kind.ordinal, runeColor1002(r))
+        else drawRuneStone(canvas, cx, cy, size, r.kind.color, r.tier.ordinal, r.kind.ordinal, runeColor1002(r))
 
     // layout
     private fun runeSockTop852() = statsPanelRect().top + 208f
@@ -7643,7 +7652,7 @@ class GameView(context: Context) : View(context) {
             val r = runeSockRect852(sl)
             val locked = level < RuneForgeRules.slotUnlock(sl)
             val rune = runeInSlot(sl)
-            MenuUiArt.drawRowCard(canvas, r, 14f, if (rune != null) rune.tier.color else if (locked) MenuUiArt.SLATE_RIM_DIM else gold, rune != null)
+            MenuUiArt.drawRowCard(canvas, r, 14f, if (rune != null) runeColor1002(rune) else if (locked) MenuUiArt.SLATE_RIM_DIM else gold, rune != null)
             hintPaint.textAlign = Paint.Align.CENTER
             hintPaint.textSize = 12f; hintPaint.color = if (locked) Color.argb(120, 220, 220, 230) else MenuUiArt.GOLD_BRIGHT
             var lab = runeSlotLabel(sl)
@@ -7666,7 +7675,7 @@ class GameView(context: Context) : View(context) {
             } else {
                 drawRuneStoneFor(canvas, r.centerX(), r.centerY() + 2f, 60f, rune)
                 pb847Pill(canvas, RectF(r.left + 4f, r.bottom - 24f, r.right - 4f, r.bottom - 4f), rune.tier.label.uppercase() + " +" + rune.totalBonus,
-                    Color.rgb(0x12, 0x10, 0x1C), rune.tier.color, rune.tier.color, 12f)
+                    Color.rgb(0x12, 0x10, 0x1C), runeColor1002(rune), runeColor1002(rune), 12f)
             }
         }
         // action bar
@@ -7710,12 +7719,12 @@ class GameView(context: Context) : View(context) {
 
     private fun drawRuneCard852(canvas: Canvas, r: RectF, rune: Rune) {
         val on = isRuneEquipped(rune)
-        MenuUiArt.drawRowCard(canvas, r, 18f, if (on) MenuUiArt.GOLD_BRIGHT else rune.tier.color, on)
+        MenuUiArt.drawRowCard(canvas, r, 18f, if (on) MenuUiArt.GOLD_BRIGHT else runeColor1002(rune), on)
         drawRuneStoneFor(canvas, r.left + 56f, r.centerY(), 80f, rune)
         val tx = r.left + 108f
         val rightZone = r.right - runeActionsZone(r) - 12f
         hintPaint.textAlign = Paint.Align.LEFT
-        hintPaint.textSize = 25f; hintPaint.color = rune.tier.color
+        hintPaint.textSize = 25f; hintPaint.color = runeColor1002(rune)
         var name = rune.name
         val maxW = rightZone - tx - 250f
         while (name.length > 4 && hintPaint.measureText(name) > max(120f, maxW)) name = name.dropLast(1)
@@ -7730,7 +7739,7 @@ class GameView(context: Context) : View(context) {
             bx += bw + 6f
             hintPaint.textAlign = Paint.Align.LEFT
         }
-        badge(rune.tier.label.uppercase(), rune.tier.color)
+        badge(rune.tier.label.uppercase(), runeColor1002(rune))
         badge(rune.kind.label.uppercase(), rune.kind.color)
         if (on) badge("EQUIPPED", MenuUiArt.EMERALD)
         hintPaint.textSize = 18f; hintPaint.color = Color.argb(225, 225, 225, 235)
@@ -15658,7 +15667,7 @@ class GameView(context: Context) : View(context) {
                     out.add(VaultRow995(Vault995.RUNE, r.id.toString(), r.serialize(), r.name,
                         r.tier.label + " " + r.kind.label + " rune · " + r.slots.size +
                             (if (r.slots.size == 1) " slot" else " slots") + " · +" + r.totalBonus + " total",
-                        r.tier.color, 1, blocked))
+                        runeColor1002(r), 1, blocked))
                 }
             }
             if (wanted(Vault995.SCROLL)) {
@@ -15715,7 +15724,7 @@ class GameView(context: Context) : View(context) {
                     out.add(VaultRow995(Vault995.RUNE, e.payload, e.payload, r.name,
                         r.tier.label + " " + r.kind.label + " rune · " + r.slots.size +
                             (if (r.slots.size == 1) " slot" else " slots") + " · +" + r.totalBonus + " total",
-                        r.tier.color, 1,
+                        runeColor1002(r), 1,
                         if (runes.size >= RuneRules.BAG_MAX) "BAG FULL" else ""))
                 }
             }
@@ -16706,17 +16715,13 @@ class GameView(context: Context) : View(context) {
     private fun pickUpScroll(g: GroundScroll) {
         val (id, r) = EnchantRules.parse(g.ench) ?: return
         val d = EnchantRules.byId(id) ?: return
-        val msg: String
         if (enchScrolls.size < EnchantRules.SCROLL_BAG_MAX) {
             enchScrolls.add(g.ench)
-            msg = scrollLabel(id, r)   // v8.10
         } else {
-            val v = EnchantRules.scrollScrap(r)
-            coins += v
-            msg = "Scroll bag full · +" + v + "c"
+            coins += EnchantRules.scrollScrap(r)
         }
         sound.play("levelup", 0.6f)
-        netText(FloatText(g.x, g.y - 50f, msg, 1.8f, d.color, true))
+        // v10.02: no on-screen text for pickups; burst only.
         spawnBurst(g.x, g.y, d.color, 12, 220f)
         saveGear()
     }
@@ -17280,24 +17285,23 @@ class GameView(context: Context) : View(context) {
         val a = g.armor
         if (w == null && a == null) return
         val isW = w != null
-        val label = (w?.label ?: a?.label ?: "") + lvTag(g.lv)
         val col = GearLootRules.rarityColor(g.rarity)
         if (giBagFull(isW)) {
-            val msg = if (isW) "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Satchel" else "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Satchel"
-            netText(FloatText(g.x, g.y - 50f, msg, 1.8f, Color.rgb(0xFF, 0x80, 0x60), true))
             sound.play("error", 0.6f)
             // leave it on the ground a little longer so it can be picked up after selling
             return
         }
-        val copies = gearInst.count { it.isWeapon == isW && it.itemName == (w?.name ?: a!!.name) }
         val inst = giNew(isW, w?.name ?: a!!.name, g.rarity, g.lv, g.affixes.toMutableList())
         if (!isW && g.setId.isNotEmpty()) inst.setId = g.setId   // v8.45
         if (isW) ownedWeapons.add(w!!.name) else ownedArmor.add(a!!.name)
-        val label2 = if (giIsSet(inst)) ArmorSetRules.displayName(inst.setId, (a?.label ?: "")) + lvTag(inst.level) else label
-        val msg = GearLootRules.rarityName(inst.rarity).uppercase() + (if (giIsSet(inst)) " · SET" else "") + ": " + label2 + (if (copies > 0) " (copy " + (copies + 1) + ")" else "") +
-            (if (inst.affixes.isNotEmpty()) " · " + giAffixSummary(inst) else "")
         sound.play("levelup", 0.6f)
-        netText(FloatText(g.x, g.y - 50f, msg, 1.8f, if (giIsSet(inst)) SET_GREEN else col, true))
+        // v10.02: pickup text only for Legendary-or-higher rarity.
+        if (inst.rarity >= 4) {
+            val label2 = if (giIsSet(inst)) ArmorSetRules.displayName(inst.setId, (a?.label ?: "")) + lvTag(inst.level) else (w?.label ?: a?.label ?: "") + lvTag(g.lv)
+            val msg = GearLootRules.rarityName(inst.rarity).uppercase() + (if (giIsSet(inst)) " · SET" else "") + ": " + label2 +
+                (if (inst.affixes.isNotEmpty()) " · " + giAffixSummary(inst) else "")
+            netText(FloatText(g.x, g.y - 50f, msg, 1.8f, if (giIsSet(inst)) SET_GREEN else col, true))
+        }
         spawnBurst(g.x, g.y, col, 12, 220f)
         saveGear()
     }
@@ -18473,13 +18477,13 @@ class GameView(context: Context) : View(context) {
         val on = isRuneEquipped(rune)
         val discardArmed = runeDiscardId == rune.id
         val sellArmed = runeSellId == rune.id
-        MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = if (on) MenuUiArt.GOLD_BRIGHT else rune.tier.color, highlighted = on)
+        MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = if (on) MenuUiArt.GOLD_BRIGHT else runeColor1002(rune), highlighted = on)
         paint.style = Paint.Style.FILL
         val iconR = 34f
         drawRuneIcon(canvas, r.left + 22f + iconR, r.centerY(), iconR, rune)
         val tx = r.left + 22f + iconR * 2f + 20f
         val textW = r.right - runeActionsZone(r) - 12f - tx
-        shopNamePaint.color = rune.tier.color
+        shopNamePaint.color = runeColor1002(rune)
         canvas.drawText(ellipsize(shopNamePaint, rune.name, textW), tx, r.top + 44f, shopNamePaint)
         shopDescPaint.color = Color.argb(200, 255, 255, 255)
         val desc = RuneViewRules.shortLine(rune.tier.label, rune.kind.label, on, rune.slots.size, rune.isMythic) + "  \u203a"
@@ -18575,7 +18579,7 @@ class GameView(context: Context) : View(context) {
     private fun runeDetailLines(r: Rune, u: Float): List<RdLine> {
         val out = ArrayList<RdLine>()
         val on = isRuneEquipped(r)
-        out.add(RdLine(r.name, RuneViewRules.titlePx(u), r.tier.color, true))
+        out.add(RdLine(r.name, RuneViewRules.titlePx(u), runeColor1002(r), true))
         out.add(RdLine(r.tier.label + " " + r.kind.label + " rune · " + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         out.add(RdLine("Total bonus +" + r.totalBonus + " · sells for " + r.sellPrice + " coins · salvage " + r.salvageDust + " dust", RuneViewRules.metaPx(u), RUNE_GOLD, false, 2f * u))
         if (r.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), RuneForgeRules.MYTHIC_COLOR, true, 10f * u))
@@ -18586,7 +18590,7 @@ class GameView(context: Context) : View(context) {
         if (pw < RuneForgeRules.POWER_FULL) out.add(RdLine("Rune power is " + (pw / 10) + "% at your level: [now +N] is what a bonus gives right now.", RuneViewRules.metaPx(u), RUNE_GREY, false, 8f * u))
         val cmp = runeCompareWith785(r)
         if (cmp != null) {
-            out.add(RdLine("Equipped in this slot: " + cmp.name, RuneViewRules.metaPx(u), cmp.tier.color, true, 18f * u))
+            out.add(RdLine("Equipped in this slot: " + cmp.name, RuneViewRules.metaPx(u), runeColor1002(cmp), true, 18f * u))
             out.add(RdLine(cmp.tier.label + " · total bonus +" + cmp.totalBonus + "   (this rune: +" + r.totalBonus + ")", RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), false, 2f * u))
             for (l in runeSlotLines785(cmp, u)) out.add(RdLine(l.text, l.size * 0.92f, Color.rgb(0xC8, 0xC8, 0xD4), false, l.gapBefore))
             if (cmp.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[cmp.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[cmp.mythic], RuneViewRules.bodyPx(u) * 0.92f, RuneForgeRules.MYTHIC_COLOR, false, 4f * u))
@@ -18699,7 +18703,7 @@ class GameView(context: Context) : View(context) {
             MBtn("SELL " + r.sellPrice + "c", RUNE_GOLD, armLabel = "SELL " + r.sellPrice + "c?", closes = true) { sellRune(r) },
             MBtn("DISCARD", RUNE_RED, armLabel = "DISCARD?", closes = true) { discardRune(r) }
         )
-        return MCard(r.name, "RUNE DETAILS", r.tier.color, runeDetailLines(r, u), btns, r)
+        return MCard(r.name, "RUNE DETAILS", runeColor1002(r), runeDetailLines(r, u), btns, r)
     }
 
     private fun weaponCard(w: Weapon, u: Float): MCard {
@@ -19570,7 +19574,7 @@ class GameView(context: Context) : View(context) {
                             "Lv$unlock", "LOCKED", true, true, false, "Unlocks at Lv$unlock")
                     } else if (rune != null) {
                         drawShopRow(canvas, r, "$label SLOT" + rune.name, rune.tier.label + " " + rune.kind.label + " rune · tap to read it · UNEQUIP takes it off",
-                            "+" + rune.totalBonus, "UNEQUIP", false, true, true, "", rune.tier.color)   // v7.85
+                            "+" + rune.totalBonus, "UNEQUIP", false, true, true, "", runeColor1002(rune))   // v7.85
                     } else {
                         val what = when (sl) { RuneForgeRules.SLOT_COMBO2 -> "combo"; RuneForgeRules.SLOT_FLEX -> "spell or skill"; else -> RuneKind.values()[sl].label.lowercase() }
                         drawShopRow(canvas, r, "$label SLOT · empty", "Tap a $what rune below to equip it." + (if (sl >= RuneForgeRules.SLOT_COMBO2) " Bonuses on one ability cap at +" + RuneForgeRules.ABILITY_CAP + "." else ""),
@@ -19584,7 +19588,7 @@ class GameView(context: Context) : View(context) {
                         val picked = rune.id in forgePicks
                         val armed = forgeSalvageId == rune.id
                         val sv = rune.salvageDust
-                        drawRunePanelRow(canvas, r, rune.name, rune.tier.color,
+                        drawRunePanelRow(canvas, r, rune.name, runeColor1002(rune),
                             rune.tier.label + " " + rune.kind.label + (if (isRuneEquipped(rune)) " · EQUIPPED" else "") + " · " + runeSlotsDesc(rune),
                             if (picked) "PICKED" else "PICK", RUNE_VIOLET, picked, if (armed) "SALVAGE?" else "SALVAGE +$sv", RUNE_RED, armed, rune.id == forgeWorkId)
                     } else drawRuneBagRow(canvas, r, rune)
@@ -19594,17 +19598,18 @@ class GameView(context: Context) : View(context) {
                     val (title, desc, ready) = forgeFuseText(picked)
                     drawRunePanelRow(canvas, r, title, RUNE_VIOLET, desc, if (picked.isNotEmpty()) "CLEAR" else null, RUNE_GREY, false, "FUSE", RUNE_VIOLET, ready, wrapDesc = true)
                 }
-                RR_WORKHEAD -> if (work != null) drawRunePanelRow(canvas, r, "WORKING ON: " + work.name, work.tier.color,
-                    work.tier.label + " · REROLL changes a slot's ability. +1 raises a slot to +" + RuneForgeRules.FORGE_MAX + " at most: find a better rune for more.", null, 0, false, "DONE", RUNE_GREY, false, true)
+                RR_WORKHEAD -> if (work != null) drawRunePanelRow(canvas, r, "WORKING ON: " + work.name, runeColor1002(work),
+                    work.tier.label + " · REROLL changes a slot's ability. +1 forges past +" + RuneForgeRules.FORGE_MAX + " with no limit — but the dust cost doubles every step.", null, 0, false, "DONE", RUNE_GREY, false, true)
                 RR_WORK -> if (work != null) {
                     val sl = work.slots.getOrNull(row.a) ?: continue
                     val t = work.tier.ordinal
                     val rc = RuneForgeRules.rerollCost(t)
-                    val canUp = sl.bonus < RuneForgeRules.forgeMax(level, work.isMythic)
+                    val canUp = RuneForgeRules.canForgeRaise(level, work.isMythic, sl.bonus)
                     val uc = RuneForgeRules.raiseCost(t, sl.bonus + 1)
+                    val ucTxt = String.format("%,d", uc)
                     drawRunePanelRow(canvas, r, "Slot " + (row.a + 1) + ": " + sl.abilityName + " +" + sl.bonus, Color.WHITE,
-                        "Reroll: $rc dust" + (if (canUp) "Raise to +" + (sl.bonus + 1) + ": $uc dust" else if (sl.bonus >= RuneForgeRules.FORGE_MAX) "Max forge level +" + RuneForgeRules.FORGE_MAX + " - find a better rune" else "at your level's limit"),
-                        "REROLL $rc", RUNE_GOLD, false, if (canUp) "+1 $uc" else "MAX", if (canUp) RUNE_GOLD else RUNE_GREY, false)
+                        "Reroll: $rc dust" + (if (canUp) "Raise to +" + (sl.bonus + 1) + ": $ucTxt dust" + (if (sl.bonus >= RuneForgeRules.FORGE_MAX) " (past +5: doubles each step, no limit)" else "") else "at your level's limit"),
+                        "REROLL $rc", RUNE_GOLD, false, if (canUp) "+1 $ucTxt" else "MAX", if (canUp) RUNE_GOLD else RUNE_GREY, false)
                 }
                 RR_WORD -> {
                     val w = RuneForgeRules.WORDS.getOrNull(row.a) ?: continue
@@ -19670,7 +19675,7 @@ class GameView(context: Context) : View(context) {
             forgeWorkId = rune.id
         }
         sound.play("levelup", 0.6f, 1.1f)
-        forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", rune.tier.color)
+        forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", runeColor1002(rune))
     }
     private fun forgeReplace(old: Rune, new: Rune) = runeChanged {
         val i = runes.indexOfFirst { it.id == old.id }
@@ -19688,10 +19693,10 @@ class GameView(context: Context) : View(context) {
     private fun forgeRaise(slot: Int) {
         val r = runes.firstOrNull { it.id == forgeWorkId } ?: return
         val s0 = r.slots.getOrNull(slot) ?: return
-        if (s0.bonus >= RuneForgeRules.forgeMax(level, r.isMythic)) { sound.play("error", 0.5f); forgeSay("Max forge level +" + RuneForgeRules.FORGE_MAX, RUNE_RED); return }
+        if (!RuneForgeRules.canForgeRaise(level, r.isMythic, s0.bonus)) { sound.play("error", 0.5f); forgeSay("At your level's forge limit", RUNE_RED); return }
         val cost = RuneForgeRules.raiseCost(r.tier.ordinal, s0.bonus + 1)
-        if (runeDust < cost) { sound.play("error", 0.5f); forgeSay("Need $cost dust", RUNE_RED); return }
-        runeDust -= cost
+        if (runeDust < cost) { sound.play("error", 0.5f); forgeSay("Need " + String.format("%,d", cost) + " dust", RUNE_RED); return }
+        runeDust -= cost.toInt()
         forgeReplace(r, r.copy(slots = r.slots.toMutableList().also { it[slot] = s0.copy(bonus = s0.bonus + 1) }))
         sound.play("levelup", 0.4f, 1.4f)
     }
@@ -32529,7 +32534,6 @@ class GameView(context: Context) : View(context) {
                 if (runes.size >= RuneRules.BAG_MAX) {
                     if (runeBagFullT <= 0f) {
                         runeBagFullT = 2f
-                        netText(FloatText(g.x, g.y - 50f, "Rune bag full", 1.2f, Color.rgb(0xE0, 0x60, 0x40), false))
                         sound.play("error", 0.6f)
                     }
                     continue
@@ -32539,7 +32543,9 @@ class GameView(context: Context) : View(context) {
                 runes.add(picked)
                 rit.remove()
                 sound.play("levelup", 0.6f)
-                netText(FloatText(g.x, g.y - 50f, picked.name, 1.6f, picked.tier.color, true))
+                // v10.02: pickup text only for Legendary-or-higher rarity (Legendary/Mythic runes).
+                if (picked.tier.ordinal >= RuneTier.LEGENDARY.ordinal)
+                    netText(FloatText(g.x, g.y - 50f, picked.tier.label.uppercase() + " RUNE: " + picked.name, 1.8f, runeColor1002(picked), true))
                 spawnBurst(g.x, g.y, picked.kind.color, 12, 220f)
                 saveGear()
             }
@@ -32557,10 +32563,9 @@ class GameView(context: Context) : View(context) {
                 shardCounts925[g.affinity] = shardCount925(g.affinity) + 1
                 questEvent987(Quests987.Kind.COLLECT_SHARD, 1)   // v9.87
                 sound.play("levelup", 0.7f)
-                netText(FloatText(g.x, g.y - 56f, g.affinity.uppercase() + " SHARD x" + shardCount925(g.affinity), 1.5f, aff?.color ?: Color.WHITE, true))
                 spawnBurst(g.x, g.y, aff?.color ?: Color.WHITE, 16, 260f)
                 spawnRing(g.x, g.y, aff?.color ?: Color.WHITE, 120f)
-                // v10.00: float text shows the shard; no chat per pickup.
+                // v10.02: no on-screen text for pickups; burst/ring only.
                 corruptGather992(1, g.boss992)   // v9.92 gathering shards raises Corruption
                 saveGear()
             }
@@ -35352,7 +35357,7 @@ class GameView(context: Context) : View(context) {
         prefs.edit().putInt("coins", coins).apply()
         saveGear()
         shopRuneMsg = "You got: " + rune.name + "  (" + rune.tier.label + ")"
-        shopRuneColor = rune.tier.color
+        shopRuneColor = runeColor1002(rune)
         sound.play("levelup", 0.7f)
     }
 
@@ -37060,16 +37065,16 @@ class GameView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
             paint.color = Color.argb(70, 0, 0, 0)
             canvas.drawOval(RectF(g.x - 22f, g.y + 16f, g.x + 22f, g.y + 26f), paint)
-            paint.color = r.tier.color
+            paint.color = runeColor1002(r)
             paint.alpha = 60
             canvas.drawCircle(gx, gy, 32f + sin(time * 4f + g.phase) * 3f, paint)
             paint.alpha = 255
             if (r.isMythic) drawMythicGlow(canvas, gx, gy + 6f, 0.7f)   // v7.69
-            paint.color = r.kind.color
+            paint.color = if (runeGolden1002(r) || runeGod1002(r)) runeColor1002(r) else r.kind.color
             canvas.drawCircle(gx, gy, 22f, paint)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 5f
-            paint.color = r.tier.color
+            paint.color = runeColor1002(r)
             canvas.drawCircle(gx, gy, 22f, paint)
             paint.strokeWidth = 2.5f
             paint.color = Color.argb(190, 255, 255, 255)

@@ -1977,3 +1977,37 @@ damage x1.75, +4 attack, +4 AC, +3 magic defense, 15% faster,
 attacks 20% faster, take 20% less damage, double XP/coins.
 Hunt count and levels are unchanged (3 at hero level +1 when
 Claimed, 4 at +3 when Lost), and hunters never carry a shard.
+
+## v10.02 — no pickup text
+
+Picking things up no longer pops text on screen: gear, runes,
+enchant scrolls, raw shards, potions (including bag-full coin
+conversions), and recovered death-pile coins are all silent —
+just the pickup sound and spark burst/ring. The one
+exception is Legendary-or-higher rarity: Legendary gear and
+Legendary/Mythic runes still announce themselves. Bag-full pickup
+notes are gone too; the item stays on the ground and the error
+sound still plays.
+
+Runes can now be forged past +5 with no limit. Up to +5 the
+cost is unchanged (and still gated by hero level); past +5 it
+gets really expensive — 100 x (tier + 1) Rune Dust to reach
++6, doubling every step after. Legendary: +6 = 500 dust,
++7 = 1,000, +8 = 2,000, +9 = 4,000, +10 = 8,000,
++11 = 16,000, +12 = 32,000, +13 = 64,000, +14 = 128,000,
++15 = 256,000, +16 = 512,000, and so on. Mythic costs 6/5
+of that (+6 = 600, +10 = 9,600, +15 = 307,200); Common 1/5
+(+6 = 100, +10 = 1,600, +15 = 51,200). The dust wallet cap
+rose to 99,999,999 so it does not cap forging.
+
+4- and 5-slot runes are golden: the rune stone, its ground
+disc/glow/rim, and its name/accent colours in lists, vault,
+forge and detail cards all use gold instead of kind/tier
+colour, so a rare many-slot rune stands out at a glance.
+
+There is now a God rune: 6 slots, about 1 in 5,000 rune
+drops (4-slot about 1 in 200 and 5-slot about 1 in 1,000 are
+unchanged). Its name reads "God ..." and it has its own
+special colour — radiant violet — on the stone, on the
+ground, and in every list, distinct from golden 4/5-slot
+runes and pink Mythics.
