@@ -1709,3 +1709,17 @@ monster HP (regular x3, bosses x2). Outliers retuned, cards match:
   Roots x1.35, Thorn Swipe x1.3, Hollow Thirst x1.25. Stacking trimmed:
   Oath Judgment/Scar Mark vulnerability x0.6, Starfall Crescendo x0.5,
   companion passives/buffs x0.5-0.6, healing passives x0.5 and Druid HoTs x0.55.
+
+
+## v9.87 — Quests
+New MENU > QUESTS contract board: 3 daily + 2 weekly quests, regenerated
+from the date so the board is the same all day/week. Objectives: slay
+monsters (anywhere or on a named map), pick up raw shards or coins,
+scout/visit maps, slay bosses, and a weekly Kingslayer world-boss
+contract in the rotation. Accept up to 5 at once, abandon with a
+confirm tap, progress tracks solo and online (host and guests both
+count shared PvM kills), and a tracker under the vitals plate shows
+your active quests with progress bars. Rewards claim themselves on
+completion — coins, XP, raw shards, Essence, Shard Dust and forced
+gear drops on the bigger contracts — scaled with hero level.
+Unfinished contracts expire when their day/week rolls over.
