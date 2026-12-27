@@ -1628,3 +1628,19 @@ you and no drawn base is walk-through. Props are drawn lower than
 v9.81 as a result (base bottom moved from the footprint centre to
 its south edge). Placement, count and sizing are unchanged; no
 props on Invasion maps.
+
+## v9.83 — Props are cover, pathing and depth fixed
+Prop footprints now block shots and sight: bolts, fireballs, gun
+bullets, skill/mystic/summon shots and homing shots burst on a prop,
+line-of-sight and bite/aggro checks stop at the footprint ellipse,
+so a tree is real cover (kit shots already behaved this way).
+Monsters path around props — chase sliding, sidesteps and the
+short-range BFS all test the footprint, instead of grinding into
+the art. Prop art is depth-sorted with bodies by feet: monsters and
+the hero behind a tall prop are hidden by it, bodies in front draw
+over it, shadows stay on the ground, and the culling margin covers
+tall art so props no longer pop in at the bottom of the screen.
+Spawns (random, room-balanced, Dark Forest pool) avoid footprints,
+stuck rescue sees them, and Blink (plus shoves and leap landings)
+stops at props instead of crossing them. Alignment, placement,
+count and sizing are unchanged; no props on Invasion maps.

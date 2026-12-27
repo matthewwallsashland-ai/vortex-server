@@ -2828,6 +2828,43 @@ class GameView(context: Context) : View(context) {
         return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && scBlock[ty][tx]
     }
 
+    // ---- v9.83: prop footprints block shots, sight, pathing, spawns ----
+    /** Point inside a prop footprint ellipse (expanded by [pad]). */
+    private fun propHit983(x: Float, y: Float, pad: Float = 0f): Boolean {
+        for (p in propFootprints982) {
+            val rx = p.radius * p.scale + pad
+            val ry = p.radius * p.scale * 0.42f + pad
+            val dx = x - p.x; val dy = y - p.y
+            if (dx > rx || dx < -rx || dy > ry || dy < -ry) continue
+            if ((dx / rx) * (dx / rx) + (dy / ry) * (dy / ry) < 1f) return true
+        }
+        return false
+    }
+    /** Body circle overlaps a prop footprint (same expanded-ellipse
+     *  test pushOutWalls resolves, so contact matches the art). */
+    private fun propCircleHit983(x: Float, y: Float, r: Float): Boolean = propHit983(x, y, r)
+    /** Segment crosses a prop footprint (analytic segment/ellipse). */
+    private fun propSegmentHit983(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
+        for (p in propFootprints982) {
+            val rx = p.radius * p.scale
+            val ry = rx * 0.42f
+            val ox = (x1 - p.x) / rx; val oy = (y1 - p.y) / ry
+            val dx = (x2 - x1) / rx; val dy = (y2 - y1) / ry
+            val a = dx * dx + dy * dy
+            if (a < 0.000001f) { if (ox * ox + oy * oy < 1f) return true; continue }
+            val b = 2f * (ox * dx + oy * dy)
+            val c = ox * ox + oy * oy - 1f
+            val disc = b * b - 4f * a * c
+            if (disc < 0f) continue
+            val sq = sqrt(disc)
+            val t0 = (-b - sq) / (2f * a); val t1 = (-b + sq) / (2f * a)
+            if (t1 >= 0f && t0 <= 1f) return true
+        }
+        return false
+    }
+    /** South edge of a prop footprint: its depth-sort feet. */
+    private fun propBaseY983(p: SparseProps964.Prop): Float = p.y + p.radius * p.scale * 0.42f
+
     /** Every open tile, for random spawns. */
     private val openTiles: List<Pair<Int, Int>> by lazy {
         val list = mutableListOf<Pair<Int, Int>>()
@@ -8034,12 +8071,14 @@ class GameView(context: Context) : View(context) {
                 gameMode == GameMode.PVP && myTeam() == GameModeRules.TEAM_BLUE && DarkForestMap.blueSpawns.isNotEmpty() -> DarkForestMap.blueSpawns
                 else -> DarkForestMap.openTiles
             }
-            val (tx, ty) = pool.random()
+            var (tx, ty) = pool.random()
+            var guard983 = 0
+            while (propCircleHit983((tx + 0.5f) * TILE, (ty + 0.5f) * TILE, CRAWLER_R) && guard983++ < 80) { val o = pool.random(); tx = o.first; ty = o.second }
             return Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE)
         }
         var (tx, ty) = openTiles.random()
         var guard = 0
-        while (scBlock[ty][tx] && guard++ < 50) { val o = openTiles.random(); tx = o.first; ty = o.second }   // v7.74: never inside a boulder
+        while ((scBlock[ty][tx] || propCircleHit983((tx + 0.5f) * TILE, (ty + 0.5f) * TILE, CRAWLER_R)) && guard++ < 80) { val o = openTiles.random(); tx = o.first; ty = o.second }   // v7.74/v9.83: never inside a boulder or prop
         return Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE)
     }
 
@@ -8062,7 +8101,7 @@ class GameView(context: Context) : View(context) {
         for (k in 0 until 30) {
             val tx = r[0] + 1 + Random.nextInt(max(1, r[2] - 2)); val ty = r[1] + 1 + Random.nextInt(max(1, r[3] - 2))
             val px = (tx + 0.5f) * TILE; val py = (ty + 0.5f) * TILE
-            if (!solidAt(px, py) && !scBlock[ty][tx]) return Pair(px, py)
+            if (!solidAt(px, py) && !scBlock[ty][tx] && !propCircleHit983(px, py, CRAWLER_R)) return Pair(px, py)
         }
         return null
     }
@@ -8072,7 +8111,7 @@ class GameView(context: Context) : View(context) {
         for (k in 0 until 30) {
             val tx = r[0] + 1 + Random.nextInt(max(1, r[2] - 2)); val ty = r[1] + 1 + Random.nextInt(max(1, r[3] - 2))
             val px = (tx + 0.5f) * TILE; val py = (ty + 0.5f) * TILE
-            if (!solidAt(px, py) && !scBlock[ty][tx]) return Pair(px, py)
+            if (!solidAt(px, py) && !scBlock[ty][tx] && !propCircleHit983(px, py, CRAWLER_R)) return Pair(px, py)
         }
         return randomSpawn()
     }
@@ -17784,7 +17823,7 @@ class GameView(context: Context) : View(context) {
                 fxSpark(b.x, b.y, (Random.nextFloat() - 0.5f) * 30f, (Random.nextFloat() - 0.5f) * 30f, 0.35f, 4f,
                     Color.rgb(0x88, 0x33, 0xCC), 0, drag = 2f)
             }
-            if (b.life <= 0f || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt())) {
+            if (b.life <= 0f || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt()) || propHit983(b.x, b.y, 4f)) {
                 fxBurst(b.x, b.y, 3, 80f, 0.25f, 3f, if (b.mage) Color.rgb(0xAA, 0x55, 0xEE) else Color.rgb(0xCC, 0xBB, 0x99), 0, drag = 3f)
                 it.remove()
                 continue
@@ -18089,6 +18128,7 @@ class GameView(context: Context) : View(context) {
 
     /** True if the wall stands between two points. */
     private fun wallBetween(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
+        if (propSegmentHit983(x1, y1, x2, y2)) return true   // v9.83: no biting/aggro through a prop
         forceWall?.let { if (wallBetweenW(it, x1, y1, x2, y2)) return true }
         // v7.51: other players' walls (the host's monsters respect them).
         if (netRole == 1) for (o in netObjs.values) { val w = o.wall ?: continue; if (wallBetweenW(w, x1, y1, x2, y2)) return true }
@@ -18859,7 +18899,7 @@ class GameView(context: Context) : View(context) {
                     (Random.nextFloat() - 0.5f) * 40f, (Random.nextFloat() - 0.5f) * 40f, 0.3f, 3.5f,
                     if (b.energy) Color.rgb(0x88, 0xDD, 0xFF) else Color.rgb(0xFF, 0xCC, 0x55), 0, drag = 3f)
             }
-            if (b.dist > SkillRules.SHOT_RANGE || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt())) {
+            if (b.dist > SkillRules.SHOT_RANGE || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt()) || propHit983(b.x, b.y, 4f)) {
                 fxBurst(b.x, b.y, 8, 200f, 0.3f, 4f, if (b.energy) Color.rgb(0x88, 0xDD, 0xFF) else Color.rgb(0xFF, 0xCC, 0x55), 2, drag = 4f)
                 sit.remove()
                 continue
@@ -19293,6 +19333,7 @@ class GameView(context: Context) : View(context) {
                 if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return false
             }
         }
+        if (propCircleHit983(x, y, r)) return false   // v9.83: Blink/shove/leap stop at props
         return true
     }
 
@@ -22050,7 +22091,7 @@ class GameView(context: Context) : View(context) {
                 b.emitAcc -= 0.03f
                 fxSpark(b.x, b.y, -b.vx * 0.05f, -b.vy * 0.05f, 0.25f, 3.5f, if (Random.nextBoolean()) b.color else Color.rgb(0xDD, 0xCC, 0xFF), 0, drag = 3f)
             }
-            if (b.life <= 0f || b.x < 0f || b.x > ARENA_W || b.y < 0f || b.y > ARENA_H || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt())) {
+            if (b.life <= 0f || b.x < 0f || b.x > ARENA_W || b.y < 0f || b.y > ARENA_H || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt()) || propHit983(b.x, b.y, 4f)) {
                 fxBurst(b.x, b.y, 8, 180f, 0.3f, 4f, b.color, 0, drag = 3f)
                 rit.remove()
                 continue
@@ -23247,7 +23288,7 @@ class GameView(context: Context) : View(context) {
                 fxSpark(l.x - l.vx * 0.02f + (Random.nextFloat() - 0.5f) * 8f, l.y - l.vy * 0.02f + (Random.nextFloat() - 0.5f) * 8f,
                     -l.vx * 0.05f, -l.vy * 0.05f, 0.35f, 3f, if (Random.nextBoolean()) Color.WHITE else Color.rgb(0xAA, 0xDD, 0xFF), 3, drag = 3f)
             }
-            if (l.dist > MysticRules.LANCE_RANGE || !isOpenTile((l.x / TILE).toInt(), ((l.y + 12f) / TILE).toInt())) {
+            if (l.dist > MysticRules.LANCE_RANGE || !isOpenTile((l.x / TILE).toInt(), ((l.y + 12f) / TILE).toInt()) || propHit983(l.x, l.y + 12f, 4f)) {
                 lanceShatter(l.x, l.y)
                 it.remove()
                 continue
@@ -23389,7 +23430,7 @@ class GameView(context: Context) : View(context) {
             steerBallOrb(o, dt)   // v8.34: follow the nearest living target
             o.x += o.vx * dt
             o.y += o.vy * dt
-            if (o.t <= 0f || !isOpenTile((o.x / TILE).toInt(), ((o.y + 20f) / TILE).toInt())) {
+            if (o.t <= 0f || !isOpenTile((o.x / TILE).toInt(), ((o.y + 20f) / TILE).toInt()) || propHit983(o.x, o.y + 20f, 4f)) {
                 it.remove()
                 fxBurst(o.x, o.y, 18, 300f, 0.4f, 4f, Color.rgb(0xCC, 0xF4, 0xFF), 2, drag = 3.5f)
                 spawnRing(o.x, o.y + 20f, Color.rgb(0x88, 0xDD, 0xFF), o.r * 0.6f)
@@ -24780,9 +24821,9 @@ class GameView(context: Context) : View(context) {
                 s.x += s.vx * dt
                 s.y += s.vy * dt
                 v7Trail(s, dt)
-                if (d < CRAWLER_R * 0.8f || s.life <= 0f) {
+                if (d < CRAWLER_R * 0.8f || s.life <= 0f || propHit983(s.x, s.y, 4f)) {
                     it.remove()
-                    if (d < CRAWLER_R * 0.8f && alive) v7ShotLands(s, t) else fxBurst(s.x, s.y, 5, 100f, 0.3f, 4f, Color.GRAY, 0, drag = 3f)
+                    if (d < CRAWLER_R * 0.8f && alive && !propHit983(s.x, s.y, 4f)) v7ShotLands(s, t) else fxBurst(s.x, s.y, 5, 100f, 0.3f, 4f, Color.GRAY, 0, drag = 3f)
                 }
                 continue
             }
@@ -24792,7 +24833,7 @@ class GameView(context: Context) : View(context) {
             s.y += s.vy * dt
             s.range -= step
             v7Trail(s, dt)
-            var done = s.range <= 0f || s.life <= 0f || !isOpenTile((s.x / TILE).toInt(), ((s.y + 14f) / TILE).toInt())
+            var done = s.range <= 0f || s.life <= 0f || !isOpenTile((s.x / TILE).toInt(), ((s.y + 14f) / TILE).toInt()) || propHit983(s.x, s.y + 14f, 4f)
             if (!done) {
                 for (c in crawlers.toList()) {
                     if (c.hp <= 0 || c.hiddenT > 0f || s.hit.any { h -> h === c }) continue
@@ -27439,6 +27480,7 @@ class GameView(context: Context) : View(context) {
         if (!x.isFinite() || !y.isFinite()) return false
         if (x < r || y < r || x > ARENA_W - r || y > ARENA_H - r) return false
         if (solidAt(x, y)) return false
+        if (propCircleHit983(x, y, r - 1.5f)) return false   // v9.83: rescue sees prop footprints
         return !ChaseRules.blocked(x, y, r - 1.5f, { tx, ty -> !isOpenTile(tx, ty) }, MAP_W, MAP_H)
     }
 
@@ -27510,6 +27552,7 @@ class GameView(context: Context) : View(context) {
     /** True if the straight line between two points
      *  crosses no wall. Sampled every 30 units. */
     private fun hasLineOfSight(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
+        if (propSegmentHit983(x1, y1, x2, y2)) return false   // v9.83: props are cover
         val dx = x2 - x1
         val dy = y2 - y1
         val dist = sqrt(dx * dx + dy * dy)
@@ -29099,7 +29142,7 @@ class GameView(context: Context) : View(context) {
             b.y += b.vy * dt
             b.dist += b.speed * dt
             // A bolt that hits a wall stops there.
-            if (!isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt())) {
+            if (!isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt()) || propHit983(b.x, b.y, 4f)) {
                 poofs.add(Poof(b.x, b.y, 0f))
                 bit.remove()
                 continue
@@ -29176,7 +29219,7 @@ class GameView(context: Context) : View(context) {
             // v7.50: a guest only sees the host's shots; the
             // host decides who they hit.
             if (f.cosmetic) {
-                if (!isOpenTile((f.x / TILE).toInt(), (f.y / TILE).toInt()) || f.life <= 0f ||
+                if (!isOpenTile((f.x / TILE).toInt(), (f.y / TILE).toInt()) || propHit983(f.x, f.y, 4f) || f.life <= 0f ||
                     dist2(f.x, f.y, hx, hz) < (HERO_R + 12f) * (HERO_R + 12f)) {
                     // (v7.52: the host's burst arrives with its visuals.)
                     fit.remove()
@@ -29197,7 +29240,7 @@ class GameView(context: Context) : View(context) {
                 continue
             }
             // A fireball that hits a wall bursts there.
-            if (!isOpenTile((f.x / TILE).toInt(), (f.y / TILE).toInt())) {
+            if (!isOpenTile((f.x / TILE).toInt(), (f.y / TILE).toInt()) || propHit983(f.x, f.y, 4f)) {
                 spawnBurst(f.x, f.y, Color.rgb(0xFF, 0x6B, 0x30), 12, 220f)
                 spawnRing(f.x, f.y, Color.rgb(0xFF, 0x6B, 0x30), 80f)
                 fit.remove()
@@ -29319,7 +29362,7 @@ class GameView(context: Context) : View(context) {
                 b.x += b.vx * dt
                 b.y += b.vy * dt
                 b.life -= dt
-                if (b.life <= 0f || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt())) {
+                if (b.life <= 0f || !isOpenTile((b.x / TILE).toInt(), (b.y / TILE).toInt()) || propHit983(b.x, b.y, 4f)) {
                     gbit.remove()
                     continue
                 }
@@ -29715,7 +29758,8 @@ class GameView(context: Context) : View(context) {
                 val wantY = c.y - moy
                 if (wantX * wantX + wantY * wantY > 0.01f) {
                     val np = ChaseRules.step(c.chase, mox, moy, c.x, c.y, tx, ty, dt, CRAWLER_R,
-                        { x, y -> solid[y][x] || scBlock[y][x] }, MAP_W, MAP_H)
+                        { x, y -> solid[y][x] || scBlock[y][x] }, MAP_W, MAP_H,
+                        { x, y, r -> propCircleHit983(x, y, r) })   // v9.83: path around prop footprints
                     c.x = np[0]
                     c.y = np[1]
                 }
@@ -32855,40 +32899,79 @@ class GameView(context: Context) : View(context) {
         canvas.restore()
     }
 
-    /** v9.64: sparse low-count props (10/map, solid — see
-     *  refreshSparseProps964). Painted sprites only, viewport-culled.
-     *  Drawn right after the floor. */
-    private fun drawSparseProps964(canvas: Canvas) {
-        val x0 = camX - width / 2f - 160f
-        val x1 = camX + width / 2f + 160f
-        val y0 = camY - height / 2f - 320f
-        val y1 = camY + height / 2f + 80f
+    /** v9.83: prop in view, with margin for tall art: a prop whose
+     *  base is up to 340px below the screen still shows its top, so
+     *  it must not pop in at the bottom edge. */
+    private fun propInView983(p: SparseProps964.Prop): Boolean =
+        p.x >= camX - width / 2f - 240f && p.x <= camX + width / 2f + 240f &&
+        p.y >= camY - height / 2f - 140f && p.y <= camY + height / 2f + 340f
+
+    /** v9.83: ground shadows only, right after the floor. The shadow
+     *  IS the collision footprint ellipse (v9.82). */
+    private fun drawSparsePropShadows983(canvas: Canvas) {
         for (p in sparseProps964) {
-            if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue
+            if (p.x < camX - width / 2f - 240f || p.x > camX + width / 2f + 240f) continue
+            if (p.y < camY - height / 2f - 80f || p.y > camY + height / 2f + 80f) continue
             canvas.save()
             canvas.translate(p.x, p.y)
-            canvas.scale(if (p.flip) -p.scale else p.scale, p.scale)   // v9.81 flip repeats
-            // v9.82: ground shadow IS the collision footprint ellipse
-            // (rx = drawn base half-width, ry = 0.42*rx), centred on
-            // the prop — art covers it exactly, nothing invisible
-            // blocks and no drawn base is walk-through.
+            canvas.scale(p.scale, p.scale)
             scPaint.style = Paint.Style.FILL; scPaint.color = Color.argb(110, 0, 0, 0)
             canvas.drawOval(RectF(-p.radius, -p.radius * 0.42f, p.radius, p.radius * 0.42f), scPaint)
-            // Centre the measured base on the footprint and put its
-            // bottom on the footprint's south edge. Local dx is
-            // -baseDx in both flip states (the flip mirrors it back).
-            canvas.translate(-p.baseDx, p.radius * 0.42f)
-            val drew965 = PropSprites.drawMapProp981(canvas, p.sprite, p.height, context.resources)
-            if (!drew965) {
-                // Fallback: never an invisible solid — code-drawn rock/tree
-                scPaint.color = Color.rgb(0x8A, 0x7A, 0x5C)
-                canvas.drawRect(RectF(-10f, -70f, 10f, 0f), scPaint)
-                scPaint.color = Color.rgb(0x4E, 0x7A, 0x3A)
-                canvas.drawCircle(0f, -95f, 48f, scPaint)
-                scPaint.color = Color.rgb(0x9A, 0x9A, 0xA8)
-                canvas.drawOval(RectF(-46f, -34f, 46f, 8f), scPaint)
-            }
             canvas.restore()
+        }
+    }
+
+    /** One prop's art: base centred on its footprint, base bottom on
+     *  the footprint's south edge (v9.82 alignment, unchanged). */
+    private fun drawSparsePropArt983(canvas: Canvas, p: SparseProps964.Prop) {
+        canvas.save()
+        canvas.translate(p.x, p.y)
+        canvas.scale(if (p.flip) -p.scale else p.scale, p.scale)   // v9.81 flip repeats
+        canvas.translate(-p.baseDx, p.radius * 0.42f)
+        val drew965 = PropSprites.drawMapProp981(canvas, p.sprite, p.height, context.resources)
+        if (!drew965) {
+            // Fallback: never an invisible solid — code-drawn rock/tree
+            scPaint.color = Color.rgb(0x8A, 0x7A, 0x5C)
+            canvas.drawRect(RectF(-10f, -70f, 10f, 0f), scPaint)
+            scPaint.color = Color.rgb(0x4E, 0x7A, 0x3A)
+            canvas.drawCircle(0f, -95f, 48f, scPaint)
+            scPaint.color = Color.rgb(0x9A, 0x9A, 0xA8)
+            canvas.drawOval(RectF(-46f, -34f, 46f, 8f), scPaint)
+        }
+        canvas.restore()
+    }
+
+    /** v9.83 depth pass: crawlers and props behind the hero, sorted
+     *  together by their feet (prop base south edge vs monster y), so
+     *  a monster behind a tree is hidden by it and one in front is
+     *  not. [cobble] keeps Graveyard wall interleaving. */
+    private fun drawCrawlersDepth983(canvas: Canvas, cobble: Boolean) {
+        val props983 = sparseProps964.filter { propBaseY983(it) <= hz && propInView983(it) }
+            .sortedBy { propBaseY983(it) }
+        scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
+        var pi983 = 0
+        var cp983 = camY - height / 2f - 3f * TILE
+        for (c in scSortBuf) {
+            while (pi983 < props983.size && propBaseY983(props983[pi983]) <= c.y) {
+                drawSparsePropArt983(canvas, props983[pi983]); pi983++
+            }
+            if (cobble) { drawCobbleRange(canvas, cp983, c.y); cp983 = max(cp983, c.y) }
+            if (crawlerNearView(c)) drawCrawler(canvas, c)
+        }
+        while (pi983 < props983.size) { drawSparsePropArt983(canvas, props983[pi983]); pi983++ }
+        if (cobble) drawCobbleRange(canvas, cp983, Float.MAX_VALUE)
+    }
+
+    /** v9.83: props whose base is below the hero's feet draw after the
+     *  hero, so standing behind a tall prop hides you behind its
+     *  canopy. Monsters south of such a prop are redrawn over it. */
+    private fun drawSparsePropsFront983(canvas: Canvas) {
+        for (p in sparseProps964) {
+            if (propBaseY983(p) <= hz || !propInView983(p)) continue
+            drawSparsePropArt983(canvas, p)
+            for (c in crawlers) {
+                if (c.y > propBaseY983(p) && abs(c.x - p.x) < 240f && crawlerNearView(c)) drawCrawler(canvas, c)
+            }
         }
     }
 
@@ -32942,8 +33025,7 @@ class GameView(context: Context) : View(context) {
 
     private fun drawCrawlersAndScenery(canvas: Canvas) {
         if (NewMaps.isNew(currentMap)) {   // v8.75: no Graveyard rocks/trees here — they aren't solid on these maps
-            scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
-            for (c in scSortBuf) if (crawlerNearView(c)) drawCrawler(canvas, c)
+            drawCrawlersDepth983(canvas, false)   // v9.83: props depth-sorted with monsters
             return
         }
         if (currentMap.isInvasionMap()) {
@@ -32954,24 +33036,25 @@ class GameView(context: Context) : View(context) {
             return
         }
         if (currentMap == ArenaMap.DARK_FOREST) {   // v9.59: trees/landmarks removed, monsters only
-            scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
-            for (c in scSortBuf) if (crawlerNearView(c)) drawCrawler(canvas, c)
+            drawCrawlersDepth983(canvas, false)   // v9.83
             return
         }
         if (scTall.isEmpty()) {
-            var cp = camY - height / 2f - 3f * TILE
-            scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
-            for (c in scSortBuf) { drawCobbleRange(canvas, cp, c.y); cp = max(cp, c.y); if (crawlerNearView(c)) drawCrawler(canvas, c) }
-            drawCobbleRange(canvas, cp, Float.MAX_VALUE)
+            drawCrawlersDepth983(canvas, true)   // v9.83: props + cobble depth-sorted with monsters
             return
         }
         val x0 = camX - width / 2f - 150f
         val x1 = camX + width / 2f + 150f
         val y1 = camY + height / 2f + 200f
         var i = SceneryRules.firstAtOrAfter(scTall, camY - height / 2f - 30f)
+        val props983 = sparseProps964.filter { propBaseY983(it) <= hz && propInView983(it) }.sortedBy { propBaseY983(it) }
+        var pi983 = 0
         scSortBuf.clear(); scSortBuf.addAll(crawlers); scSortBuf.sortBy { it.y }
         var cobPrev = camY - height / 2f - 3f * TILE   // v7.77
         for (c in scSortBuf) {
+            while (pi983 < props983.size && propBaseY983(props983[pi983]) <= c.y) {
+                drawSparsePropArt983(canvas, props983[pi983]); pi983++
+            }
             while (i < scTall.size && scTall[i].y <= c.y) {
                 val p = scTall[i++]
                 if (p.x < x0 || p.x > x1) continue
@@ -32981,6 +33064,7 @@ class GameView(context: Context) : View(context) {
             if (crawlerNearView(c)) drawCrawler(canvas, c)
         }
         drawCobbleRange(canvas, cobPrev, Float.MAX_VALUE)   // v7.77 walls in front of every monster
+        while (pi983 < props983.size) { drawSparsePropArt983(canvas, props983[pi983]); pi983++ }
         while (i < scTall.size) {
             val p = scTall[i++]
             if (p.y > y1) break
@@ -33169,7 +33253,7 @@ class GameView(context: Context) : View(context) {
             drawArena(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
         }
-        drawSparseProps964(canvas)   // v9.64/v9.67: 10 solid props per PvM map (none on Invasion), behind everything that moves
+        drawSparsePropShadows983(canvas)   // v9.83: prop shadows/footprints; art is depth-sorted with bodies
         drawHazards(canvas)
         drawBearTraps(canvas)
         drawBurnPatches(canvas)
@@ -33210,6 +33294,7 @@ class GameView(context: Context) : View(context) {
             drawHero(canvas)
             canvas.restore()
         } else drawHero(canvas)
+        drawSparsePropsFront983(canvas)   // v9.83: props south of the hero cover the hero
         if (currentMap.isInvasionMap()) {
             // Upper structures already drawn; no Graveyard walls
         } else if (currentMap == ArenaMap.DARK_FOREST) {
