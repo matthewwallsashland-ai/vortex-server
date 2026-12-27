@@ -1746,3 +1746,16 @@ Fast, Caster, Healer, Sniper, Assassin or Guardian — trading HP,
 damage, defense, speed and cooldowns around that 75% baseline
 (tanks are tougher and weaker, snipers fragile and hard-hitting,
 fast pets cast more often), shown in MENU > PETS.
+
+## v9.89 — More Pets
+26 more pets, 52 total — four themed to each PvM map. New: Crypt
+Spider, Ghost Ferret, Briar Boar, Moon Moth, Cinder Scorpion, Smoke
+Serpent, Ice Penguin, Glacier Yak Calf, Pearl Octopus, Lantern Eel,
+Clockwork Mouse, Gargoyle Pup, Crater Lizard, Star Shardling, Bilge
+Rat, Rope Monkey, Quartz Bunny, Prism Moth, Thorn Turtle, Leech
+Whelp, Zephyr Hawk, Thunder Foal, Cinder Bat, Forge Golem Mini,
+Tomb Yeti Cub and Aurora Fox. Each has painted art, a rarity, its
+own type stat profile at 75% of the owner, and 5 auto-cast
+skills/spells unlocking at pet Lv1/5/10/15/20. Common/Rare pets can
+be bought in MENU > PETS; all can drop on their home map or come
+from quest rewards.

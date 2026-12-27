@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * v9.88: PETS. Twenty-six companions, two themed to each PvM map.
+ * v9.88: PETS. Fifty-two companions, four themed to each PvM map (v9.89 added 26).
  * Common/rare pets can be bought in MENU > PETS; every pet can drop
  * from monsters on its home map (bosses much more often), and quest
  * completions can award one. The equipped pet follows, fights (or
@@ -68,7 +68,33 @@ object Pets988 {
         Def("magma_pup", "Magma Pup", ArenaMap.EMBER_DEPTHS, 1, 1000, Ability.BURN, Color.rgb(0xFF, 0x5A, 0x1A), 1.15, 310f, 0.92f, "Rock puppy with lava in its veins."),
         Def("ember_phoenix", "Ember Phoenix Chick", ArenaMap.EMBER_DEPTHS, 3, 0, Ability.NOVA, Color.rgb(0xFF, 0x8A, 0x3A), 1.5, 350f, 0.95f, "Born again every time it sneezes."),
         Def("frost_dragon", "Frost Dragon Whelp", ArenaMap.FROST_KINGS_TOMB, 3, 0, Ability.SLOW, Color.rgb(0xA8, 0xE4, 0xFF), 1.5, 350f, 0.98f, "The Frost King's smallest subject."),
-        Def("snow_owl", "Snow Owl", ArenaMap.FROST_KINGS_TOMB, 2, 0, Ability.HEAL, Color.rgb(0xD8, 0xF2, 0xFF), 1.2, 320f, 0.92f, "Wears a tiny crown of ice.")
+        Def("snow_owl", "Snow Owl", ArenaMap.FROST_KINGS_TOMB, 2, 0, Ability.HEAL, Color.rgb(0xD8, 0xF2, 0xFF), 1.2, 320f, 0.92f, "Wears a tiny crown of ice."),
+        Def("crypt_spider", "Crypt Spider", ArenaMap.GRAVEYARD, 1, 900, Ability.SLOW, Color.rgb(0xC8, 0xBE, 0xFF), 1.08, 320f, 0.9f, "Spins grave-silk snares."),
+        Def("ghost_ferret", "Ghost Ferret", ArenaMap.GRAVEYARD, 2, 0, Ability.MELEE, Color.rgb(0x96, 0xFF, 0xE6), 1.25, 380f, 0.88f, "Steals shinies from the dead."),
+        Def("briar_boar", "Briar Boar", ArenaMap.DARK_FOREST, 0, 350, Ability.MELEE, Color.rgb(0x78, 0xB4, 0x50), 1.05, 300f, 0.98f, "A walking thicket with tusks."),
+        Def("moon_moth", "Moon Moth", ArenaMap.DARK_FOREST, 2, 0, Ability.HEAL, Color.rgb(0xC8, 0xDC, 0xFF), 1.2, 300f, 0.9f, "Moon-dust that mends wounds."),
+        Def("cinder_scorpion", "Cinder Scorpion", ArenaMap.ASHEN_WASTES, 1, 950, Ability.BURN, Color.rgb(0xFF, 0x78, 0x28), 1.12, 320f, 0.92f, "Its sting smoulders for hours."),
+        Def("smoke_serpent", "Smoke Serpent", ArenaMap.ASHEN_WASTES, 3, 0, Ability.RANGED, Color.rgb(0xB4, 0xAA, 0xBE), 1.45, 360f, 0.95f, "A snake made of battlefield smoke."),
+        Def("ice_penguin", "Ice Penguin", ArenaMap.FROZEN_HOLLOW, 0, 300, Ability.SLOW, Color.rgb(0xAA, 0xE6, 0xFF), 1.0, 290f, 0.88f, "Slides everywhere. Judges everyone."),
+        Def("glacier_yak", "Glacier Yak Calf", ArenaMap.FROZEN_HOLLOW, 2, 0, Ability.MELEE, Color.rgb(0xDC, 0xF0, 0xFF), 1.28, 280f, 1.02f, "Small yak, mountain-sized stubbornness."),
+        Def("pearl_octopus", "Pearl Octopus", ArenaMap.SUNKEN_RUINS, 1, 900, Ability.NOVA, Color.rgb(0xFF, 0xB4, 0xD2), 1.1, 290f, 0.92f, "Eight arms, one perfect pearl."),
+        Def("lantern_eel", "Lantern Eel", ArenaMap.SUNKEN_RUINS, 2, 0, Ability.RANGED, Color.rgb(0x5A, 0xFF, 0xDC), 1.25, 350f, 0.92f, "It lights the drowned dark."),
+        Def("clockwork_mouse", "Clockwork Mouse", ArenaMap.HAUNTED_MANOR, 0, 350, Ability.MELEE, Color.rgb(0xF0, 0xC8, 0x78), 1.0, 370f, 0.82f, "It winds itself at midnight."),
+        Def("gargoyle_pup", "Gargoyle Pup", ArenaMap.HAUNTED_MANOR, 3, 0, Ability.NOVA, Color.rgb(0xBE, 0xAA, 0xFF), 1.48, 320f, 0.95f, "Stone by day, menace by night."),
+        Def("crater_lizard", "Crater Lizard", ArenaMap.THE_SCAR, 1, 1000, Ability.BURN, Color.rgb(0xBE, 0x82, 0xFF), 1.15, 330f, 0.92f, "Violet scales, crater heat."),
+        Def("star_shardling", "Star Shardling", ArenaMap.THE_SCAR, 3, 0, Ability.RANGED, Color.rgb(0xDC, 0xB4, 0xFF), 1.5, 350f, 0.88f, "A living splinter of the Fallen Star."),
+        Def("bilge_rat", "Bilge Rat", ArenaMap.THE_HULL, 0, 300, Ability.MELEE, Color.rgb(0xC8, 0xAA, 0x82), 1.0, 360f, 0.85f, "Knows every secret below deck."),
+        Def("rope_monkey", "Rope Monkey", ArenaMap.THE_HULL, 1, 950, Ability.RANGED, Color.rgb(0xFF, 0xBE, 0x6E), 1.12, 370f, 0.9f, "Swings the rigging like home."),
+        Def("quartz_bunny", "Quartz Bunny", ArenaMap.CRYSTAL_CAVERNS, 0, 350, Ability.HEAL, Color.rgb(0xFF, 0xE6, 0xFF), 1.05, 350f, 0.85f, "Crystal ears hum healing notes."),
+        Def("prism_moth", "Prism Moth", ArenaMap.CRYSTAL_CAVERNS, 3, 0, Ability.RANGED, Color.rgb(0xFF, 0xC8, 0xFF), 1.48, 340f, 0.92f, "Its wings split light into rainbows."),
+        Def("thorn_turtle", "Thorn Turtle", ArenaMap.BLOOD_MIRE, 1, 900, Ability.NOVA, Color.rgb(0x8C, 0xDC, 0x78), 1.12, 250f, 0.98f, "A swamp fortress on four legs."),
+        Def("leech_whelp", "Leech Whelp", ArenaMap.BLOOD_MIRE, 2, 0, Ability.BURN, Color.rgb(0xFF, 0x5A, 0x6E), 1.28, 320f, 0.9f, "It only wants a little blood. Probably."),
+        Def("zephyr_hawk", "Zephyr Hawk", ArenaMap.SKY_RUINS, 1, 1000, Ability.RANGED, Color.rgb(0xFF, 0xF0, 0xBE), 1.18, 390f, 0.9f, "Faster than the wind it rides."),
+        Def("thunder_foal", "Thunder Foal", ArenaMap.SKY_RUINS, 3, 0, Ability.MELEE, Color.rgb(0xBE, 0xDC, 0xFF), 1.5, 380f, 0.98f, "Lightning for a mane, thunder for hooves."),
+        Def("cinder_bat", "Cinder Bat", ArenaMap.EMBER_DEPTHS, 1, 950, Ability.BURN, Color.rgb(0xFF, 0x8C, 0x46), 1.15, 380f, 0.88f, "Wings edged with living embers."),
+        Def("forge_golem", "Forge Golem Mini", ArenaMap.EMBER_DEPTHS, 2, 0, Ability.MELEE, Color.rgb(0xFF, 0xAA, 0x5A), 1.32, 260f, 1.0f, "A pocket-sized forge with fists."),
+        Def("tomb_yeti", "Tomb Yeti Cub", ArenaMap.FROST_KINGS_TOMB, 2, 0, Ability.MELEE, Color.rgb(0xE6, 0xF5, 0xFF), 1.3, 300f, 1.0f, "Fluffy guardian of the frozen tomb."),
+        Def("aurora_fox", "Aurora Fox", ArenaMap.FROST_KINGS_TOMB, 3, 0, Ability.HEAL, Color.rgb(0x96, 0xFF, 0xE6), 1.5, 360f, 0.95f, "The northern lights, given a tail.")
     )
 
     fun byId(id: String): Def? = PETS.firstOrNull { it.id == id }
@@ -155,7 +181,33 @@ object Pets988 {
         "mire_frog" to Profile.GUARDIAN, "blood_bat" to Profile.ASSASSIN,
         "sky_griffin" to Profile.BRUISER, "cloud_serpent" to Profile.SNIPER,
         "magma_pup" to Profile.TANK, "ember_phoenix" to Profile.CASTER,
-        "frost_dragon" to Profile.CASTER, "snow_owl" to Profile.HEALER
+        "frost_dragon" to Profile.CASTER, "snow_owl" to Profile.HEALER,
+        "crypt_spider" to Profile.GUARDIAN,
+        "ghost_ferret" to Profile.ASSASSIN,
+        "briar_boar" to Profile.TANK,
+        "moon_moth" to Profile.HEALER,
+        "cinder_scorpion" to Profile.ASSASSIN,
+        "smoke_serpent" to Profile.CASTER,
+        "ice_penguin" to Profile.GUARDIAN,
+        "glacier_yak" to Profile.TANK,
+        "pearl_octopus" to Profile.CASTER,
+        "lantern_eel" to Profile.SNIPER,
+        "clockwork_mouse" to Profile.FAST,
+        "gargoyle_pup" to Profile.GUARDIAN,
+        "crater_lizard" to Profile.BRUISER,
+        "star_shardling" to Profile.CASTER,
+        "bilge_rat" to Profile.FAST,
+        "rope_monkey" to Profile.SNIPER,
+        "quartz_bunny" to Profile.HEALER,
+        "prism_moth" to Profile.CASTER,
+        "thorn_turtle" to Profile.TANK,
+        "leech_whelp" to Profile.ASSASSIN,
+        "zephyr_hawk" to Profile.SNIPER,
+        "thunder_foal" to Profile.BRUISER,
+        "cinder_bat" to Profile.FAST,
+        "forge_golem" to Profile.TANK,
+        "tomb_yeti" to Profile.BRUISER,
+        "aurora_fox" to Profile.HEALER
     )
 
     fun profile(def: Def): Profile = PROFILES[def.id] ?: Profile.BRUISER
@@ -211,7 +263,33 @@ object Pets988 {
         "magma_pup" to listOf("Lava Bite", "Rock Toss", "Magma Nova", "Eruption Fetch", "Volcano Pup"),
         "ember_phoenix" to listOf("Flame Nova", "Ember Wing", "Rebirth Flare", "Solar Dive", "Phoenix Ascendant"),
         "frost_dragon" to listOf("Frost Breath", "Ice Tail", "Glacier Nova", "Absolute Zero", "Frost King's Wrath"),
-        "snow_owl" to listOf("Snow Mend", "Frost Feather", "Ice Ward", "Aurora Renewal", "Crown of Winter")
+        "snow_owl" to listOf("Snow Mend", "Frost Feather", "Ice Ward", "Aurora Renewal", "Crown of Winter"),
+        "crypt_spider" to listOf("Grave Silk", "Web Shot", "Crypt Nova", "Soul Snare", "Tombweb Matriarch"),
+        "ghost_ferret" to listOf("Ghost Nip", "Phase Dash", "Wail Flurry", "Soul Thief", "Haunt Unleashed"),
+        "briar_boar" to listOf("Briar Gore", "Thorn Charge", "Bramble Nova", "Root Slam", "Ancient Thicket"),
+        "moon_moth" to listOf("Moon Mend", "Silver Bolt", "Lunar Ward", "Dream Renewal", "Full Moon Blessing"),
+        "cinder_scorpion" to listOf("Cinder Sting", "Ember Skitter", "Ash Nova", "Molten Venom", "Scorpion Pyre"),
+        "smoke_serpent" to listOf("Smoke Bolt", "Ash Coil", "Cinder Chain", "Suffocating Veil", "Ashen Leviathan"),
+        "ice_penguin" to listOf("Ice Peck", "Belly Slide", "Frost Nova", "Glacier Guard", "Penguin Blizzard"),
+        "glacier_yak" to listOf("Glacier Butt", "Ice Charge", "Avalanche Nova", "Permafrost Slam", "Mountain That Walks"),
+        "pearl_octopus" to listOf("Pearl Nova", "Ink Bolt", "Tide Grasp", "Coral Bloom", "Kraken's Cousin"),
+        "lantern_eel" to listOf("Lantern Bolt", "Shock Chain", "Abyss Nova", "Deep Current", "Leviathan's Lantern"),
+        "clockwork_mouse" to listOf("Gear Nip", "Spring Dash", "Chime Nova", "Escapement Rend", "Grandfather's Revenge"),
+        "gargoyle_pup" to listOf("Stone Nova", "Wing Slam", "Grave Bolt", "Statue's Wrath", "Manor Awakens"),
+        "crater_lizard" to listOf("Shard Bite", "Crater Spit", "Violet Nova", "Star-Iron Rend", "Crater King"),
+        "star_shardling" to listOf("Star Bolt", "Shard Chain", "Void Nova", "Gravity Lash", "Fallen Star Reborn"),
+        "bilge_rat" to listOf("Bilge Bite", "Rope Dash", "Rat Nova", "Plank Rend", "Mutiny"),
+        "rope_monkey" to listOf("Coconut Shot", "Rigging Swing", "Banana Barrage", "Captain's Mockery", "Broadside Monkey"),
+        "quartz_bunny" to listOf("Quartz Mend", "Prism Hop", "Crystal Ward", "Geode Renewal", "Cavern Lullaby"),
+        "prism_moth" to listOf("Prism Bolt", "Rainbow Chain", "Refraction Nova", "Spectrum Lash", "Living Rainbow"),
+        "thorn_turtle" to listOf("Thorn Nova", "Mire Slam", "Bog Bolt", "Shell Guard", "Swamp Fortress"),
+        "leech_whelp" to listOf("Blood Drain", "Crimson Lunge", "Sanguine Nova", "Vein Feast", "Blood Mire Horror"),
+        "zephyr_hawk" to listOf("Zephyr Bolt", "Sky Dive", "Wind Chain", "Storm Talons", "Heaven's Arrow"),
+        "thunder_foal" to listOf("Thunder Kick", "Storm Gallop", "Lightning Nova", "Tempest Charge", "Sky Stampede"),
+        "cinder_bat" to listOf("Ember Bite", "Cinder Dive", "Flame Nova", "Ash Rend", "Inferno Swarm"),
+        "forge_golem" to listOf("Forge Fist", "Anvil Slam", "Magma Nova", "Tempered Guard", "Living Foundry"),
+        "tomb_yeti" to listOf("Yeti Swipe", "Snowball Barrage", "Blizzard Nova", "Avalanche Hug", "Tomb Guardian"),
+        "aurora_fox" to listOf("Aurora Mend", "Starlight Bolt", "Aurora Ward", "Polar Renewal", "Skyfire Blessing")
     )
 
     /** Five auto-cast skills/spells; unlocks at pet Lv1/5/10/15/20. */

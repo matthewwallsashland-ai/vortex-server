@@ -9,7 +9,7 @@ import android.graphics.RectF
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** v9.88: painted pet sprites (26 species); drawn fallback in GameView. */
+/** v9.88: painted pet sprites (52 species); drawn fallback in GameView. */
 object PetSprites988 {
     private val cache = HashMap<String, Bitmap?>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -41,6 +41,32 @@ object PetSprites988 {
         "ember_phoenix" -> R.drawable.pet988_ember_phoenix
         "frost_dragon" -> R.drawable.pet988_frost_dragon
         "snow_owl" -> R.drawable.pet988_snow_owl
+        "crypt_spider" -> R.drawable.pet989_crypt_spider
+        "ghost_ferret" -> R.drawable.pet989_ghost_ferret
+        "briar_boar" -> R.drawable.pet989_briar_boar
+        "moon_moth" -> R.drawable.pet989_moon_moth
+        "cinder_scorpion" -> R.drawable.pet989_cinder_scorpion
+        "smoke_serpent" -> R.drawable.pet989_smoke_serpent
+        "ice_penguin" -> R.drawable.pet989_ice_penguin
+        "glacier_yak" -> R.drawable.pet989_glacier_yak
+        "pearl_octopus" -> R.drawable.pet989_pearl_octopus
+        "lantern_eel" -> R.drawable.pet989_lantern_eel
+        "clockwork_mouse" -> R.drawable.pet989_clockwork_mouse
+        "gargoyle_pup" -> R.drawable.pet989_gargoyle_pup
+        "crater_lizard" -> R.drawable.pet989_crater_lizard
+        "star_shardling" -> R.drawable.pet989_star_shardling
+        "bilge_rat" -> R.drawable.pet989_bilge_rat
+        "rope_monkey" -> R.drawable.pet989_rope_monkey
+        "quartz_bunny" -> R.drawable.pet989_quartz_bunny
+        "prism_moth" -> R.drawable.pet989_prism_moth
+        "thorn_turtle" -> R.drawable.pet989_thorn_turtle
+        "leech_whelp" -> R.drawable.pet989_leech_whelp
+        "zephyr_hawk" -> R.drawable.pet989_zephyr_hawk
+        "thunder_foal" -> R.drawable.pet989_thunder_foal
+        "cinder_bat" -> R.drawable.pet989_cinder_bat
+        "forge_golem" -> R.drawable.pet989_forge_golem
+        "tomb_yeti" -> R.drawable.pet989_tomb_yeti
+        "aurora_fox" -> R.drawable.pet989_aurora_fox
         else -> 0
     }
 
