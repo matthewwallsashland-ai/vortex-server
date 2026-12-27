@@ -3075,6 +3075,13 @@ class GameView(context: Context) : View(context) {
     // v9.76 salvage/craft materials
     private var shardDust976: Int = prefs.getInt("shard_dust976", 0).coerceAtLeast(0)
     private var essence976: Int = prefs.getInt("essence976", 0).coerceAtLeast(0)
+    // v9.92 corruption: 0..20, persisted; Lantern Draughts are the cleansing item
+    private var corruption992: Int = prefs.getInt("corruption992", 0).coerceIn(0, Corruption992.MAX)
+    private var lanternDraught992: Int = prefs.getInt("lantern_draught992", 0).coerceAtLeast(0)
+    private var corruptHoardT992 = 60f
+    private var corruptWhisperT992 = 50f
+    private var corruptHuntT992 = 120f
+    private var corruptArm992 = ""
     // v9.90 quests: three endless random slots, always filled and tracked
     // (replaces the v9.87 daily/weekly board). questActive987 holds the
     // slots in order; questSeed990 is the next random-quest seed.
@@ -4302,7 +4309,7 @@ class GameView(context: Context) : View(context) {
     private data class GroundRune(var x: Float, var y: Float, var t: Float, val rune: Rune, val phase: Float)
     private val groundRunes = mutableListOf<GroundRune>()
     // v9.25: raw shards on the ground, glowing in their affinity color.
-    private data class GroundShard(var x: Float, var y: Float, var t: Float, val affinity: String, val phase: Float)
+    private data class GroundShard(var x: Float, var y: Float, var t: Float, val affinity: String, val phase: Float, val boss992: Boolean = false)   // v9.92 boss shards corrupt more
     private val groundShards = mutableListOf<GroundShard>()
     // v7.54: gear a monster dropped (yours alone online).
     private data class GroundGear(var x: Float, var y: Float, var t: Float, val weapon: Weapon?, val armor: Armor?, val lv: Int, val phase: Float, val rarity: Int = 0, val affixes: List<Pair<Int, Int>> = emptyList(), val setId: String = "")   // v8.38; v8.45 setId
@@ -4725,6 +4732,8 @@ class GameView(context: Context) : View(context) {
             .putString("artifact_armor970", artifactArmor970)
             .putInt("shard_dust976", shardDust976)
             .putInt("essence976", essence976)
+            .putInt("corruption992", corruption992)   // v9.92
+            .putInt("lantern_draught992", lanternDraught992)
             .putString("quests987", Quests987.encode(questActive987))   // v9.90: the 3 quest slots
             .putLong("quest_seed990", questSeed990)
             .putString("pets988", Pets988.encode(petsOwned988))   // v9.88
@@ -4935,7 +4944,7 @@ class GameView(context: Context) : View(context) {
     /** Buy one new potion in the magic shop (same bag limit as the old potions). */
     private fun pbBuy(id: String) {
         if (!PotionBarRules.unlocked(id, level)) { sound.play("error"); return }
-        val price = PotionBarRules.price(id)
+        val price = corruptPrice992(PotionBarRules.price(id))
         if (coins < price || totalPotions() >= potionCapacity()) { sound.play("error"); return }
         coins -= price
         pbAdd(id, 1)
@@ -4952,15 +4961,15 @@ class GameView(context: Context) : View(context) {
         var boughtNow = false
         if (have <= 0) {
             // none left: the bar can buy one on the spot if you can afford it (v8.47: unless AUTO-BUY is off; mixes are never bought)
-            if (!bar || !pbAutoBuy || PotionAlchemyRules.isMix(id) || coins < PotionBarRules.price(id) || !PotionBarRules.unlocked(id, level)) { sound.play("error"); return false }
-            coins -= PotionBarRules.price(id); boughtNow = true
+            if (!bar || !pbAutoBuy || PotionAlchemyRules.isMix(id) || coins < corruptPrice992(PotionBarRules.price(id)) || !PotionBarRules.unlocked(id, level)) { sound.play("error"); return false }
+            coins -= corruptPrice992(PotionBarRules.price(id)); boughtNow = true
             have = 1
         }
-        if (!pbApply(id)) { if (boughtNow) coins += PotionBarRules.price(id); return false }   // v9.39: refund an auto-bought potion that could not be drunk (full HP/Magic/Power)
+        if (!pbApply(id)) { if (boughtNow) coins += corruptPrice992(PotionBarRules.price(id)); return false }   // v9.39: refund an auto-bought potion that could not be drunk (full HP/Magic/Power)
         if (!boughtNow) pbAdd(id, -1)
         // auto replacement
-        if (bar && pbAutoBuy && !PotionAlchemyRules.isMix(id) && !boughtNow && coins >= PotionBarRules.price(id) && (totalPotions() < potionCapacity())) {
-            coins -= PotionBarRules.price(id)
+        if (bar && pbAutoBuy && !PotionAlchemyRules.isMix(id) && !boughtNow && coins >= corruptPrice992(PotionBarRules.price(id)) && (totalPotions() < potionCapacity())) {
+            coins -= corruptPrice992(PotionBarRules.price(id))
             pbAdd(id, 1)
         }
         if (bar) {
@@ -4985,7 +4994,7 @@ class GameView(context: Context) : View(context) {
         val o = PotionBarRules.OLD_IDS.indexOf(id)
         if (o >= 0) {
             when (id) {
-                "heal" -> { if (heroHp >= maxHp()) return false; heroHp = min(heroHp + maxHp() / 2, maxHp()); sound.play("heal", 0.8f) }
+                "heal" -> { if (heroHp >= maxHp()) return false; heroHp = min(heroHp + corruptHeal992(maxHp() / 2), maxHp()); sound.play("heal", 0.8f) }   // v9.92
                 "might" -> mightT = 30f
                 "swift" -> swiftT = 20f
                 "stone" -> stoneT = 20f
@@ -5991,6 +6000,7 @@ class GameView(context: Context) : View(context) {
         // so it can't be re-equipped free / duplicated. Checked after receiving, so
         // getting the same weapon/armor back in the same trade keeps ownership.
         for (g in gaveGear) lastCopyCleanup939(g.isWeapon, g.itemName)   // v9.39: shared with giSell (adds infusion cleanup)
+        if (gotShards > 0) corruptGather992(gotShards, bossShard = false)   // v9.92 traded shards are gathered shards
         saveGear(); savePotions(); pbSave()   // v9.38 traded potions (incl. old heal/might/swift/stone) must persist
         addChat("🤝 Trade complete with " + partnerName + "! Gave " + gaveGear.size + " gear, " + gaveRunes + " runes, " + gaveScrolls + " scrolls, " + gaveShards + " shards, " + tradeMine.coins + "c · Got " + got + " gear, " + gotRunes + " runes, " + gotScrolls + " scrolls, " + gotShards + " shards, " + tradeTheirs.coins + "c.", CARD_GREEN)
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 90f, "TRADE COMPLETE!", 2.2f, CARD_GREEN, true))
@@ -6267,6 +6277,7 @@ class GameView(context: Context) : View(context) {
     ) {
         if (!isHostileRemote(r) || rawDmg <= 0) return
         var dmg = rawDmg
+        if (corruption992 >= 5) dmg = max(1, Math.round(dmg * Corruption992.dmgMult(corruption992)).toInt())   // v9.92 warping trait
         if (weakenT > 0f) dmg = UndeadRules.weakened(dmg)
         if (deathWeakT > 0f) dmg = max(1, (dmg * PotionBarRules.WEAK_MULT).toInt())
         if (pbLeechT > 0f && !dead) heroHp = min(maxHp(), heroHp + max(1, (dmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
@@ -6737,7 +6748,7 @@ class GameView(context: Context) : View(context) {
             if (id.isEmpty() || PotionAlchemyRules.onCooldown(id, pbCd)) continue
             if (!PotionAlchemyRules.shouldAutoDrink(mode, heroHp.toFloat(), maxHp().toFloat(), curMagic, magicPool(), curPower, powerPool())) continue
             if (pbCount(id) <= 0) {
-                val buyable = pbAutoBuy && !PotionAlchemyRules.isMix(id) && coins >= PotionBarRules.price(id) && PotionBarRules.unlocked(id, level)
+                val buyable = pbAutoBuy && !PotionAlchemyRules.isMix(id) && coins >= corruptPrice992(PotionBarRules.price(id)) && PotionBarRules.unlocked(id, level)
                 if (!buyable) continue
             }
             if (pbDrink(id, true)) {
@@ -6815,7 +6826,7 @@ class GameView(context: Context) : View(context) {
         val planned = HashMap<String, Int>()
         for (id in pbBar.distinct()) {
             if (!pb847Buyable(id)) continue
-            val price = PotionBarRules.price(id)
+            val price = corruptPrice992(PotionBarRules.price(id))
             var have = pbCount(id)
             while (have < 3 && room > 0 && money >= price) { have++; room--; money -= price; n++; cost += price; planned[id] = (planned[id] ?: 0) + 1 }
         }
@@ -6826,7 +6837,7 @@ class GameView(context: Context) : View(context) {
         var n = 0; var cost = 0
         for (id in pbBar.distinct()) {
             if (!pb847Buyable(id)) continue
-            val price = PotionBarRules.price(id)
+            val price = corruptPrice992(PotionBarRules.price(id))
             while (pbCount(id) < 3 && room > 0 && coins >= price) { coins -= price; pbAdd(id, 1); room--; n++; cost += price }
         }
         if (n == 0) { sound.play("error"); pb847Say(if (room <= 0) "Potion bag full." else "Nothing to refill (belt full, not enough coins, or locked).") }
@@ -7777,14 +7788,14 @@ class GameView(context: Context) : View(context) {
         body.add("You carry " + count + ". Bag: " + totalPotions() + "/" + potionCapacity() + " potions.")
         body.add("On the potion bar, drinking buys a replacement if auto-buy is on, you can afford it and the bag has room.")
         if (!shop && PotionAlchemyRules.nextTierId(id) != null) body.add("Alchemy: 3 of these upgrade into 1 " + PotionAlchemyRules.label(PotionAlchemyRules.nextTierId(id)!!) + " (you have " + count + ").")   // v8.47
-        val lines = toRd(MenuViewRules.plainLines(PotionBarRules.label(id), PotionBarRules.price(id).toString() + " coins each", "", body, emptyList()), Color.WHITE, 1f)
+        val lines = toRd(MenuViewRules.plainLines(PotionBarRules.label(id), corruptPrice992(PotionBarRules.price(id)).toString() + " coins each", "", body, emptyList()), Color.WHITE, 1f)
         val btns = ArrayList<MBtn>()
         val full = totalPotions() >= potionCapacity()
-        if (shop) btns.add(MBtn("BUY " + PotionBarRules.price(id) + "c", RUNE_GOLD, enabled = !full && coins >= PotionBarRules.price(id) && PotionBarRules.unlocked(id, level)) { pbBuy(id) })
+        if (shop) btns.add(MBtn("BUY " + corruptPrice992(PotionBarRules.price(id)) + "c", RUNE_GOLD, enabled = !full && coins >= corruptPrice992(PotionBarRules.price(id)) && PotionBarRules.unlocked(id, level)) { pbBuy(id) })
         else {
             btns.add(MBtn("USE", CARD_GREEN) { pbDrink(id, false) })
-            btns.add(MBtn("SELL " + (PotionBarRules.price(id) / 2) + "c", RUNE_GOLD, armLabel = "SELL FOR " + (PotionBarRules.price(id) / 2) + "c?", closes = true) {   // v9.40
-                if (pbCount(id) > 0) { pbAdd(id, -1); coins += PotionBarRules.price(id) / 2; sound.play("coin"); saveGear(); savePotions(); pbSave() }
+            btns.add(MBtn("SELL " + (corruptPrice992(PotionBarRules.price(id)) / 2) + "c", RUNE_GOLD, armLabel = "SELL FOR " + (corruptPrice992(PotionBarRules.price(id)) / 2) + "c?", closes = true) {   // v9.40
+                if (pbCount(id) > 0) { pbAdd(id, -1); coins += corruptPrice992(PotionBarRules.price(id)) / 2; sound.play("coin"); saveGear(); savePotions(); pbSave() }
             })
             pb847UpgradeBtn(id)?.let { btns.add(it) }   // v8.47
             pbSlotButtons(btns, id)
@@ -14077,6 +14088,8 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(hx, hz - 130f, "WORLD BOSS TIER " + r.tier + "!", 2.6f, def.color, true))
         spawnBurst(hx, hz, def.color, 36, 380f, 7f, 0.9f)
         spawnRing(hx, hz, def.color, 300f, 1f)
+        corruptGather992(r.shards, bossShard = true, worldBossShard = true)   // v9.92 its shards are the worst
+        cleanseCorruption992(Corruption992.WORLD_BOSS_CLEANSE, "thwarting the Hollow King")   // v9.92
         saveGear()
         questEvent987(Quests987.Kind.WORLD_BOSS, 1)   // v9.87 Kingslayer contract
         // v9.91: a world-boss kill also counts as a kill and a boss kill for
@@ -14263,6 +14276,8 @@ class GameView(context: Context) : View(context) {
             spawnBurst(hx, hz, def.color, 30, 340f, 7f, 0.9f)
             spawnRing(hx, hz, def.color, 260f, 1f)
         }
+        if (def.shards > 0) corruptGather992(def.shards, bossShard = false)   // v9.92 reward shards still whisper
+        cleanseCorruption992(Corruption992.QUEST_CLEANSE, "finishing a quest steadies you")   // v9.92
         Pets988.rollQuest(def.big, Random)?.let { petGrant988(it, "quest reward") }   // v9.88, v9.90: big quests keep the old weekly odds
         sound.play("levelup", 0.9f)
         saveGear()
@@ -14810,6 +14825,189 @@ class GameView(context: Context) : View(context) {
         return max(0f, contentH - (armoryListBottom() - armoryListTop()) + 20f)
     }
 
+
+    // ==================== v9.92 CORRUPTION menu / HUD / aura ====================
+    private fun corruptBtnRect992(i: Int): RectF {
+        val p = statsPanelRect()
+        val bw = (p.width() - 48f - 24f) / 2f
+        val left = p.left + 24f + (i % 2) * (bw + 24f)
+        val top = p.bottom - 300f + (i / 2) * 84f
+        return RectF(left, top, left + bw, top + 68f)
+    }
+
+    private fun corruptDestroyPick992(): Shards925.Affinity? =
+        Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }.maxByOrNull { shardCount925(it.name) }
+
+    private fun drawCorruptionTab992(canvas: Canvas) {
+        val w = width.toFloat()
+        val p = statsPanelRect()
+        val col = Corruption992.color(corruption992)
+        canvas.drawText("$coins coins · $essence976 Essence · raw shards carried " + corruptTotalShards992() +
+            " · Lantern Draughts x" + lanternDraught992, w / 2f, p.top + 92f, subPaint)
+        // Big meter.
+        val mx = p.left + 60f; val mw = p.width() - 120f; val my = p.top + 130f
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(200, 0x14, 0x0A, 0x20)
+        canvas.drawRoundRect(RectF(mx, my, mx + mw, my + 52f), 16f, 16f, paint)
+        paint.color = col
+        val frac = corruption992 / Corruption992.MAX.toFloat()
+        if (frac > 0f) canvas.drawRoundRect(RectF(mx, my, mx + mw * frac, my + 52f), 16f, 16f, paint)
+        paint.color = Color.argb(220, 255, 255, 255)
+        for (t in listOf(5, 10, 15)) {
+            val tx = mx + mw * t / 20f
+            canvas.drawRect(tx - 2f, my, tx + 2f, my + 52f, paint)
+        }
+        val oldSize = menuTabTextPaint.textSize
+        val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 30f
+        menuTabTextPaint.color = Color.WHITE
+        canvas.drawText("☠ CORRUPTION " + corruption992 + "/20 — " + Corruption992.stageName(corruption992).uppercase(),
+            w / 2f, my + 37f, menuTabTextPaint)
+        // What it does now, and the traits.
+        var y = my + 96f
+        menuTabTextPaint.textAlign = Paint.Align.LEFT
+        menuTabTextPaint.textSize = 25f
+        menuTabTextPaint.color = Color.argb(230, 235, 230, 245)
+        val now = "Now: damage x" + Corruption992.dmgMult(corruption992) +
+            " · healing x" + Corruption992.healMult(corruption992) +
+            " · prices x" + Corruption992.priceMult(corruption992) +
+            (if (Corruption992.leechFrac(corruption992) > 0.0) " · lifesteal " + (Corruption992.leechFrac(corruption992) * 100).toInt() + "%" else "") +
+            (if (Corruption992.huntEvery(corruption992) > 0f) " · THE HOLLOW KING HUNTS YOU" else "")
+        canvas.drawText(ellipsize(menuTabTextPaint, now, p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
+        y += 36f
+        menuTabTextPaint.color = Color.argb(200, 205, 200, 225)
+        canvas.drawText(ellipsize(menuTabTextPaint,
+            "Gathering raw shards raises it (boss shards worse, hoarding 10+ whispers every minute). Infusing may nudge it; forging artifacts marks you.",
+            p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
+        y += 44f
+        for (tr in Corruption992.TRAITS) {
+            val on = corruption992 >= tr.at
+            menuTabTextPaint.color = if (on) col else Color.argb(150, 190, 190, 210)
+            menuTabTextPaint.textSize = 27f
+            canvas.drawText((if (on) "☠ " else "· ") + tr.at + " " + tr.name + ": " + tr.benefit,
+                p.left + 40f, y, menuTabTextPaint)
+            y += 32f
+            menuTabTextPaint.textSize = 23f
+            menuTabTextPaint.color = if (on) Color.argb(220, 255, 190, 200) else Color.argb(130, 180, 180, 200)
+            canvas.drawText(ellipsize(menuTabTextPaint, "    Cost: " + tr.cost, p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
+            y += 40f
+        }
+        menuTabTextPaint.textSize = 24f
+        menuTabTextPaint.color = Color.rgb(0xFF, 0xE8, 0x9A)
+        canvas.drawText(ellipsize(menuTabTextPaint,
+            "Cleanse: Lanternbearer rite (-3) · destroy a raw shard (-1, or in ARMORY > SHARDS) · finish quests (-1) · slay a world boss (-2) · Lantern Draught (-2).",
+            p.width() - 80f), p.left + 40f, y + 4f, menuTabTextPaint)
+        // Buttons: rite / buy draught / drink / destroy.
+        val pick = corruptDestroyPick992()
+        val labels = listOf(
+            (if (corruptArm992 == "rite") "SURE? RITE -3" else
+                "🕯 RITE -3 (" + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " ESS)"),
+            "BUY DRAUGHT " + corruptPrice992(Corruption992.DRAUGHT_PRICE) + "c",
+            "DRINK DRAUGHT x" + lanternDraught992 + " (-2)",
+            (if (corruptArm992 == "destroy") "SURE? DESTROY SHARD" else
+                "DESTROY " + (pick?.name?.uppercase() ?: "SHARD") + " (-1)")
+        )
+        val enabled = listOf(
+            corruption992 > 0 && coins >= Corruption992.riteCoins(corruption992, level) && essence976 >= Corruption992.riteEssence(corruption992),
+            coins >= corruptPrice992(Corruption992.DRAUGHT_PRICE),
+            lanternDraught992 > 0 && corruption992 > 0,
+            pick != null
+        )
+        for (i in labels.indices) {
+            val r = corruptBtnRect992(i)
+            MenuUiArt.drawButton(canvas, r, 20f,
+                if (enabled[i]) Color.rgb(0x3A, 0x2E, 0x10) else Color.rgb(0x2A, 0x2A, 0x34),
+                if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(140, 190, 190, 205),
+                enabled = enabled[i], primary = false)
+            menuTabTextPaint.textAlign = Paint.Align.CENTER
+            menuTabTextPaint.textSize = 25f
+            menuTabTextPaint.color = if (enabled[i]) Color.WHITE else Color.argb(150, 200, 200, 215)
+            canvas.drawText(ellipsize(menuTabTextPaint, labels[i], r.width() - 20f), r.centerX(), r.centerY() + 9f, menuTabTextPaint)
+        }
+        menuTabTextPaint.textSize = oldSize
+        menuTabTextPaint.textAlign = oldAlign
+    }
+
+    private fun corruptTap992(x: Float, y: Float) {
+        for (i in 0 until 4) {
+            if (!corruptBtnRect992(i).contains(x, y)) continue
+            when (i) {
+                0 -> if (corruptArm992 == "rite") { corruptArm992 = ""; corruptRite992() }
+                     else { corruptArm992 = "rite"; sound.play("click") }
+                1 -> { corruptArm992 = ""; corruptBuyDraught992() }
+                2 -> { corruptArm992 = ""; corruptDrinkDraught992() }
+                else -> if (corruptArm992 == "destroy") {
+                        corruptArm992 = ""
+                        corruptDestroyPick992()?.let { corruptDestroyShard992(it) }
+                    } else { corruptArm992 = "destroy"; sound.play("click") }
+            }
+            return
+        }
+    }
+
+    /** HUD: a corruption pill under the quest tracker (only once it matters). */
+    private fun drawCorruptionHud992(canvas: Canvas, w: Float, h: Float) {
+        if (corruption992 <= 0) return
+        val bw = 330f
+        val left = w - bw - 24f
+        val top = 206f + 34f + Quests987.SLOTS * 30f + 8f + 10f
+        val col = Corruption992.color(corruption992)
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(165, 0x16, 0x06, 0x20)
+        canvas.drawRoundRect(RectF(left, top, left + bw, top + 40f), 14f, 14f, paint)
+        paint.color = col
+        val frac = corruption992 / Corruption992.MAX.toFloat()
+        canvas.drawRoundRect(RectF(left + 4f, top + 30f, left + 4f + (bw - 8f) * frac, top + 36f), 3f, 3f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = col
+        canvas.drawRoundRect(RectF(left, top, left + bw, top + 40f), 14f, 14f, paint)
+        paint.style = Paint.Style.FILL
+        val oldSize = menuTabTextPaint.textSize
+        val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textSize = 20f
+        menuTabTextPaint.textAlign = Paint.Align.LEFT
+        menuTabTextPaint.color = col
+        canvas.drawText("☠ CORRUPTION " + corruption992 + "/20 · " + Corruption992.stageName(corruption992),
+            left + 14f, top + 24f, menuTabTextPaint)
+        menuTabTextPaint.textSize = oldSize
+        menuTabTextPaint.textAlign = oldAlign
+    }
+
+    /** Violet aura + glowing eyes, stronger each stage (Marked and worse). */
+    private fun drawCorruptionAura992(canvas: Canvas, x: Float, y: Float, c: Int) {
+        val stage = Corruption992.stage(c)
+        if (stage < 2) return
+        val col = Corruption992.color(c)
+        val pulse = 0.5f + 0.5f * sin(time * 3.5f)
+        paint.style = Paint.Style.FILL
+        paint.color = col
+        paint.alpha = (26 + stage * 12 + pulse * 22f).toInt().coerceIn(0, 140)
+        canvas.drawCircle(x, y - 8f, HERO_R + 16f + stage * 7f + pulse * 6f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f + stage
+        paint.alpha = (110 + pulse * 90f).toInt().coerceIn(0, 230)
+        canvas.drawOval(RectF(x - 36f - stage * 4f, y + 4f, x + 36f + stage * 4f, y + 38f), paint)
+        paint.style = Paint.Style.FILL
+        paint.alpha = 255
+        // Eyes.
+        paint.color = col
+        canvas.drawCircle(x - 7f, y - 34f, 3.2f, paint)
+        canvas.drawCircle(x + 7f, y - 34f, 3.2f, paint)
+        // Rising motes at Claimed+.
+        if (stage >= 3) {
+            for (i in 0 until 5) {
+                val ph = (time * 0.7f + i * 0.37f) % 1f
+                val mx2 = x + sin((i * 2.4f + time * 1.7f).toDouble()).toFloat() * 30f
+                paint.alpha = ((1f - ph) * 200f).toInt().coerceIn(0, 200)
+                canvas.drawCircle(mx2, y + 18f - ph * 95f, 3.5f, paint)
+            }
+            paint.alpha = 255
+        }
+    }
+
     private fun drawPetTab988(canvas: Canvas) {
         val w = width.toFloat()
         val p = statsPanelRect()
@@ -14856,10 +15054,10 @@ class GameView(context: Context) : View(context) {
             val label = when {
                 equipped -> "EQUIPPED ✓"
                 owned != null -> "EQUIP"
-                def.price > 0 -> "BUY " + def.price + "c"
+                def.price > 0 -> "BUY " + corruptPrice992(def.price) + "c"   // v9.92
                 else -> "DROP / QUEST"
             }
-            val canBuy = owned == null && def.price > 0 && coins >= def.price
+            val canBuy = owned == null && def.price > 0 && coins >= corruptPrice992(def.price)
             MenuUiArt.drawButton(canvas, br, 18f,
                 if (equipped) Color.rgb(0x2A, 0x3A, 0x2E) else if (owned != null || canBuy) MenuUiArt.GOLD_BRIGHT else Color.rgb(0x33, 0x33, 0x40),
                 if (equipped) MenuUiArt.EMERALD else if (owned != null || canBuy) Color.rgb(0xFF, 0xEE, 0xB4) else Color.argb(160, 200, 205, 220),
@@ -14882,14 +15080,14 @@ class GameView(context: Context) : View(context) {
                     addChat("🐾 " + def.name + " is now following you.", def.color)
                 }
             } else if (def.price > 0) {
-                if (coins >= def.price) {
-                    coins -= def.price
+                if (coins >= corruptPrice992(def.price)) {
+                    coins -= corruptPrice992(def.price)   // v9.92
                     petGrant988(def, "the pet shop")
                     petEquip991(def.id)   // v9.91: new pet fresh, old pet preserved
                     saveGear()
                 } else {
                     sound.play("error", 0.6f)
-                    addChat("🐾 " + def.name + " costs " + def.price + " coins — you have " + coins + ".", Color.rgb(0xE0, 0x60, 0x40))
+                    addChat("🐾 " + def.name + " costs " + corruptPrice992(def.price) + " coins — you have " + coins + ".", Color.rgb(0xE0, 0x60, 0x40))
                 }
             } else {
                 sound.play("click")
@@ -15325,7 +15523,7 @@ class GameView(context: Context) : View(context) {
         val from = if (i >= 0) list[i].second else 0
         if (from >= EnchantRules.MAX_RANK) { enchNote = d.label + " is already rank III"; sound.play("error", 0.6f); return }
         if (i < 0 && list.size >= keySlots(key)) { enchNote = "No free slot - remove an enchantment first"; sound.play("error", 0.6f); return }
-        val price = EnchantRules.upgradePrice(d.base, from, from + 1)
+        val price = corruptPrice992(EnchantRules.upgradePrice(d.base, from, from + 1))
         if (coins < price) { enchNote = "Need " + price + "c for " + enchLabel(id, from + 1); sound.play("error", 0.6f); return }
         val oldMax = maxHp()
         coins -= price
@@ -15728,7 +15926,7 @@ class GameView(context: Context) : View(context) {
                 2 -> if (d != null) {
                     val rk = row.rank
                     val maxed = rk >= EnchantRules.MAX_RANK
-                    val price = if (maxed) 0 else EnchantRules.upgradePrice(d.base, rk, rk + 1)
+                    val price = if (maxed) 0 else corruptPrice992(EnchantRules.upgradePrice(d.base, rk, rk + 1))
                     MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = d.color, highlighted = true)
                     enchMedallion855(canvas, r.left + 56f, r.centerY(), d.color, d.label.take(1))
                     shopNamePaint.textAlign = Paint.Align.LEFT
@@ -15803,7 +16001,7 @@ class GameView(context: Context) : View(context) {
                 }
                 4 -> if (d != null) {
                     val full = itemEnchants(row.key).size >= keySlots(row.key)
-                    val afford = coins >= d.base
+                    val afford = coins >= corruptPrice992(d.base)   // v9.92
                     MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = d.color, highlighted = false, locked = full)
                     enchMedallion855(canvas, r.left + 56f, r.centerY(), d.color, d.label.take(1), dim = full)
                     shopNamePaint.textAlign = Paint.Align.LEFT
@@ -15830,7 +16028,7 @@ class GameView(context: Context) : View(context) {
                         shopStatPaint.color = MenuUiArt.CRIMSON
                         canvas.drawText("NO FREE SLOT", r.right - 24f, r.top + 42f, shopStatPaint)
                     }
-                    enchPill855(canvas, r, "BUY I · " + d.base + "c", afford && !full)
+                    enchPill855(canvas, r, "BUY I · " + corruptPrice992(d.base) + "c", afford && !full)
                     if (firstOfSection) enchRibbon855(canvas, r, "BUY ENCHANTMENTS")
                 }
             }
@@ -15912,7 +16110,7 @@ class GameView(context: Context) : View(context) {
         }
         val lv = if (gi != null) gi.level else gearLevels[key] ?: 0
         if (lv >= GearRules.maxLevel(level)) { smithNote = label + " is at +" + lv + ", the max for Lv" + level + " (+1 every 2 levels past 20)"; sound.play("error", 0.6f); return }
-        val cost = GearRules.upgradeCost(price, lv + 1)
+        val cost = corruptPrice992(GearRules.upgradeCost(price, lv + 1))
         if (coins < cost) {
             smithNote = "Need " + cost + "c for " + label + " +" + (lv + 1)
             sound.play("error", 0.6f)
@@ -16143,10 +16341,11 @@ class GameView(context: Context) : View(context) {
 
     /** v8.38 shop: always buy a fresh Common copy (duplicates allowed). */
     private fun giBuyWeapon(w: Weapon): Boolean {
-        if (coins < w.price) return false
+        val price992 = corruptPrice992(w.price)   // v9.92
+        if (coins < price992) return false
         if (giBagFull(true)) { shopNote838 = "Weapon bag full (" + GearLootRules.BAG_WEAPONS + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
-        coins -= w.price
-        val g863 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = w.price)
+        coins -= price992
+        val g863 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = price992)
         ownedWeapons.add(w.name)
         // v8.63: buying your first weapon equips it, so character creation can enter the arena.
         if (weapon == null && !weaponLocked(w)) giEquip(g863)
@@ -16154,10 +16353,11 @@ class GameView(context: Context) : View(context) {
         return true
     }
     private fun giBuyArmor(a: Armor): Boolean {
-        if (a.isNone || coins < a.price) return false
+        val price992 = corruptPrice992(a.price)   // v9.92
+        if (a.isNone || coins < price992) return false
         if (giBagFull(false)) { shopNote838 = "Armor bag full (" + GearLootRules.BAG_ARMOR + ") — sell extras in Satchel"; sound.play("error", 0.6f); return false }
-        coins -= a.price
-        val g863 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = a.price)
+        coins -= price992
+        val g863 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = price992)
         ownedArmor.add(a.name)
         // v8.63: buying armor for an empty slot wears it right away.
         if (pieceIn(a.slot) == null && !armorLocked(a)) giEquip(g863)
@@ -16184,9 +16384,9 @@ class GameView(context: Context) : View(context) {
 
     /** Buy and open a crate. Returns the new gear, or null if it couldn't be bought. */
     private fun crateOpen849(grade: Int, armor: Boolean): GearInstance? {
-        if (coins < CrateRules.price(grade)) { sound.play("error"); crateNote849 = "Not enough coins for a " + CrateRules.name(grade) + " (" + CrateRules.price(grade) + "c)."; return null }
+        if (coins < corruptPrice992(CrateRules.price(grade))) { sound.play("error"); crateNote849 = "Not enough coins for a " + CrateRules.name(grade) + " (" + corruptPrice992(CrateRules.price(grade)) + "c)."; return null }
         if (giBagFull(!armor)) { sound.play("error"); crateNote849 = (if (armor) "Armor" else "Weapon") + " bag full — sell extras in Satchel."; return null }
-        coins -= CrateRules.price(grade)
+        coins -= corruptPrice992(CrateRules.price(grade))
         val rar = CrateRules.rollRarity(grade, Random)
         val lv = CrateRules.rollPreForgeLevel(grade, Random)
         val g: GearInstance
@@ -16219,7 +16419,7 @@ class GameView(context: Context) : View(context) {
         val id = parts.getOrNull(0)?.toIntOrNull() ?: return null
         val grade = (parts.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, CrateRules.GRADES - 1)
         val armor = parts.getOrNull(2) == "1"
-        val price = CrateRules.price(grade)
+        val price = corruptPrice992(CrateRules.price(grade))
         val g = giById(id)
         val lines = ArrayList<RdLine>()
         val btns = ArrayList<MBtn>()
@@ -16277,7 +16477,7 @@ class GameView(context: Context) : View(context) {
 
     private fun drawCrateCard849(canvas: Canvas, r: RectF, grade: Int, armor: Boolean) {
         val col = CrateRules.color(grade)
-        val price = CrateRules.price(grade)
+        val price = corruptPrice992(CrateRules.price(grade))
         val can = coins >= price && !giBagFull(!armor)
         MenuUiArt.drawRowCard(canvas, r, 20f, if (can) col else MenuUiArt.SLATE_RIM_DIM, grade >= CrateRules.GILDED && can)
         // grade-tinted inner glow behind the chest
@@ -16618,7 +16818,7 @@ class GameView(context: Context) : View(context) {
         val a = if (!isWeapon) runCatching { Armor.valueOf(name) }.getOrNull()?.takeIf { !it.isNone } else null
         if (w == null && a == null) { sound.play("error", 0.6f); return }
         val label = w?.label ?: a!!.label
-        val cost = Craft976.coinCost(grade, w?.price ?: a!!.price)
+        val cost = corruptPrice992(Craft976.coinCost(grade, w?.price ?: a!!.price))
         if (giBagFull(isWeapon)) {
             addChat("Your " + (if (isWeapon) "weapon" else "armor") + " bag is full (" + giCount(isWeapon) + "/" +
                 (if (isWeapon) GearLootRules.BAG_WEAPONS else GearLootRules.BAG_ARMOR) + ") — salvage or sell something first.", RUNE_RED)
@@ -16648,10 +16848,11 @@ class GameView(context: Context) : View(context) {
         if (weaponLocked(w)) return
         var bought977: GearInstance? = null
         if (!isOwnedWeapon(w)) {
-            if (coins < w.price) return
-            coins -= w.price
+            val price992 = corruptPrice992(w.price)   // v9.92
+            if (coins < price992) return
+            coins -= price992
             ownedWeapons.add(w.name)
-            bought977 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = w.price)   // v9.77
+            bought977 = giNew(true, w.name, 0, 0, ArrayList(), shopCost = price992)   // v9.77
         }
         val prev917b = weapon
         val oldOff953b = offhand917
@@ -16675,10 +16876,11 @@ class GameView(context: Context) : View(context) {
         val oldMaxE = maxHp()   // v7.55: Vitality comes and goes with the armor
         var bought977: GearInstance? = null
         if (!isOwnedArmor(a)) {
-            if (coins < a.price) return
-            coins -= a.price
+            val price992 = corruptPrice992(a.price)   // v9.92
+            if (coins < price992) return
+            coins -= price992
             ownedArmor.add(a.name)
-            bought977 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = a.price)   // v9.77
+            bought977 = giNew(false, a.name, 0, 0, ArrayList(), shopCost = price992)   // v9.77
         }
         if (a.isShield) equippedShield = if (a.isNone) null else a
         else if (a.slot == ArmorSlot.CHEST) equippedArmor = if (a.isNone) null else a
@@ -16727,7 +16929,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** A potion's price. */
-    private fun potionPrice(p: Potion) = p.price
+    private fun potionPrice(p: Potion) = corruptPrice992(p.price)   // v9.92 prices up when corrupted
 
     /** Buy a weapon enchantment in the armory. One at
      *  a time — buying a new one replaces the one on
@@ -16752,7 +16954,7 @@ class GameView(context: Context) : View(context) {
         when (p) {
             Potion.HEAL -> {
                 potionHeal--
-                heroHp = min(heroHp + maxHp() / 2, maxHp())
+                heroHp = min(heroHp + corruptHeal992(maxHp() / 2), maxHp())   // v9.92
             }
             Potion.MIGHT -> {
                 potionMight--
@@ -17401,7 +17603,7 @@ class GameView(context: Context) : View(context) {
                 .maxWithOrNull(compareBy({ it.rarity }, { it.level }))?.let { giEquip(it); sound.play("click") }
         })
         // v8.38: the shop always sells a new Common copy; equip copies from the Backpack.
-        btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + w.price + "c", RUNE_GOLD, enabled = coins >= w.price && !giBagFull(true)) { if (giBuyWeapon(w)) sound.play("buy") })
+        btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + corruptPrice992(w.price) + "c", RUNE_GOLD, enabled = coins >= corruptPrice992(w.price) && !giBagFull(true)) { if (giBuyWeapon(w)) sound.play("buy") })   // v9.92
         if (owned) btns.add(MBtn("UPGRADE ($avail pts)", Color.rgb(0x55, 0x99, 0xFF), enabled = true) { openCard("WU:${w.ordinal}", cardCtx) })
         return MCard(weaponName(w), "WEAPON DETAILS", if (equipped) RUNE_GOLD else Color.rgb(0x8A, 0x96, 0xA6), lines, btns)
     }
@@ -17470,7 +17672,7 @@ class GameView(context: Context) : View(context) {
                 .maxWithOrNull(compareBy({ it.rarity }, { it.level }))?.let { giEquip(it); sound.play("click") }
         })
         // v8.38: the shop always sells a new Common copy; equip copies from the Backpack.
-        if (!a.isNone) btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + a.price + "c", RUNE_GOLD, enabled = coins >= a.price && !giBagFull(false)) { if (giBuyArmor(a)) sound.play("buy") })
+        if (!a.isNone) btns.add(MBtn((if (owned) "BUY ANOTHER " else "BUY ") + corruptPrice992(a.price) + "c", RUNE_GOLD, enabled = coins >= corruptPrice992(a.price) && !giBagFull(false)) { if (giBuyArmor(a)) sound.play("buy") })   // v9.92
         if (!a.isNone && owned) btns.add(MBtn("UPGRADE ($avail pts)", Color.rgb(0x55, 0x99, 0xFF), enabled = true) { openCard("AU:${a.ordinal}", cardCtx) })
         return MCard(armorName(a), "ARMOR DETAILS", if (equipped) RUNE_GOLD else weightColor(a.weight), lines, btns)
     }
@@ -17651,7 +17853,7 @@ class GameView(context: Context) : View(context) {
             2 -> {
                 val rk = row.rank
                 val maxed = rk >= EnchantRules.MAX_RANK
-                val price = if (maxed) 0 else EnchantRules.upgradePrice(d.base, rk, rk + 1)
+                val price = if (maxed) 0 else corruptPrice992(EnchantRules.upgradePrice(d.base, rk, rk + 1))
                 val lines = toRd(MenuViewRules.plainLines(enchLabel(d.id, rk), "On " + keyName(key), "Now: " + d.ranks[rk - 1], ranks,
                     listOf((if (keyEquipped(key)) "The item is equipped: it works." else "The item is not equipped: it has no effect.") to MenuViewRules.K_GREY) + enchExtra(key)), d.color, u)
                 MCard(enchLabel(d.id, rk), "ENCHANTMENT", d.color, lines, listOf(
@@ -17667,10 +17869,10 @@ class GameView(context: Context) : View(context) {
                     MBtn(if (cur > 0) "RAISE TO " + EnchantRules.roman(row.rank) else "APPLY", CARD_GREEN, enabled = ok, closes = true) { applyScroll(row.scroll, key) }))
             }
             4 -> {
-                val lines = toRd(MenuViewRules.plainLines(d.label, "For " + keyName(key) + " \u00b7 " + d.base + " coins for rank I", "", ranks,
+                val lines = toRd(MenuViewRules.plainLines(d.label, "For " + keyName(key) + " \u00b7 " + corruptPrice992(d.base) + " coins for rank I", "", ranks,
                     listOf((if (full) "No free slot on this item." else "Free slots: " + (keySlots(key) - list.size) + ".") to (if (full) MenuViewRules.K_BAD else MenuViewRules.K_GREY)) + enchExtra(key)), d.color, u)
                 MCard(d.label, "ENCHANTMENT", d.color, lines, listOf(
-                    MBtn("BUY I " + d.base + "c", RUNE_GOLD, enabled = !full && coins >= d.base) { buyEnchantRank(key, id) }))
+                    MBtn("BUY I " + corruptPrice992(d.base) + "c", RUNE_GOLD, enabled = !full && coins >= corruptPrice992(d.base)) { buyEnchantRank(key, id) }))
             }
             else -> null
         }
@@ -17717,7 +17919,7 @@ class GameView(context: Context) : View(context) {
     val slotPart = if (!maxed && GearRules.slots(lv + 1) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
         else "Enchant slots: " + slotsNow
     val desc = effect + " · " + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
-    val cost = if (maxed) 0 else GearRules.upgradeCost(price, lv + 1)
+    val cost = if (maxed) 0 else corruptPrice992(GearRules.upgradeCost(price, lv + 1))
         return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost)
     }
 
@@ -19348,7 +19550,7 @@ class GameView(context: Context) : View(context) {
     /** A summon's hit: summon power and your Heroic bonus. */
     private fun summonDmg(d: Int, boost: Boolean): Int = CasterRules.scale(CasterRules.scale(HeroLevelRules.heroicDmg(d, level), summonMult() * ClassPowerRules.mult(ClassPowerRules.summonDmgPm(heroClass?.name))), if (boost) CasterRules.SUMMON_DMG_BOOST else 1.0)   // v7.62 Bone Lord
     private fun summonHpMult(): Double = summonMult() * ClassPowerRules.mult(ClassPowerRules.summonHpPm(heroClass?.name))
-    private fun healMult(): Double = schoolMult("Radiant") * (when (equippedShield) {
+    private fun healMult(): Double = Corruption992.healMult(corruption992) * schoolMult("Radiant") * (when (equippedShield) {   // v9.92 healing weaker when corrupted
         Armor.TOME -> 1.0 + ClassPowerRules.tomeHealPm(heroClass?.name) / 1000.0
         Armor.CRYSTAL_GRIMOIRE -> 1.15 + ClassPowerRules.tomeHealPm(heroClass?.name) / 1000.0
         else -> 1.0
@@ -25023,7 +25225,7 @@ class GameView(context: Context) : View(context) {
     private fun v7Heal(amount: Int, color: Int): Int {
         if (amount <= 0 || dead || heroHp <= 0) return 0
         val before = heroHp
-        heroHp = min(heroHp + amount, maxHp())
+        heroHp = min(heroHp + corruptHeal992(amount), maxHp())   // v9.92
         val got = heroHp - before
         if (got > 0) { netText(FloatText(hx + 30f, hz - 70f, "+$got", 0.8f, color, false)); if (!wbSuppressHeal978) wbRecordHeal978(got, false) }
         return got
@@ -27554,7 +27756,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun spellHeal(amount: Int, perLv: Int, lv: Int, color: Int) {
-        heroHp = min(heroHp + amount + statModR(statWis) + perLv * (lv - 1), maxHp())
+        heroHp = min(heroHp + corruptHeal992(amount + statModR(statWis) + perLv * (lv - 1)), maxHp())   // v9.92
         spawnBurst(hx, hz, color, 10, 180f)
     }
 
@@ -27628,7 +27830,7 @@ class GameView(context: Context) : View(context) {
         heldT = 0f
         slowedT = 0f
         blindedT = 0f
-        heroHp = min(heroHp + healAmt + statModR(statWis) + perLv * (lv - 1), maxHp())
+        heroHp = min(heroHp + corruptHeal992(healAmt + statModR(statWis) + perLv * (lv - 1)), maxHp())   // v9.92
         spawnBurst(hx, hz, color, 12, 200f)
     }
 
@@ -28744,6 +28946,13 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v9.71: toughness grows per level — damage taken cut up to 40%.
         if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c))).toInt())
+        // v9.92 warping traits: your damage grows, Claimed+ drink a little of it back.
+        if (!ally && totalDmg > 0 && corruption992 >= 5) {
+            totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
+            val leech992 = Corruption992.leechFrac(corruption992)
+            if (leech992 > 0.0 && !dead && heroHp > 0 && heroHp < maxHp())
+                heroHp = min(maxHp(), heroHp + corruptHeal992(max(1, (totalDmg * leech992).toInt())))
+        }
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
             // v9.39: a guest's weapon build counts too — elemental/infusion/legendary bonus is
@@ -29360,6 +29569,148 @@ class GameView(context: Context) : View(context) {
     }
 
 
+
+    // ================= v9.92 corruption =================
+    private fun corruptTotalShards992() = shardCounts925.values.sum()
+    private fun corruptPrice992(base: Int) = Corruption992.price(corruption992, base)
+    /** Healing received, weakened by Corruption (at least 1 if any was coming). */
+    private fun corruptHeal992(amount: Int): Int =
+        if (amount <= 0) amount else max(1, Math.round(amount * Corruption992.healMult(corruption992)).toInt())
+
+    private fun gainCorruption992(amount: Int, why: String) {
+        if (amount <= 0 || corruption992 >= Corruption992.MAX) return
+        val beforeStage = Corruption992.stage(corruption992)
+        corruption992 = min(Corruption992.MAX, corruption992 + amount)
+        val afterStage = Corruption992.stage(corruption992)
+        val col = Corruption992.color(corruption992)
+        addChat("☠ Corruption " + corruption992 + "/20 (" + Corruption992.stageName(corruption992) + ") — " + why + ".", col)
+        floatTexts.add(FloatText(hx, hz - 110f, "CORRUPTION " + corruption992 + "/20", 1.6f, col, true))
+        spawnRing(hx, hz, col, 180f)
+        if (afterStage > beforeStage) {
+            val tr = Corruption992.TRAITS[afterStage - 1]
+            addChat("☠ WARPING TRAIT — " + tr.name + " (" + tr.at + "): " + tr.benefit + ". Cost: " + tr.cost, col)
+            floatTexts.add(FloatText(hx, hz - 150f, tr.name.uppercase() + "!", 2.2f, col, true))
+            sound.play("levelup", 0.7f)
+            if (afterStage >= 3) corruptHuntT992 = min(corruptHuntT992, 60f)   // the King notices soon
+        }
+        saveGear()
+    }
+
+    private fun cleanseCorruption992(amount: Int, why: String): Int {
+        if (amount <= 0 || corruption992 <= 0) return 0
+        val removed = min(amount, corruption992)
+        corruption992 -= removed
+        val col = Color.rgb(0xFF, 0xE8, 0x9A)
+        addChat("🕯 Corruption -" + removed + " (" + corruption992 + "/20, " +
+            Corruption992.stageName(corruption992) + ") — " + why + ".", col)
+        floatTexts.add(FloatText(hx, hz - 110f, "CLEANSED -" + removed, 1.6f, col, true))
+        spawnRing(hx, hz, col, 200f)
+        spawnBurst(hx, hz - 20f, col, 18, 260f)
+        saveGear()
+        return removed
+    }
+
+    /** Gathering raw shards: each one may raise Corruption. */
+    private fun corruptGather992(count: Int, bossShard: Boolean, worldBossShard: Boolean = false) {
+        var gain = 0
+        repeat(count) {
+            if (Random.nextFloat() < Corruption992.gatherChance(corruptTotalShards992(), bossShard, worldBossShard)) gain++
+        }
+        if (gain > 0) gainCorruption992(gain, when {
+            worldBossShard -> "the world boss's shards burn cold in your pack"
+            bossShard -> "a boss shard whispers as you take it"
+            corruptTotalShards992() >= Corruption992.HOARD_MIN -> "your hoard of raw shards whispers together"
+            else -> "the raw shard whispers as you gather it"
+        })
+    }
+
+    private fun corruptTick992(dt: Float) {
+        if (state != GameState.ARENA || dead || menuOpen) return
+        // Hoarding: a pack full of raw shards works on you over time.
+        corruptHoardT992 -= dt
+        if (corruptHoardT992 <= 0f) {
+            corruptHoardT992 = 60f
+            val total = corruptTotalShards992()
+            if (Random.nextFloat() < Corruption992.hoardChance(total))
+                gainCorruption992(1, "hoarding " + total + " raw shards")
+        }
+        // Whispers.
+        if (corruption992 >= 5) {
+            corruptWhisperT992 -= dt
+            if (corruptWhisperT992 <= 0f) {
+                corruptWhisperT992 = 45f + Random.nextFloat() * 40f
+                addChat(Corruption992.WHISPERS[Random.nextInt(Corruption992.WHISPERS.size)],
+                    Corruption992.color(corruption992))
+            }
+        }
+        // The Hollow hunt: Claimed and Lost are hunted.
+        val every = Corruption992.huntEvery(corruption992)
+        if (every > 0f && gameMode != GameMode.PVP) {
+            corruptHuntT992 -= dt
+            if (corruptHuntT992 <= 0f) {
+                corruptHuntT992 = every
+                addChat("☠ THE HOLLOW KING HUNTS YOU — his servants come for the " +
+                    Corruption992.stageName(corruption992).lowercase() + " vessel!", Corruption992.color(corruption992))
+                floatTexts.add(FloatText(hx, hz - 140f, "THE HOLLOW HUNT!", 2.4f, Corruption992.color(corruption992), true))
+                sound.play("howl", 0.9f)
+                if (!netMirror()) {   // host/solo spawns; a guest's world is the host's
+                    val n = if (corruption992 >= 20) 4 else 3
+                    for (i in 0 until n) {
+                        val a = i * 6.2832f / n + Random.nextFloat()
+                        val type = if (i == 0) MonsterType.WRAITH else MonsterType.VOID_SPAWN
+                        val c = spawnCrawler(type, hx + cos(a) * 430f, hz + sin(a) * 430f,
+                            max(1, level + if (corruption992 >= 20) 3 else 1))
+                        c.aggroed = true
+                        spawnRing(c.x, c.y, Corruption992.color(corruption992), 140f)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Lanternbearer rite: coins + Essence for up to 3 Corruption removed. */
+    private fun corruptRite992() {
+        if (corruption992 <= 0) { addChat("🕯 The Lanternbearers find no corruption to burn away.", Color.rgb(0xFF, 0xE8, 0x9A)); sound.play("click"); return }
+        val coinsCost = Corruption992.riteCoins(corruption992, level)
+        val essCost = Corruption992.riteEssence(corruption992)
+        if (coins < coinsCost || essence976 < essCost) {
+            addChat("🕯 A Lanternbearer rite needs " + coinsCost + " coins and " + essCost +
+                " Essence (you have " + coins + " coins, " + essence976 + " Essence).", RUNE_RED)
+            sound.play("error", 0.6f); return
+        }
+        coins -= coinsCost; essence976 -= essCost
+        sound.play("heal", 0.9f)
+        cleanseCorruption992(Corruption992.RITE_REMOVE, "the Lanternbearer rite burns it away")
+        saveGear()
+    }
+
+    private fun corruptBuyDraught992() {
+        val price = corruptPrice992(Corruption992.DRAUGHT_PRICE)
+        if (coins < price) { addChat("🕯 A Lantern Draught costs " + price + " coins — you have " + coins + ".", RUNE_RED); sound.play("error", 0.6f); return }
+        coins -= price; lanternDraught992++
+        addChat("🕯 Bought a Lantern Draught (x" + lanternDraught992 + "). Drink it in MENU > CORRUPT to shed " +
+            Corruption992.DRAUGHT_REMOVE + " Corruption.", Color.rgb(0xFF, 0xE8, 0x9A))
+        sound.play("buy"); saveGear()
+    }
+
+    private fun corruptDrinkDraught992() {
+        if (lanternDraught992 <= 0) { sound.play("error", 0.6f); return }
+        if (corruption992 <= 0) { addChat("🕯 You are clean — save the draught.", Color.rgb(0xFF, 0xE8, 0x9A)); sound.play("click"); return }
+        lanternDraught992--
+        sound.play("potion")
+        cleanseCorruption992(Corruption992.DRAUGHT_REMOVE, "the Lantern Draught")
+        saveGear()
+    }
+
+    /** Destroy one raw shard: -1 Corruption, the shard is gone for good. */
+    private fun corruptDestroyShard992(aff: Shards925.Affinity) {
+        if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
+        shardCounts925[aff.name] = shardCount925(aff.name) - 1
+        addChat("🕯 You destroy a raw " + aff.name + " shard. It screams, then silence.", aff.color)
+        sound.play("heal", 0.7f)
+        if (cleanseCorruption992(1, "destroying a raw shard") == 0) saveGear()
+    }
+
     // ================= v9.25 shards + infusion =================
     /** Raw shard drop: ~1% ordinary, ~35% boss. */
     private fun maybeDropShard925(c: Crawler) {
@@ -29368,7 +29719,7 @@ class GameView(context: Context) : View(context) {
         val chance = min(0.95f, (if (boss) min(0.90f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.16f, Shards925.DROP_CHANCE + 0.002f * steps928)) * luckLoot937() * mapLoot940())   // v9.40: spree caps raised (boss 0.75->0.90, ordinary 0.10->0.16), new-map loot, hard cap 95%
         if (Random.nextFloat() >= chance) return
         val aff = Shards925.roll()
-        groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f))
+        groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f, boss))   // v9.92
         while (groundShards.size > Shards925.GROUND_MAX) groundShards.removeAt(0)
         netText(FloatText(c.x, c.y - 96f, aff.name.uppercase() + " SHARD!", 1.5f, aff.color, true))
         spawnBurst(c.x, c.y - 30f, aff.color, 18, 300f)
@@ -29479,6 +29830,7 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(hx, hz - 120f, aff.name.uppercase() + " INFUSED!", 1.8f, aff.color, true))
         spawnRing(hx, hz, aff.color, 220f)
         sound.play("levelup", 0.9f)
+        if (Random.nextFloat() < Corruption992.INFUSE_CHANCE) gainCorruption992(1, "infusing a raw shard into your gear")   // v9.92
         saveGear()
     }
 
@@ -29501,6 +29853,7 @@ class GameView(context: Context) : View(context) {
         val aff = Shards925.byName(affName)
         addChat("Stripped the " + affName + " infusion for " + Shards925.STRIP_COST + " coins. The shard is destroyed.", aff?.color ?: Color.WHITE)
         sound.play("buy")
+        cleanseCorruption992(1, "the stripped shard is destroyed")   // v9.92
         saveGear()
     }
 
@@ -29571,6 +29924,9 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine("One infusion per item; re-infusing replaces it and the old shard is lost. Stripping costs " +
             Shards925.STRIP_COST + " coins and destroys the shard. Coins: " + coins,
             RuneViewRules.metaPx(u), RUNE_GREY, false, 10f * u))
+        lines.add(RdLine("☠ Corruption " + corruption992 + "/20 (" + Corruption992.stageName(corruption992) +
+            "): gathering shards raises it, infusing may nudge it. Destroying this shard sheds 1. See MENU > CORRUPT.",
+            RuneViewRules.metaPx(u), Corruption992.color(corruption992), true, 6f * u))
         val btns = ArrayList<MBtn>()
         btns.add(MBtn("INFUSE WEAPON" + (if (w != null) " (" + w.label + ")" else ""), aff.color,
             enabled = count > 0 && w != null) { infuseShard925(aff, false) })
@@ -29583,6 +29939,8 @@ class GameView(context: Context) : View(context) {
         val sellPrice939 = if (aff.name == "Unbound") 250 else 100   // v9.39
         btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
             armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
+        btns.add(MBtn("DESTROY 1 SHARD (-1 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
+            armLabel = "DESTROY? SHARD GONE, -1 CORRUPTION", enabled = count > 0) { corruptDestroyShard992(aff) })   // v9.92
         return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
     }
 
@@ -29612,6 +29970,8 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(hx, hz - 120f, "ARTIFACT FORGED!", 1.8f, aff.color, true))
         spawnRing(hx, hz, aff.color, 260f)
         sound.play("levelup", 0.9f)
+        gainCorruption992(Corruption992.FORGE_GAIN + if (Random.nextFloat() < Corruption992.FORGE_SECOND_CHANCE) 1 else 0,
+            "forging an artifact from raw shards")   // v9.92
         saveGear()
     }
 
@@ -29708,7 +30068,7 @@ class GameView(context: Context) : View(context) {
             val label = w?.label ?: a?.label ?: name
             val price = w?.price ?: a?.price ?: 0
             val owned = gearInst.count { it.isWeapon == isWeapon && it.itemName == name }
-            val canStd = shardDust976 >= Craft976.GRADES[0].dust && coins >= Craft976.coinCost(0, price) && !giBagFull(isWeapon)
+            val canStd = shardDust976 >= Craft976.GRADES[0].dust && coins >= corruptPrice992(Craft976.coinCost(0, price)) && !giBagFull(isWeapon)
             val accent = if (isWeapon) Color.rgb(0xFF, 0xB0, 0x40) else Color.rgb(0x70, 0xC8, 0xFF)
             MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = accent, highlighted = canStd)
             paint.style = Paint.Style.FILL
@@ -29726,7 +30086,7 @@ class GameView(context: Context) : View(context) {
             shopDescPaint.color = Color.argb(215, 205, 214, 232)
             val kindTxt = if (w != null) kindWord(w.kind) + " weapon" else (a!!.slot.label + " · " + armorWeightWord(a))
             val desc = kindTxt + " · owned x" + owned + " · craft from " + Craft976.GRADES[0].dust + " dust + " +
-                Craft976.coinCost(0, price) + "c (Fine/Masterwork inside)"
+                corruptPrice992(Craft976.coinCost(0, price)) + "c (Fine/Masterwork inside)"
             canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 150f), tx, r.top + 82f, shopDescPaint)
             shopStatPaint.textAlign = Paint.Align.RIGHT
             shopStatPaint.color = accent
@@ -29759,7 +30119,7 @@ class GameView(context: Context) : View(context) {
         val btns = ArrayList<MBtn>()
         for (gi in Craft976.GRADES.indices) {
             val gr = Craft976.GRADES[gi]
-            val cost = Craft976.coinCost(gi, price)
+            val cost = corruptPrice992(Craft976.coinCost(gi, price))
             lines.add(RdLine(gr.name + ": " + gr.dust + " dust" + (if (gr.essence > 0) " + " + gr.essence + " essence" else "") +
                 " + " + cost + "c — " + gr.oddsText, RuneViewRules.metaPx(u), accent, true, 8f * u))
             btns.add(MBtn("CRAFT " + gr.name + " (" + gr.dust + " DUST" + (if (gr.essence > 0) " +" + gr.essence + " ESS" else "") + " +" + cost + "c)",
@@ -29830,6 +30190,7 @@ class GameView(context: Context) : View(context) {
         wbTick978(dt)   // v9.78 world boss timer / alert / kit
         questTick987(dt)   // v9.87 quest expiry + explore tracking
         petTick988(dt)   // v9.88 companion follow / fight / heal
+        corruptTick992(dt)   // v9.92 hoarding / whispers / Hollow hunt
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
@@ -29961,7 +30322,7 @@ class GameView(context: Context) : View(context) {
             (if (blocking) 0.5f else 1f) * (if (slowedT > 0f) 0.5f else 1f) *
             (if (swiftT > 0f) 1.18f else 1f) *
             (if (secondWindT > 0f) PassiveRules.WIND_SPEED else 1f) *
-            hasteMove() * kitMoveMult() * formSpeed961() *
+            hasteMove() * kitMoveMult() * formSpeed961() * Corruption992.speedMult(corruption992) *   // v9.92 Marked+
             ArmorRules.moveMult(moveBonus()))
         val speed = if (speedRaw.isNaN() || speedRaw < 50f) 50f else speedRaw   // v9.48 defensive floor
         val len = sqrt(joyX * joyX + joyY * joyY)
@@ -30904,6 +31265,7 @@ class GameView(context: Context) : View(context) {
                 spawnBurst(g.x, g.y, aff?.color ?: Color.WHITE, 16, 260f)
                 spawnRing(g.x, g.y, aff?.color ?: Color.WHITE, 120f)
                 addChat("Picked up a raw " + g.affinity + " shard (x" + shardCount925(g.affinity) + "). Infuse it in MENU > ARMORY > SHARDS.", aff?.color ?: Color.WHITE)
+                corruptGather992(1, g.boss992)   // v9.92 gathering shards raises Corruption
                 saveGear()
             }
         }
@@ -34824,7 +35186,7 @@ class GameView(context: Context) : View(context) {
         drawModeHud(canvas)   // v8.13
         drawBossBanner(canvas, w, h)
         drawWb978(canvas, w, h)   // v9.78 world boss alert banner / event pill
-        if (!menuOpen) drawQuestTracker987(canvas, w, h)   // v9.87
+        if (!menuOpen) { drawQuestTracker987(canvas, w, h); drawCorruptionHud992(canvas, w, h) }   // v9.87, v9.92
         // Menu panel.
         if (menuOpen) drawMenuPanel(canvas)
     }
@@ -34836,7 +35198,7 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
         // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
-        for (tab in 0..9) {   // v9.87: + QUESTS, v9.88: + PETS
+        for (tab in 0..10) {   // v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             if ((tab == 6 && !voteActive) || tab == 7) {
@@ -34855,7 +35217,8 @@ class GameView(context: Context) : View(context) {
                 6 -> if (voteActive) "COUNCIL!" else "COUNCIL"
                 7 -> if (tradePendingFrom.isNotEmpty()) "BARTER!" else "BARTER"
                 8 -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
-                else -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
+                9 -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
+                else -> "CORRUPT·" + corruption992
             }
             canvas.drawText(label, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
@@ -35027,7 +35390,7 @@ class GameView(context: Context) : View(context) {
                 val r = magicRowRect(potions.size + j)
                 if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
                 val id = shopNew[j]
-                val price = PotionBarRules.price(id)
+                val price = corruptPrice992(PotionBarRules.price(id))
                 val locked = !PotionBarRules.unlocked(id, level)
                 drawShopPotionRow859(canvas, r, id, PotionBarRules.label(id), PotionBarRules.kindOf(id)?.desc ?: "", pbCount(id), price, full, locked, PotionBarRules.tierOf(id), false)
             }
@@ -35117,6 +35480,8 @@ class GameView(context: Context) : View(context) {
             drawQuestTab987(canvas)   // v9.87 contract board
         } else if (menuTab == 9) {
             drawPetTab988(canvas)   // v9.88 companions
+        } else if (menuTab == 10) {
+            drawCorruptionTab992(canvas)   // v9.92 corruption + cleansing
         }
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
@@ -37222,6 +37587,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawHero(canvas: Canvas) {
+        drawCorruptionAura992(canvas, hx, hz, if (netSwapped) netCorruption992 else corruption992)   // v9.92
         // Glowing Bait: a rat's bite leaves you glowing
         // faintly — a gold ring, so you can see why the
         // monsters are hitting you more easily.
@@ -37686,7 +38052,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 32f
         val gap = 6f
-        val tabW = (total - gap * 9f) / 10f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS
+        val tabW = (total - gap * 10f) / 11f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT
         val left = p.left + 16f + tab * (tabW + gap)
         return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
     }
@@ -39169,6 +39535,7 @@ class GameView(context: Context) : View(context) {
         var petLv988 = 1
         var petX988 = 0f; var petY988 = 0f; var petFace988 = 1f
         var petTx988 = 0f; var petTy988 = 0f
+        var corruption992 = 0   // v9.92 their Corruption (aura)
     }
     private val netOvs = HashMap<String, NetOv>()
     private var netGlowW = 0
@@ -39176,6 +39543,7 @@ class GameView(context: Context) : View(context) {
     private var netFocusLv = 0   // v7.61
     private var netTintW = 0
     private var netTintA = 0
+    private var netCorruption992 = 0   // v9.92 swapped-in remote Corruption while drawing them
     private var netOvT = 0f
     private var netOvKeep = 0f
     private var netOvLast = ""
@@ -39205,6 +39573,7 @@ class GameView(context: Context) : View(context) {
             o.put("pt", ja(Pets988.indexOf(d.id), petX988.toInt(), petY988.toInt(),
                 if (petFace988 < 0f) -1 else 1, petsOwned988[d.id]?.level ?: 1))
         }
+        if (corruption992 > 0) o.put("co", corruption992)   // v9.92 corruption aura; older phones ignore "co"
         val hj = netHvJson() ?: JSONObject()
         // v7.54: gear glow levels; v7.53 phones read keys 0-49 only and skip these.
         weaponLevel(weapon).let { if (it > 0) hj.put("50", it) }
@@ -39268,6 +39637,7 @@ class GameView(context: Context) : View(context) {
             v.formT962 = (fm?.optDouble(1, 0.0) ?: 0.0).toFloat().coerceIn(0f, 60f)
             if (v.form962 == 0) v.formT962 = 0f
         }
+        v.corruption992 = o.optInt("co", 0).coerceIn(0, Corruption992.MAX)   // v9.92; absent = clean
         val pt988 = o.optJSONArray("pt")   // v9.88 their pet; absent = none
         run {
             val pt = pt988
@@ -39588,6 +39958,7 @@ class GameView(context: Context) : View(context) {
         netFocusLv = ov?.focusLv ?: 0
         netTintW = ov?.tintW ?: 0
         netTintA = ov?.tintA ?: 0
+        netCorruption992 = ov?.corruption992 ?: 0   // v9.92 their aura, drawn by drawHero
         for (i in 0 until 6) netPieces[i] = ov?.pieces?.get(i) ?: -1
         for (i in 0 until NET_OV_LISTS) {
             val l = netOvLocal[i]; val sv = netSvL[i]
@@ -41166,6 +41537,11 @@ class GameView(context: Context) : View(context) {
                             petScrollY988 = 0f
                             return true
                         }
+                        if (menuTabRect(10).contains(x, y) && menuTab != 10) {   // v9.92 CORRUPT
+                            menuTab = 10
+                            corruptArm992 = ""
+                            return true
+                        }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {
@@ -41303,6 +41679,12 @@ class GameView(context: Context) : View(context) {
                             questDownY987 = y
                             questLastY987 = y
                             questMoved987 = false
+                        } else if (menuTab == 10) {   // v9.92 CORRUPT
+                            if (continueRect().contains(x, y)) {
+                                menuOpen = false
+                                return true
+                            }
+                            corruptTap992(x, y)
                         } else if (menuTab == 9) {   // v9.88 PETS
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false

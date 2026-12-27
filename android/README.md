@@ -1791,3 +1791,18 @@ progress and refill as random quests when they finish or expire.
   a PvM arena instead of resetting every session.
 - Invasion/PvP kills no longer eat PvM boss pity, and world-boss
   kills now give Kill/Boss quest progress and pet XP.
+
+## v9.92 — Corruption
+Gathering raw shards raises Corruption 0–20 (boss shards worse, world-boss
+shards worst, hoarding 10+ whispers every minute; infusing may nudge it,
+forging artifacts marks you). Thresholds grant warping traits, benefit and
+cost: 5 Whispers (+10% damage; healing -10%, prices +5%), 10 Marked (+20%
+damage, +5% speed, violet aura and eyes; healing -20%, prices +15%),
+15 Claimed (+35% damage, +8% speed, 2% lifesteal; healing -35%, prices
++30%, the Hollow King hunts you), 20 Lost (+50% damage, +12% speed, 4%
+lifesteal; healing -50%, prices +50%, hunts twice as often). HUD pill and
+MENU > CORRUPT show the meter and traits; other players see your aura.
+Cleanse it slowly: Lanternbearer rite (-3, coins + Essence), destroy a raw
+shard (-1, in CORRUPT or ARMORY > SHARDS; stripping an infusion counts),
+finish quests (-1), slay a world boss (-2), or buy and drink a Lantern
+Draught (-2). Corruption and draughts persist.
