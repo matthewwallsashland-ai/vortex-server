@@ -178,13 +178,13 @@ object KitRules {
         Ab("PLATE_FAITH", PALADIN, "Oath Plate", "PLAT", rgb(0xC8, 0xCC, 0xD8), "More AC in heavy armor.", false, PASSIVE,
             buff = mapOf(B_AC to L(1.0, 0.1, 3.0)), cond = C_HEAVY),
         Ab("RETRIBUTION", PALADIN, "Oath Retribution", "RETR", rgb(0xFF, 0xD8, 0x90), "Monsters that hit you in melee are burned.", false, PASSIVE,
-            buff = mapOf(B_THORNS to L(1.0, 0.34))),
+            buff = mapOf(B_THORNS to L(2.0, 0.5))),   // v9.99 weak-gap buff
         Ab("BEACON", PALADIN, "Lantern Beacon", "BCON", rgb(0xFF, 0xFF, 0xB0), "Your healing is stronger.", true, PASSIVE, school = "Radiant",
             buff = mapOf(B_HEAL to L(0.0, 15.0, 300.0))),
 
         // ================= DRUID: shapeshifter (Bear, Wolf, human) =================
         Ab("BEAR_FORM", DRUID, "Thorn Bear Form", "BEAR", rgb(0x9A, 0x6A, 0x3C), "Become a bear: more AC, less damage taken, a little slower. Cast again to turn back.", false, FORM, 0, 3f,
-            form = F_BEAR, buff = mapOf(B_AC to L(2.0, 0.2, 6.0), B_CUT to L(100.0, 10.0, 300.0), B_SPEED to L(-100.0), B_HP to L(4.0, 0.5))),
+            form = F_BEAR, buff = mapOf(B_AC to L(2.0, 0.2, 6.0), B_CUT to L(100.0, 10.0, 300.0), B_SPEED to L(-100.0), B_HP to L(8.0, 1.0))),   // v9.99
         Ab("WOLF_FORM", DRUID, "Shard-Wolf Form", "WOLF", rgb(0xB8, 0xB8, 0xC8), "Become a wolf: much faster, quicker attacks. Cast again to turn back.", false, FORM, 0, 3f,
             form = F_WOLF, buff = mapOf(B_SPEED to L(120.0, 6.0, 240.0), B_ATKSPD to L(100.0, 10.0, 300.0), B_DMG to L(50.0, 5.0, 150.0))),
         Ab("MAUL", DRUID, "Thorn Maul", "MAUL", rgb(0xB0, 0x70, 0x40), "A heavy claw strike. Half again as strong as a bear.", false, STRIKE, 2, 5f,
@@ -245,7 +245,7 @@ object KitRules {
         Ab("RAPID_FIRE", RANGER, "Storm Arrows", "RAPD", rgb(0xFF, 0xDD, 0x66), "You attack much faster for a time.", false, BUFF, 3, 25f,
             dur = L(8.0, 0.3, 14.0), buff = mapOf(B_ATKSPD to L(250.0, 10.0, 450.0))),
         Ab("MEND_PET", RANGER, "Mend Shard-Wolf", "MEND", rgb(0x88, 0xEE, 0x88), "Heal your companion a lot and yourself a little.", false, PETHEAL, 2, 15f,
-            healPct = L(300.0, 10.0, 500.0), heal = L(2.0, 0.5)),
+            healPct = L(300.0, 10.0, 500.0), heal = L(4.0, 1.0)),   // v9.99 companion tougher now
         Ab("MARKSMAN", RANGER, "Scar Marksman", "MKSM", rgb(0xEE, 0xEE, 0xAA), "Your bow and crossbow hits deal more damage.", false, PASSIVE,
             buff = mapOf(B_RANGED to L(0.0, 20.0, 400.0))),
         Ab("PACK_BOND", RANGER, "Shard Pack Bond", "BOND", rgb(0xC8, 0xA0, 0x70), "Your companion hits harder and has more HP.", false, PASSIVE,
@@ -291,7 +291,7 @@ object KitRules {
         Ab("SWIFT_STRIKES", MONK, "Storm Strikes", "SWFT", rgb(0xFF, 0xDD, 0x99), "You attack faster.", false, PASSIVE,
             buff = mapOf(B_ATKSPD to L(0.0, 10.0, 200.0))),
         Ab("INNER_PEACE", MONK, "Lantern Peace", "PEAC", rgb(0xCC, 0xFF, 0xCC), "You slowly regain HP.", false, PASSIVE,
-            buff = mapOf(B_REGEN to L(0.0, 0.5, 10.0))),
+            buff = mapOf(B_REGEN to L(0.0, 0.75, 15.0))),   // v9.99
         Ab("COMBO_FLOW", MONK, "Shard Combo Flow", "CFLW", rgb(0xFF, 0xBB, 0x77), "A chance that a combo move gives an extra point.", false, PASSIVE,
             buff = mapOf(B_COMBO to L(0.0, 20.0, 400.0))),
 
@@ -527,12 +527,12 @@ object KitRules {
     const val MELEE_REACH = 150f
     const val PET_MAX_LIFE = 99999f
     /** Companion stats grow with the hero level and the Call Companion level. */
-    fun petHp(heroLv: Int, lv: Int): Int = (12L + 3 * min(heroLv, 20) + 6L * max(0, heroLv - 20) + lv * 2L).coerceAtMost(1_000_000L).toInt()
-    fun petAc(heroLv: Int, lv: Int): Int = 12 + min(heroLv, 20) / 4 + lv / 10 + HeroLevelRules.heroicHit(heroLv)
-    fun petAtk(heroLv: Int, lv: Int): Int = 3 + min(5, heroLv / 2) + lv / 5 + HeroLevelRules.heroicHit(heroLv) + (if (heroLv >= 10) 1 else 0)
+    fun petHp(heroLv: Int, lv: Int): Int = (20L + 5 * min(heroLv, 20) + 9L * max(0, heroLv - 20) + lv * 3L).coerceAtMost(1_000_000L).toInt()   // v9.99 companion buff
+    fun petAc(heroLv: Int, lv: Int): Int = 15 + min(heroLv, 20) / 4 + lv / 7 + HeroLevelRules.heroicHit(heroLv)
+    fun petAtk(heroLv: Int, lv: Int): Int = 6 + min(5, heroLv / 2) + lv / 4 + HeroLevelRules.heroicHit(heroLv) + (if (heroLv >= 10) 1 else 0)
     /** The companion's bite before its multipliers (grows like a weapon with the hero's gear level). */
-    fun petDmg(heroLv: Int, lv: Int): Double = (2.0 + min(heroLv, 20) / 5.0 + lv / 5.0) * (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv))
-    const val PET_CD = 0.9f
+    fun petDmg(heroLv: Int, lv: Int): Double = (3.0 + min(heroLv, 20) / 4.0 + lv / 4.0) * (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv))   // v9.99
+    const val PET_CD = 0.8f
 
     // ---- level text for the menus ----
     private fun f1(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(v)

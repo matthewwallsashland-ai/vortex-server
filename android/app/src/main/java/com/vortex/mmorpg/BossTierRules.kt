@@ -127,7 +127,7 @@ object HeroKit {
     fun nl(L: Int) = min(20, L - 1)
     fun necroSkel(L: Int): Double {
         val slots = 1.0 + (CasterModel.SKEL_SLOTS - 1.0) * nl(L) / 20.0
-        return slots * CasterModel.skelAvgDps(L) * CasterRules.SUMMON_DMG_BOOST * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) *   // v7.93
+        return slots * CasterModel.skelAvgDps(L) * CasterRules.spellBoost985(L) * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) *   // v9.99
             ClassPowerRules.mult(ClassPowerRules.summonDmgPm(ClassPowerRules.NECRO))
     }
     fun necroPool(L: Int) = (20 + min(20, 10 + L)) / 3 + 2 + e(L) * (ArmorRules.cloakMagic(1, g(L)) + EnchantRules.manaWell(3))

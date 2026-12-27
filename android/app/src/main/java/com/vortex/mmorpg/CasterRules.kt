@@ -46,8 +46,8 @@ object CasterRules {
         return min(2.20, 1.30 + 0.02 * min(l, 20) + 0.01 * max(0, l - 20))
     }
     const val SPELL_DMG_BOOST = 1.70   // v9.85: Lv20 reference value; live damage uses spellBoost985(level)
-    /** v7.93: skeletons and summons deal this much more, so the Necromancer is back near its v7.89 damage. */
-    const val SUMMON_DMG_BOOST = 1.30   // v9.85: summons are magic too
+    /** v9.99: Lv20 reference only; live summon damage uses spellBoost985(level), like other spells. */
+    const val SUMMON_DMG_BOOST = 1.70
     /** v7.93: spell shields and barriers soak 30% more, like spell damage. */
     const val SHIELD_BOOST = 1.3
     /** v7.93: healing spells heal 30% more. */
@@ -230,13 +230,13 @@ object CasterModel {
     const val SB_CD = 2.03
     fun skelAvgDps(L: Int): Double {
         val ac = monAc(L) - HeroLevelRules.heroicHit(L)
-        val war = chance(ac - 8) * 8 / 1.2
-        val arc = chance(ac - 9) * 7 / 1.5
-        val mag = 6 / 1.8
+        val war = chance(ac - 11) * 9 / 1.1   // v9.99 summon buff
+        val arc = chance(ac - 12) * 7 / 1.35
+        val mag = 7 / 1.6
         return (war + arc + mag) / 3.0
     }
     fun necroSkel(L: Int) = SKEL_SLOTS * skelAvgDps(L) * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) *
-        ClassPowerRules.mult(ClassPowerRules.summonDmgPm(ClassPowerRules.NECRO)) * CasterRules.SUMMON_DMG_BOOST   // v7.93
+        ClassPowerRules.mult(ClassPowerRules.summonDmgPm(ClassPowerRules.NECRO)) * CasterRules.spellBoost985(L)   // v9.99
     fun necroPool(L: Int) = (20 + 10 + 10) / 3 + 2 + ArmorRules.cloakMagic(1, g(L)) + EnchantRules.manaWell(3)
     fun necroMagic(L: Int) = magicOver(necroPool(L), mageRegenPm(L))
     fun necroBolts(L: Int) = min(FIGHT / SB_CD, max(0.0, necroMagic(L) - RESUMMONS * SUMMON_COST) / SB_COST)

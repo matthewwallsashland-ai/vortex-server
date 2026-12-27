@@ -1894,3 +1894,33 @@ warping traits as 2x2 cards showing ACTIVE or how far to go, and the
 four cleansing actions in one row. The VAULT tab gets a gilded
 banner with a capacity bar, big DEPOSIT / WITHDRAW pills, accented
 kind filters, kind medallions on every row and a proper empty state.
+
+## v9.99 — summons and Shard-Wolf Pack buffed
+Summons were not keeping up after spell damage, monster HP and monster
+speed all went up: they hit soft, died fast and could not catch
+anything. Summon damage now shares the level-ramped spell boost
+(x1.32 at Lv1 to x1.70 at Lv20, cap x2.20) instead of the old flat
+x1.30, in PvP too. Skeletons get roughly double HP (Lv20 warrior
+58 -> 136, archer 30 -> 84, mage 28 -> 80 before summon-power and
+class multipliers), +3 AC, +3 attack, a little more damage, faster
+attacks, much faster movement (150-170 -> 340-365), longer range,
+a wider leash/aggro and a bigger warrior taunt. Shard-Wolf Pack now
+calls 3-5 wolves (was 2-4) for longer (Lv20 25s -> 32s), with HP
+82 -> 154, AC 19 -> 22, +2 attack, faster bites and speed
+270 -> 445 so the pack actually reaches doubled-speed monsters;
+the wolf card now shows the real scaled HP and damage. The Ranger
+companion (same wolf speed) gets more HP, AC, attack and bite
+damage on a faster bite. Charm lasts longer and hits harder, Mirror
+Images take more hits and taunt wider, and the Shard Sentry shoots
+harder and faster (Lv20 10 dmg/1.0s -> 16 dmg/0.75s) with more
+HP/AC and longer range.
+Weak flat-value gaps elsewhere got the same treatment: Poison Cloud,
+Decay Aura and Plague ticks, Bone Armor shards, Soul Harvest, Renew,
+Holy Nova/Halo/Sanctuary healing, Barrier/Cleanse/Fortify/Spirit Ward
+soaks, Bless's mage bonus, Haste, Blink and Mana Shield; Blade
+Flurry, War Cry, Poison Blade, Leap splash, Counterattack, Battle
+Shout, Ambush, Sunder, Berserker and Napalm riders; Toughness,
+Vampiric Strikes, Thick Hide and Regeneration passives; transformation
+form HP/damage (Dragon aura and Vampire heal included); and kit thorns,
+Bear Form HP, Mend Shard-Wolf and regen. Percent-based abilities that
+were already keeping up were left alone.

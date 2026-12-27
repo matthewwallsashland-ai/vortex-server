@@ -857,9 +857,9 @@ object NecroRules {
     fun corpseFrac(lv: Int) = min(0.35f, (0.25f + 0.01f * lv) * 0.7f)   // v9.86 balance audit x0.7: corpse HP tripled in v9.85
     fun corpseRadius(lv: Int) = min(220f, 120f + 4f * lv)
     // Bone Armor: each shard blocks one hit, then flies back.
-    fun boneShards(lv: Int) = min(7, 2 + lv / 5)
+    fun boneShards(lv: Int) = min(8, 2 + lv / 4)   // v9.99 weak-gap buff
     fun boneTime(lv: Int) = min(45f, 20f + lv)
-    fun shardDmg(lv: Int) = 3 + lv / 2
+    fun shardDmg(lv: Int) = 5 + lv * 3 / 4   // v9.99: 5 -> 20
     // Curse of Weakness.
     fun weakCut(lv: Int) = min(0.45f, 0.20f + 0.01f * lv)
     fun weakTime(lv: Int) = min(14f, 6f + 0.3f * lv)
@@ -869,12 +869,12 @@ object NecroRules {
     fun terrorTime(lv: Int) = min(6f, 2f + 0.15f * lv)
     fun terrorRadius(lv: Int) = min(320f, 200f + 5f * lv)
     // Decay Aura: a tick every second around you.
-    fun decayDmg(lv: Int) = 3 + lv / 3
+    fun decayDmg(lv: Int) = 4 + lv / 2   // v9.99: 4 -> 14/s
     fun decayRadius(lv: Int) = min(240f, 150f + 3f * lv)
     fun decayTime(lv: Int) = min(18f, 8f + 0.4f * lv)
     // Soul Harvest (passive).
-    fun harvestChance(lv: Int) = if (lv <= 0) 0f else min(0.75f, 0.15f + 0.025f * lv)
-    fun harvestHeal(lv: Int) = if (lv >= 10) 1 + lv / 10 else 0
+    fun harvestChance(lv: Int) = if (lv <= 0) 0f else min(0.85f, 0.20f + 0.03f * lv)   // v9.99
+    fun harvestHeal(lv: Int) = if (lv >= 10) 2 + lv / 5 else 0   // v9.99: Lv20 3 -> 6
     // Unholy Frenzy.
     fun frenzyTime(lv: Int) = min(20f, 8f + 0.4f * lv)
     fun frenzyDmg(lv: Int) = 1 + lv / 4   // v9.86 balance audit x0.75 rider
@@ -890,7 +890,7 @@ object NecroRules {
     fun coilDmg(lv: Int) = 8 + lv
     // Plague: a tick a second; spreads on death.
     const val PLAGUE_RANGE = 220f
-    fun plagueDmg(lv: Int) = 2 + lv / 3
+    fun plagueDmg(lv: Int) = 3 + lv / 2   // v9.99: 3 -> 13/s
     fun plagueTime(lv: Int) = min(16f, 8f + 0.3f * lv)
     fun plagueSpread(lv: Int) = if (lv >= 15) 3 else 2
     // Wither: the monster takes more damage from everything.
@@ -906,7 +906,7 @@ object ClericRules {
     const val UNDEAD_MULT = 2
     // Renew: heal over RENEW_TIME seconds.
     const val RENEW_TIME = 8f
-    fun renewTotal(lv: Int) = 10 + 3 * lv
+    fun renewTotal(lv: Int) = 14 + 4 * lv   // v9.99: 18 -> 94 total
     // Consecrate: a tick every half second; you heal 1 HP a second inside.
     const val CONS_TICK = 0.5f
     fun consDmg(lv: Int) = CasterRules.boostInt(1 + lv / 4, 0.9)   // v9.86 balance audit x0.9
@@ -920,8 +920,8 @@ object ClericRules {
     // Holy Nova.
     fun novaDmg(lv: Int) = 6 + lv + lv / 5   // v9.86 balance audit x1.2
     fun novaRadius(lv: Int) = min(280f, 170f + 4f * lv)
-    fun novaHeal(lv: Int) = 3 + lv / 3
-    const val NOVA_HEAL_PER = 1
+    fun novaHeal(lv: Int) = 5 + lv / 2   // v9.99: 5 -> 15
+    const val NOVA_HEAL_PER = 2
     const val NOVA_HEAL_MAX_HITS = 5
     // Sunbeam: at most SUN_MAX at once.
     const val SUN_MAX = 2
@@ -948,7 +948,7 @@ object ClericRules {
     const val HALO_SPEED = 600f
     fun haloDmg(lv: Int) = 8 + lv * 8 / 5   // v9.86 balance audit x2.0
     fun haloRange(lv: Int) = min(380f, 260f + 5f * lv)
-    fun haloHealPer(lv: Int) = 1 + lv / 8
+    fun haloHealPer(lv: Int) = 2 + lv / 5   // v9.99: 2 -> 6 per hit
     const val HALO_HEAL_MAX_HITS = 5
 }
 
@@ -974,7 +974,7 @@ object RogueRules {
     fun knives(lv: Int) = min(14, 8 + lv / 4)
     fun knifeDmg(lv: Int) = 5 + lv * 3 / 4   // v9.86 balance audit x1.8
     // Ambush (passive): weapon hits on an unhurt monster.
-    fun ambushBonus(lv: Int) = if (lv <= 0) 0 else 2 + lv / 2
+    fun ambushBonus(lv: Int) = if (lv <= 0) 0 else 3 + lv * 3 / 4   // v9.99: 3 -> 18
 }
 
 /** v7.47 Warrior skill tuning. */
@@ -987,10 +987,10 @@ object WarriorRules2 {
     // Sunder Armor.
     fun sunderAc(lv: Int) = min(4, 1 + lv / 7)   // v9.86 balance audit debuff trim
     fun sunderTime(lv: Int) = min(11f, 5f + 0.2f * lv)   // v9.86 balance audit
-    fun sunderBonus(lv: Int) = 1 + lv / 3
+    fun sunderBonus(lv: Int) = 2 + lv / 2   // v9.99: 2 -> 12
     // Berserker (passive): up to this much weapon damage at 0 HP,
     // scaled by the share of HP you're missing.
-    fun berserkMax(lv: Int) = if (lv <= 0) 0 else 1 + lv / 3
+    fun berserkMax(lv: Int) = if (lv <= 0) 0 else 2 + lv / 2   // v9.99: 2 -> 12
 }
 
 /** The book's two crawlers, with their printed stats
@@ -1615,7 +1615,7 @@ object BlessRules {
     fun roll(lv: Int) = 1 + Random.nextInt(4) + lv / 10
     // A skeleton mage's bolt never rolls to hit, so a
     // blessed bolt hits for +1 + level/10 damage instead.
-    fun mageDmg(lv: Int) = 1 + lv / 10
+    fun mageDmg(lv: Int) = 2 + lv / 5   // v9.99: 2 -> 6
 }
 
 /** v7.36 Hex tuning, all in one place. */
@@ -1645,44 +1645,44 @@ object SummonRules {
 
     const val RADIUS = 22f        // body radius
     const val FOLLOW_DIST = 110f  // idle: trail this far behind you
-    const val LEASH = 650f        // never fight farther than this from you
-    const val AGGRO = 420f        // engage monsters this close to the skeleton
+    const val LEASH = 820f        // v9.99: wider leash, summons keep up with faster monsters
+    const val AGGRO = 560f        // v9.99: engage monsters this close to the skeleton
     const val NOTICE = 200f       // a monster turns on a skeleton this close (if nearer than you)
     const val RETARGET = 0.5f     // seconds between target checks
     const val BITE_RANGE = RADIUS + 30f + 8f   // monster bite reach vs a skeleton
 
     // Warrior: sword and shield, tank. Melee.
-    fun warHp(lv: Int) = 18 + 2 * lv          // 20 → 58
-    fun warAc(lv: Int) = 14 + lv / 5          // 14 → 18
-    fun warAtk(lv: Int) = 3 + lv / 4          // +3 → +8
-    fun warDmg(lv: Int) = 3 + lv / 4          // 3 → 8
-    const val WAR_CD = 1.2f
-    const val WAR_SPEED = 170f
+    fun warHp(lv: Int) = 36 + 5 * lv          // v9.99: 41 -> 136, survives triple-HP fights
+    fun warAc(lv: Int) = 17 + lv / 4          // v9.99: 17 -> 22
+    fun warAtk(lv: Int) = 5 + lv / 3          // v9.99: +5 -> +11
+    fun warDmg(lv: Int) = 3 + lv * 3 / 10     // v9.99: 3 -> 9
+    const val WAR_CD = 1.1f
+    const val WAR_SPEED = 365f
     // Taunt: monsters within this radius of a warrior
     // attack it instead of you.
-    fun tauntRadius(lv: Int) = min(400f, 220f + 5f * lv)   // 225 → 320
+    fun tauntRadius(lv: Int) = min(480f, 280f + 6f * lv)   // v9.99: 286 -> 400
 
     // Archer: arrows from range, keeps its distance.
-    fun arcHp(lv: Int) = 10 + lv              // 11 → 30
-    fun arcAc(lv: Int) = 12 + lv / 10         // 12 → 14
-    fun arcAtk(lv: Int) = 4 + lv / 4          // +4 → +9
-    fun arcDmg(lv: Int) = 2 + lv / 4          // 2 → 7
-    const val ARC_CD = 1.5f
-    const val ARC_RANGE = 420f
-    const val ARC_KEEP = 220f
-    const val ARROW_SPEED = 650f
-    const val ARC_SPEED = 165f
+    fun arcHp(lv: Int) = 24 + 3 * lv          // v9.99: 27 -> 84
+    fun arcAc(lv: Int) = 15 + lv / 7          // v9.99: 15 -> 17
+    fun arcAtk(lv: Int) = 6 + lv / 3          // v9.99: +6 -> +12
+    fun arcDmg(lv: Int) = 3 + lv / 5          // v9.99: 3 -> 7
+    const val ARC_CD = 1.35f
+    const val ARC_RANGE = 520f
+    const val ARC_KEEP = 260f
+    const val ARROW_SPEED = 820f
+    const val ARC_SPEED = 355f
 
     // Mage: dark-purple bolts that always hit and slow.
-    fun mageHp(lv: Int) = 8 + lv              // 9 → 28
-    fun mageAc(lv: Int) = 11 + lv / 10        // 11 → 13
-    fun mageDmg(lv: Int) = 2 + lv / 5         // 2 → 6
-    fun mageSlow(lv: Int) = min(3f, 1f + 0.05f * lv)   // 1.05 s → 2 s, half speed
-    const val MAGE_CD = 1.8f
-    const val MAGE_RANGE = 380f
-    const val MAGE_KEEP = 240f
-    const val BOLT_SPEED = 420f
-    const val MAGE_SPEED = 150f
+    fun mageHp(lv: Int) = 20 + 3 * lv         // v9.99: 23 -> 80
+    fun mageAc(lv: Int) = 14 + lv / 7         // v9.99: 14 -> 16
+    fun mageDmg(lv: Int) = 3 + lv / 5         // v9.99: 3 -> 7
+    fun mageSlow(lv: Int) = min(3.5f, 1.4f + 0.06f * lv)   // v9.99: 1.46s -> 2.6s, half speed
+    const val MAGE_CD = 1.6f
+    const val MAGE_RANGE = 480f
+    const val MAGE_KEEP = 280f
+    const val BOLT_SPEED = 620f
+    const val MAGE_SPEED = 340f
 }
 
 /** v7.34 Force Wall tuning, all in one place. lv is the
@@ -1761,15 +1761,15 @@ object PoisonCloudRules {
     fun duration(lv: Int) = min(12f, 6f + 0.25f * lv)
     // Every second: 1 + level/5, + half the INT mod (never
     // negative), to each monster inside (Lv1 1, Lv20 5).
-    fun tickDmg(lv: Int) = 1 + lv / 5
+    fun tickDmg(lv: Int) = 2 + lv / 3   // v9.99: 2 -> 8/s, was weakest zone
 }
 
 object BlinkRules {
     const val STEP = 12f              // the path is checked every 12 units
     const val MIN_DIST = 60f          // less room than this: refused, nothing spent
-    const val IFRAMES = 0.15f         // untouchable for a moment as you reappear
+    const val IFRAMES = 0.25f         // v9.99: untouchable for a moment as you reappear
     // 260 + 6/level, cap 450 (Lv1 266, Lv20 380).
-    fun distance(lv: Int) = min(450f, 260f + 6f * lv)
+    fun distance(lv: Int) = min(520f, 300f + 8f * lv)   // v9.99: 308 -> 460
 }
 
 object ManaShieldRules {
@@ -1780,7 +1780,7 @@ object ManaShieldRules {
     fun absorb(lv: Int) = min(0.85f, 0.5f + 0.015f * lv)
     // HP soaked per Magic point: 2 + level/7 (Lv1 2, Lv7 3,
     // Lv14-20 4). Out of Magic, the shield breaks.
-    fun hpPerMagic(lv: Int) = 2 + lv / 7
+    fun hpPerMagic(lv: Int) = 3 + lv / 5   // v9.99: 3 -> 7 HP per Magic
 }
 
 object HasteRules {
@@ -1788,7 +1788,7 @@ object HasteRules {
     fun duration(lv: Int) = min(30f, 10f + lv / 2f)
     // Move speed x(1.2 + 0.015/level), cap x1.5 (Lv1 x1.215,
     // Lv20 x1.5). Stacks with the Swift potion.
-    fun speed(lv: Int) = min(1.25f, 1.1f + 0.0075f * lv)   // v8.44: was min(1.5, 1.2 + 0.015/lv)
+    fun speed(lv: Int) = min(1.40f, 1.15f + 0.01f * lv)   // v9.99: Lv20 x1.25 -> x1.35 vs doubled monster speed
     // Attack speed: the weapon's cooldown is divided by the
     // same factor.
     fun attack(lv: Int) = speed(lv)
@@ -1872,12 +1872,12 @@ object MysticRules {
     // min(16, 6 + 0.4·lv) s (Lv1 6.4, Lv20 14). It bites with
     // d20 + its own attack bonus + lv/5 (Bless adds) for its
     // own damage + lv/4 (War Cry adds), every CHARM_CD s.
-    fun charmTime(lv: Int) = min(16f, 6f + 0.4f * lv)
-    fun charmAtk(lv: Int) = lv / 5
-    fun charmDmg(lv: Int) = lv / 4
-    const val CHARM_CD = 1.1f
+    fun charmTime(lv: Int) = min(22f, 8f + 0.5f * lv)   // v9.99: 8.5s -> 18s
+    fun charmAtk(lv: Int) = 2 + lv / 4
+    fun charmDmg(lv: Int) = 2 + lv / 2
+    const val CHARM_CD = 0.9f
     const val CHARM_MAX = 1          // one charmed monster at a time
-    const val CHARM_AGGRO = 460f
+    const val CHARM_AGGRO = 620f
 
     // ---- Time Warp (5 Magic) ----
     // A zone that follows you. Radius min(380, 220 + 5·lv)
@@ -1896,11 +1896,11 @@ object MysticRules {
     // (Lv1 264, Lv20 340) like a taunt, does no damage and
     // breaks after 1 + lv/8 landed hits (Lv1 1, Lv8 2, Lv16 3)
     // or after min(14, 6 + 0.3·lv) s (Lv1 6.3, Lv20 12).
-    fun imageCount(lv: Int) = min(4, 2 + lv / 10)
-    fun imageHits(lv: Int) = 1 + lv / 8
-    fun imageTime(lv: Int) = min(14f, 6f + 0.3f * lv)
-    fun imageTaunt(lv: Int) = min(400f, 260f + 4f * lv)
-    const val IMAGE_AC = 11
+    fun imageCount(lv: Int) = min(5, 2 + lv / 7)   // v9.99: Lv20 4 -> 4, cap 5 past Lv21
+    fun imageHits(lv: Int) = 2 + lv / 7
+    fun imageTime(lv: Int) = min(18f, 8f + 0.4f * lv)
+    fun imageTaunt(lv: Int) = min(520f, 320f + 6f * lv)
+    const val IMAGE_AC = 15
     const val IMAGE_DIST = 110f
 
     // ---- Shadow Bolt (4 Magic, needs a monster) ----
@@ -1934,21 +1934,21 @@ object MysticRules {
     // Lv18 4. Recasting calls a fresh pack. Their own cap,
     // separate from the skeletons. They last
     // min(30, 15 + 0.5·lv) s (Lv1 15.5, Lv20 25).
-    fun wolfCount(lv: Int) = min(WOLF_MAX, 2 + lv / 7)   // v8.43: was 1 + (lv + 3) / 7
-    const val WOLF_MAX = 4
-    fun wolfTime(lv: Int) = min(30f, 15f + 0.5f * lv)
-    fun wolfHp(lv: Int) = 22 + lv * 3      // v8.43: 25 → 82 (was 11 → 40)
-    fun wolfAc(lv: Int) = 14 + lv / 4           // v8.43: 14 → 19 (was 13 → 15)
-    fun wolfAtk(lv: Int) = 6 + lv / 3           // v8.43: +6 → +12 (was +4 → +9)
-    fun wolfDmg(lv: Int) = 4 + lv * 2 / 5           // v9.86: x0.9 (was 4 + lv/2)
+    fun wolfCount(lv: Int) = min(WOLF_MAX, 3 + lv / 8)   // v9.99: Lv1 3, Lv8 4, Lv16 5
+    const val WOLF_MAX = 5
+    fun wolfTime(lv: Int) = min(36f, 20f + 0.6f * lv)   // v9.99: 20.6s -> 32s
+    fun wolfHp(lv: Int) = 34 + lv * 6      // v9.99: 40 -> 154, pack survives to bite
+    fun wolfAc(lv: Int) = 17 + lv / 4           // v9.99: 17 -> 22
+    fun wolfAtk(lv: Int) = 8 + lv / 3           // v9.99: +8 -> +14
+    fun wolfDmg(lv: Int) = 3 + lv / 3           // v9.99: 3 -> 9 before gear/stat scaling; more wolves carry the pack
     /** v7.94: the wolves' bite grows with your gear tier past Lv20, like the Ranger's companion (it was 23% of a Warrior at Lv20, 8% at Lv50). Never below the old bite. */
     fun wolfGearMult(heroLv: Int): Double = max(1.0, (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv)) / (1.0 + 0.05 * HeroLevelRules.modelGear(10)))   // v9.40: actual +5%/gear level   // v8.43: scales from hero Lv10 (was Lv20)
     fun wolfDmgAt(heroLv: Int, lv: Int): Int = max(1, Math.round(wolfDmg(lv) * wolfGearMult(heroLv)).toInt())
     /** v8.43: bite with caster stat scaling (+half the best caster stat mod, at least 0). */
     fun wolfDmgAt(heroLv: Int, lv: Int, statBonus: Int): Int = max(1, Math.round((wolfDmg(lv) + statBonus) * wolfGearMult(heroLv)).toInt())
-    const val WOLF_CD = 0.9f
-    const val WOLF_SPEED = 270f
-    const val WOLF_AGGRO = 520f
+    const val WOLF_CD = 0.85f
+    const val WOLF_SPEED = 445f   // v9.99: catches doubled-speed monsters; Ranger companion shares it
+    const val WOLF_AGGRO = 680f
 }
 
 /** The six skills. Power skills spend Power; the
@@ -2238,7 +2238,7 @@ object SkillRules {
     // one more stab, full weapon dice and a bigger bonus;
     // others stab at half dice.
     fun flurryStabs(lv: Int, light: Boolean) = 3 + lv / 6 + (if (light) 1 else 0)  // v9.86 x0.8: 3 → 6 (light 4 → 7)
-    fun flurryBonus(lv: Int, light: Boolean) = if (light) 1 + lv / 6 else lv / 8     // light +1 → +4, else +0 → +2
+    fun flurryBonus(lv: Int, light: Boolean) = if (light) 2 + lv / 4 else 1 + lv / 5   // v9.99: light +2 -> +7, else +1 -> +5
     const val FLURRY_GAP = 0.09f
     const val FLURRY_REACH = 200f
 
@@ -2247,7 +2247,7 @@ object SkillRules {
     // their moves; skeletons deal bonus damage for a time.
     fun cryRadius(lv: Int) = min(450f, 260f + 6f * lv)       // 266 → 380
     fun cryFear(lv: Int) = min(5f, 2f + 0.1f * lv)           // 2.1 → 4.0 s
-    fun crySkelDmg(lv: Int) = 1 + lv / 5                      // +1 → +5
+    fun crySkelDmg(lv: Int) = 2 + lv / 3                      // v9.99: +2 -> +8 for summons
     fun cryBuffTime(lv: Int) = min(25f, 8f + lv / 2f)        // 8.5 → 18 s
 
     // Bear Trap (2 Power, 10 s): set at your feet; arms in
@@ -2267,7 +2267,7 @@ object SkillRules {
     // refreshed by each hit (it doesn't stack). On the
     // hexed monster each tick deals +1.
     fun poisonBuff(lv: Int) = min(30f, 10f + lv / 2f)        // 10.5 → 20 s
-    fun poisonTick(lv: Int) = 1 + lv / 5                      // 1 → 5 a second
+    fun poisonTick(lv: Int) = 2 + lv / 3                      // v9.99: 2 -> 8 a second
     const val POISON_TIME = 4f
     const val POISON_HEX_BONUS = 1
 }
@@ -2298,7 +2298,7 @@ object SkillRules2 {
     const val LEAP_HEIGHT = 90f
     fun leapBonus(lv: Int) = 3 + lv / 2                       // v9.86 x1.3: +3 → +13
     const val LEAP_SPLASH_R = 120f
-    fun leapSplash(lv: Int) = 1 + lv / 4                       // v9.86: 1 → 6
+    fun leapSplash(lv: Int) = 2 + lv / 3                       // v9.99: 2 -> 8
     const val LEAP_SHOVE = 70f
 
     // Multishot (3 Power, 8 s): a fan of arrows along your
@@ -2343,13 +2343,13 @@ object SkillRules2 {
     // automatic weapon hit (no roll): weapon damage die +
     // attack stat mod (never negative) + bonus.
     fun counterTime(lv: Int) = min(5f, 2f + 0.1f * lv)         // 2.1 → 4 s
-    fun counterBonus(lv: Int) = 1 + lv / 4                     // +1 → +6
+    fun counterBonus(lv: Int) = 2 + lv / 3                     // v9.99: +2 -> +8
 
     // Battle Shout (3 Power, 20 s): heal yourself and every
     // skeleton within SHOUT_RADIUS. Refused (nothing spent)
     // when nobody is hurt.
-    fun shoutHeal(lv: Int) = 4 + lv / 2                        // 4 → 14 (+CON mod, never negative)
-    fun shoutSkelHeal(lv: Int) = 3 + lv / 2                    // 3 → 13
+    fun shoutHeal(lv: Int) = 6 + lv                            // v9.99: 7 -> 26 (+CON mod)
+    fun shoutSkelHeal(lv: Int) = 8 + lv                        // v9.99: 9 -> 28, matches tougher summons
     const val SHOUT_RADIUS = 700f
 }
 
@@ -2385,11 +2385,11 @@ object PassiveRules {
 
     // Toughness: +5 + 3 per level max HP (Lv1 +8,
     // Lv20 +65).
-    fun toughnessHp(lv: Int) = if (lv <= 0) 0 else 5 + 3 * lv
+    fun toughnessHp(lv: Int) = if (lv <= 0) 0 else 8 + 4 * lv   // v9.99: Lv20 65 -> 88
 
     // Vampiric Strikes: each weapon hit heals
     // 1 + level/4 HP (Lv1 1, Lv20 6). No overheal.
-    fun vampHeal(lv: Int) = if (lv <= 0) 0 else 1 + lv / 4
+    fun vampHeal(lv: Int) = if (lv <= 0) 0 else 1 + lv / 3   // v9.99: Lv20 6 -> 7 a hit
 
     // Second Wind: once per life, when HP drops below
     // 30% of max: heal 20% + 2% per level of max HP
@@ -2417,7 +2417,7 @@ object PassiveRules {
     const val REGEN_HEAL = 1
     /** v7.94: HP a tick: 1, plus 1 for every CasterRules.REGEN_LEVELS hero levels (Lv25 2, Lv50 3, Lv100 5). */
     fun regenHeal(heroLv: Int) = REGEN_HEAL + max(0, heroLv) / CasterRules.REGEN_LEVELS
-    fun regenInterval(lv: Int) = max(1.2f, 6f - 0.24f * lv)
+    fun regenInterval(lv: Int) = max(0.8f, 5f - 0.21f * lv)   // v9.99: Lv20 1.2s -> 0.8s a tick
 
     // v7.39 Critical Eye: your weapon crit range widens by
     // 1 + level/8, cap 3 (Lv1 +1, Lv8 +2, Lv16+ +3), but it
@@ -2430,14 +2430,14 @@ object PassiveRules {
     // v7.39 Thick Hide: every monster hit on you deals
     // 1 + level/7 less, cap 3 (Lv1 1, Lv7 2, Lv14+ 3); a hit
     // never drops below 1.
-    const val THICK_CAP = 3
-    fun thickHide(lv: Int) = if (lv <= 0) 0 else min(THICK_CAP, 1 + lv / 7)
+    const val THICK_CAP = 5
+    fun thickHide(lv: Int) = if (lv <= 0) 0 else min(THICK_CAP, 1 + lv / 5)   // v9.99: Lv20 -3 -> -5 a hit
 
     // v7.41 Spirit Ward (spell passive): a shield of 2 + lv/2
     // (Lv1 2, Lv10 7, Lv20 12) that refills completely once no
     // monster hit has landed on you for max(3, 6 - 0.15·lv) s
     // (Lv1 5.85 s, Lv20 3 s). It soaks after Barrier.
-    fun wardMax(lv: Int) = if (lv <= 0) 0 else 2 + lv / 2
+    fun wardMax(lv: Int) = if (lv <= 0) 0 else 4 + lv   // v9.99: Lv20 12 -> 24
     fun wardDelay(lv: Int) = max(3f, 6f - 0.15f * lv)
 
     // v7.43 Elemental Attunement (spell passive): Ember, Frost
@@ -2504,12 +2504,12 @@ object DefenseSpellRules {
     // 1 + lv/5 HP a second (Lv1 1, Lv20 5). One at a time.
     fun sanctRadius(lv: Int) = min(260f, 150f + 3f * lv)
     fun sanctTime(lv: Int) = min(14f, 6f + 0.3f * lv)
-    fun sanctHeal(lv: Int) = 1 + lv / 5
+    fun sanctHeal(lv: Int) = 2 + lv / 3   // v9.99: 2 -> 8 HP/s
 
     // Barrier (4 Magic): a bubble that soaks 8 + 2·lv damage
     // (Lv1 10, Lv20 48), for min(30, 15 + lv/2) s (15.5 → 25 s).
     // Recasting replaces it.
-    fun barrierHp(lv: Int) = 8 + 2 * lv
+    fun barrierHp(lv: Int) = 12 + 3 * lv   // v9.99: 15 -> 72
     fun barrierTime(lv: Int) = min(30f, 15f + lv / 2f)
 
     // Cleanse (2 Magic): ends held (prone, restrained), slowed,
@@ -2517,7 +2517,7 @@ object DefenseSpellRules {
     // patches within CLEANSE_RADIUS; then a ward that soaks
     // 4 + lv/2 (Lv1 4, Lv20 14) for min(6, 3 + 0.1·lv) s (3.1 → 5 s).
     const val CLEANSE_RADIUS = 320f
-    fun cleanseWard(lv: Int) = 4 + lv / 2
+    fun cleanseWard(lv: Int) = 6 + lv * 3 / 4   // v9.99: 6 -> 21
     fun cleanseTime(lv: Int) = min(6f, 3f + 0.1f * lv)
 
     // All percent cuts on one hit (Shield Wall, Granite Skin, the
@@ -2567,7 +2567,7 @@ object DefenseSkillRules {
     // healed at once, for min(25, 12 + 0.4·lv) s (12.4 → 20 s).
     // When it ends max HP goes back and HP above it is trimmed —
     // never below 1.
-    fun fortifyHp(lv: Int) = 10 + 2 * lv
+    fun fortifyHp(lv: Int) = 16 + 3 * lv   // v9.99: 19 -> 76
     fun fortifyTime(lv: Int) = min(25f, 12f + 0.4f * lv)
 
     // Last Stand (3 Power): for min(6, 3 + 0.1·lv) s (3.1 → 5 s)
@@ -2635,11 +2635,11 @@ object GrenadeRules {
     const val NAPALM_TICK = 1f
     const val NAPALM_KNOCK = 0.6f
     // Impact 3 + lv/2, + GRACE mod (min 1): Lv1 3, Lv20 13.
-    fun napalmImpact(lv: Int) = 3 + lv / 2
+    fun napalmImpact(lv: Int) = 5 + lv * 3 / 4   // v9.99: 5 -> 20
     // Patch radius 120 + 3/level, cap 210 (Lv1 123, Lv20 180).
     fun napalmRadius(lv: Int) = min(210f, 120f + 3f * lv)
     // Burn 2 + lv/4 every second (Lv1 2, Lv20 7).
-    fun napalmBurn(lv: Int) = 2 + lv / 4
+    fun napalmBurn(lv: Int) = 3 + lv / 3   // v9.99: 3 -> 9/s
     // Burns min(9, 5 + 0.15·lv) s (Lv1 5.15 s, Lv20 8 s).
     fun napalmTime(lv: Int) = min(9f, 5f + 0.15f * lv)
 }
@@ -2708,9 +2708,9 @@ class GameView(context: Context) : View(context) {
         const val CRAWLER_R = 30f
         // Sentry gun: how far it shoots, and how
         // often it fires.
-        const val GUN_RANGE = 550f
-        const val GUN_FIRE_INTERVAL = 1f
-        const val GUN_BULLET_SPEED = 900f
+        const val GUN_RANGE = 640f
+        const val GUN_FIRE_INTERVAL = 0.75f   // v9.99: sentry is a summon too
+        const val GUN_BULLET_SPEED = 1050f
         // The gun itself: its body radius, how close a
         // monster must come before it turns to attack
         // the gun, and how close it must get to bite it.
@@ -19817,7 +19817,7 @@ class GameView(context: Context) : View(context) {
                 else if (sk.cd <= 0f) {
                     sk.cd = if (sk.kind == 0) SummonRules.WAR_CD else SummonRules.ARC_CD
                     sk.swingT = 0.2f
-                    val sdmg = summonDmg(if (sk.kind == 0) SummonRules.warDmg(sk.lv) else SummonRules.arcDmg(sk.lv), false)
+                    val sdmg = summonDmg(if (sk.kind == 0) SummonRules.warDmg(sk.lv) else SummonRules.arcDmg(sk.lv), true)   // v9.99: PvP summons use the same boost
                     pvpHitPlayer(pvpT, sdmg, false, if (sk.kind == 0) HIT_MELEE else HIT_SHOT, sk.x, sk.y, knockMult = 0.5f)
                     sound.play("swing", 0.5f)
                 }
@@ -20546,7 +20546,7 @@ class GameView(context: Context) : View(context) {
     private fun summonMult(): Double = schoolMult(CasterRules.SUMMONING)
     private fun martialMult(): Double = CasterRules.masteryMult(masteryOf(CasterRules.MARTIAL))
     /** A summon's hit: summon power and your Heroic bonus. */
-    private fun summonDmg(d: Int, boost: Boolean): Int = CasterRules.scale(CasterRules.scale(HeroLevelRules.heroicDmg(d, level), summonMult() * ClassPowerRules.mult(ClassPowerRules.summonDmgPm(heroClass?.name))), if (boost) CasterRules.SUMMON_DMG_BOOST else 1.0)   // v7.62 Bone Lord
+    private fun summonDmg(d: Int, boost: Boolean): Int = CasterRules.scale(CasterRules.scale(HeroLevelRules.heroicDmg(d, level), summonMult() * ClassPowerRules.mult(ClassPowerRules.summonDmgPm(heroClass?.name))), if (boost) CasterRules.spellBoost985(level) else 1.0)   // v9.99: summons share the v9.85 spell ramp
     private fun summonHpMult(): Double = summonMult() * ClassPowerRules.mult(ClassPowerRules.summonHpPm(heroClass?.name))
     private fun healMult(): Double = Corruption992.healMult(corruption992) * schoolMult("Radiant") * (when (equippedShield) {   // v9.92 healing weaker when corrupted
         Armor.TOME -> 1.0 + ClassPowerRules.tomeHealPm(heroClass?.name) / 1000.0
@@ -26103,7 +26103,7 @@ class GameView(context: Context) : View(context) {
         SpellType.MIRROR_IMAGE -> "Lv$lv: ${MysticRules.imageCount(lv)} images, ${MysticRules.imageHits(lv)} hit(s) each, ${"%.1f".format(MysticRules.imageTime(lv))}s."
         SpellType.SHADOW_BOLT -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MysticRules.shadowDmg(lv))}+INT/CHA bonus, then ${CasterRules.spellCardDmg985(level, MysticRules.shadowRot(lv))}/s for ${"%.1f".format(MysticRules.shadowTime(lv))}s."
         SpellType.BALL_LIGHTNING -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MysticRules.ballZap(lv) * 3)}/s near it, ${"%.1f".format(MysticRules.ballTime(lv))}s."
-        SpellType.SPIRIT_WOLVES -> "Lv$lv: ${MysticRules.wolfCount(lv)} wolves, HP ${MysticRules.wolfHp(lv)}, AC ${MysticRules.wolfAc(lv)}, ${MysticRules.wolfDmgAt(level, lv, wolfStatBonus())} dmg, ${"%.1f".format(MysticRules.wolfTime(lv))}s."
+        SpellType.SPIRIT_WOLVES -> "Lv$lv: ${MysticRules.wolfCount(lv)} wolves, HP ${CasterRules.scale(MysticRules.wolfHp(lv), summonHpMult())}, AC ${MysticRules.wolfAc(lv)}, ${summonDmg(MysticRules.wolfDmgAt(level, lv, wolfStatBonus()), true)} dmg, ${"%.1f".format(MysticRules.wolfTime(lv))}s."
         SpellType.ELEMENTAL_ATTUNEMENT -> "Lv$lv: +${(PassiveRules.attuneBonus(lv) * 100).roundToInt()}% Ember, Frost and Storm damage."
         else -> defenseSpellText(s, lv)
     }
@@ -29255,9 +29255,9 @@ class GameView(context: Context) : View(context) {
     private fun formHp961(): Int {
         if (formT961 <= 0f) return 0
         return when (form961) {
-            2 -> 15 + 3 * formLv961 + 2 * max(0, statModR(statCon))
-            4 -> 25 + 4 * formLv961 + 2 * max(0, statModR(statInt))
-            6 -> 20 + 3 * formLv961 + 2 * max(0, statModR(statCha))
+            2 -> 24 + 5 * formLv961 + 3 * max(0, statModR(statCon))   // v9.99 form buff
+            4 -> 40 + 6 * formLv961 + 3 * max(0, statModR(statInt))
+            6 -> 32 + 5 * formLv961 + 3 * max(0, statModR(statCha))
             else -> 0
         }
     }
@@ -29278,12 +29278,12 @@ class GameView(context: Context) : View(context) {
     private fun formDmg961(w: Weapon): Int {
         if (formT961 <= 0f) return 0
         val base = when (form961) {
-            1 -> 2 + formLv961 / 5 + max(0, statModR(statGrace)) * 3 / 4   // v9.86 balance audit Dire Wolf x0.8
-            2 -> 2 + formLv961 / 5 + max(0, statModR(statCon)) / 2
-            3 -> 2 + formLv961 / 5 + max(0, statModR(statCha)) / 2   // v9.86 balance audit Vampire x0.9
-            4 -> 6 + formLv961 / 2 + max(0, statModR(statInt)) / 2   // v9.86 balance audit Shard Golem x1.4
-            5 -> 4 + formLv961 / 3 + max(0, statModR(statCha))   // v9.86 balance audit Hollow Wraith x1.3
-            6 -> 5 + formLv961 / 3 + max(0, statModR(statCha)) / 2
+            1 -> 3 + formLv961 / 4 + max(0, statModR(statGrace))   // v9.99 form buff
+            2 -> 3 + formLv961 / 4 + max(0, statModR(statCon)) * 3 / 4
+            3 -> 3 + formLv961 / 4 + max(0, statModR(statCha)) * 3 / 4
+            4 -> 8 + formLv961 * 3 / 5 + max(0, statModR(statInt)) * 3 / 4
+            5 -> 6 + formLv961 / 2 + max(0, statModR(statCha))
+            6 -> 7 + formLv961 / 2 + max(0, statModR(statCha)) * 3 / 4
             else -> 0
         }
         return max(1, (flat940(w, base)).toInt())
@@ -29333,7 +29333,7 @@ class GameView(context: Context) : View(context) {
             formAuraT961 -= dt
             if (formAuraT961 <= 0f) {
                 formAuraT961 = 1f
-                val dmg = 3 + formLv961 / 2 + max(0, statModR(statCha))
+                val dmg = 5 + formLv961 * 3 / 4 + max(0, statModR(statCha))   // v9.99 dragon aura
                 for (c in area943(hx, hz, 260f)) { spellDamage(c, dmg, hx, hz, area = true); spawnBurst(c.x, c.y, Color.rgb(0xFF, 0x66, 0x22), 6, 180f) }
             }
         }
@@ -29371,14 +29371,14 @@ class GameView(context: Context) : View(context) {
                 gunActive = true
                 gunFireCd = 0.5f
                 gunAim = facing
-                gunMaxHp = 20 + 5 * (lv - 1)
+                gunMaxHp = 36 + 8 * (lv - 1)   // v9.99: 36 -> 188 HP
                 gunHp = gunMaxHp
                 // AC grows slowly — +1 every 2 levels —
                 // and caps at 18. Past 18 the gun would
                 // be too hard for monsters to hit (their
                 // best attack bonus is +5), and combined
                 // with the HP it would never die.
-                gunAc = minOf(12 + (lv - 1) / 2, 18)
+                gunAc = minOf(15 + (lv - 1) / 2, 21)   // v9.99
                 spawnBurst(hx, hz, s.color, 12, 200f)
                 fxGunDeploy()
                 sound.play("buy")
@@ -29850,7 +29850,7 @@ class GameView(context: Context) : View(context) {
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
         // v9.61 vampire form drinks life on every weapon hit.
-        if (form961 == 3 && formT961 > 0f && !dead) heroHp = min(maxHp(), heroHp + 1 + formLv961 / 5 + max(0, statModR(statCha)) / 2)
+        if (form961 == 3 && formT961 > 0f && !dead) heroHp = min(maxHp(), heroHp + 2 + formLv961 / 3 + max(0, statModR(statCha)) / 2)   // v9.99 vampire heal
         // v7.37: the damageCrawler call that follows is a
         // weapon hit, so Poison Blade can envenom it.
         poisonPending = true
@@ -31756,7 +31756,7 @@ class GameView(context: Context) : View(context) {
                     gunAim = atan2(r.dy - gunY, r.dx - gunX)
                     if (gunFireCd <= 0f) {
                         gunFireCd = GUN_FIRE_INTERVAL
-                        val dmg = 2 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 2 / 5   // v9.86 balance audit Sentry x0.7
+                        val dmg = 4 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 3 / 5   // v9.99: 4 -> 16 a shot
                         gunBullets.add(GunBullet(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, cos(gunAim) * GUN_BULLET_SPEED, sin(gunAim) * GUN_BULLET_SPEED, dmg, 2f))
                         fxMuzzle(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, gunAim)
                         sound.play("gunshot", 0.6f)
@@ -31772,7 +31772,7 @@ class GameView(context: Context) : View(context) {
                     // shot a second, so a maxed gun is
                     // strong but does not one-shot
                     // everything.
-                    val dmg = 2 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 2 / 5   // v9.86 balance audit Sentry x0.7
+                    val dmg = 4 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 3 / 5   // v9.99: 4 -> 16 a shot
                     gunBullets.add(GunBullet(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, cos(gunAim) * GUN_BULLET_SPEED, sin(gunAim) * GUN_BULLET_SPEED, dmg, 2f))
                     fxMuzzle(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, gunAim)
                     sound.play("gunshot", 0.6f)
