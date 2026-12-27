@@ -2011,3 +2011,33 @@ unchanged). Its name reads "God ..." and it has its own
 special colour — radiant violet — on the stone, on the
 ground, and in every list, distinct from golden 4/5-slot
 runes and pink Mythics.
+
+## v10.03 — monster skills/spells hit harder; black God rune
+
+Monster skill and spell damage now ramps with monster
+level, because at higher levels it was not doing enough:
+no bonus at Lv1-5 (early game stays easy), then +4% per
+level to Lv20 (x1.60), +2% per level after that, capped
+at x2.20 from Lv50. Lv10 abilities hit x1.20, Lv15 x1.40,
+Lv30 x1.80, Lv40 x2.00. This covers every monster's two
+attack spells and two attack skills, named moves, fighting
+styles, boss and world-boss kits, projectiles and monster
+area damage. Bites are unchanged.
+
+Their accuracy is up too: monster spells roll with an
+extra +1 per 5 levels past Lv5 against Wisdom Defense
+(+1 at Lv10, +3 at Lv20, capped +6 at Lv35), and monster
+projectiles fly 1% faster per level past Lv5, capped
++35% at Lv40, so they are harder to dodge. Melee skills
+already auto-hit in range. Online, the host applies the
+buff once and guests receive the buffed hit.
+
+The God rune (6 slots, about 1 in 5,000) is now black:
+black stone, ground disc, glow and rim, with a pale
+silver sigil and name text so it stays readable.
+
+Menu tabs overhauled so they no longer block tab
+contents: the two tab rows are slimmer, tab contents are
+clipped below the tab band (scrolled rows can never slide
+under or over the tabs), and the tabs draw last on an
+opaque band with the gold divider under them.

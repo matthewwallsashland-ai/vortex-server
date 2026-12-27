@@ -7488,15 +7488,17 @@ class GameView(context: Context) : View(context) {
     private fun runeNormal852() = runeMode == 0
 
     /** Faceted glowing rune stone with a sigil for the rune kind. [size] is the stone width. */
-    /** v10.02: 4- and 5-slot runes are golden; a 6-slot God rune
-     *  is radiant violet, whatever their tier/kind. */
+    /** v10.02: 4- and 5-slot runes are golden. v10.03: a 6-slot
+     *  God rune is black, whatever their tier/kind. Its name text
+     *  uses pale silver instead, so it stays readable on dark UI. */
     private fun runeGolden1002(r: Rune) = r.slots.size in 4..5
     private fun runeGod1002(r: Rune) = r.slots.size >= 6
     private fun runeColor1002(r: Rune) = when {
-        runeGod1002(r) -> Color.rgb(0xC8, 0x6B, 0xFF)
+        runeGod1002(r) -> Color.rgb(0x05, 0x05, 0x08)
         runeGolden1002(r) -> Color.rgb(0xFF, 0xC8, 0x2E)
         else -> r.tier.color
     }
+    private fun runeTextColor1003(r: Rune) = if (runeGod1002(r)) Color.rgb(0xE8, 0xE8, 0xF0) else runeColor1002(r)
     private fun drawRuneStone(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int, tier: Int, kind: Int, tierColor: Int = color) {
         val u = size / 80f
         fun al(c: Int, a: Int) = (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
@@ -7535,9 +7537,11 @@ class GameView(context: Context) : View(context) {
         canvas.drawPath(slab, paint)
         // carved sigil
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.2f * u; paint.strokeCap = Paint.Cap.ROUND
-        paint.color = al(color, 90)
+        // v10.03: a black God rune's sigil is pale silver, or it would vanish on the slab.
+        val sigil1003 = if (color == Color.rgb(0x05, 0x05, 0x08)) Color.rgb(0xE8, 0xE8, 0xF0) else color
+        paint.color = al(sigil1003, 90)
         canvas.drawCircle(cx, cy, 17f * u, paint)
-        paint.color = color
+        paint.color = sigil1003
         val g = android.graphics.Path()
         when (kind) {
             0 -> { // SPELL: star
@@ -7675,7 +7679,7 @@ class GameView(context: Context) : View(context) {
             } else {
                 drawRuneStoneFor(canvas, r.centerX(), r.centerY() + 2f, 60f, rune)
                 pb847Pill(canvas, RectF(r.left + 4f, r.bottom - 24f, r.right - 4f, r.bottom - 4f), rune.tier.label.uppercase() + " +" + rune.totalBonus,
-                    Color.rgb(0x12, 0x10, 0x1C), runeColor1002(rune), runeColor1002(rune), 12f)
+                    Color.rgb(0x12, 0x10, 0x1C), runeColor1002(rune), runeTextColor1003(rune), 12f)
             }
         }
         // action bar
@@ -7724,7 +7728,7 @@ class GameView(context: Context) : View(context) {
         val tx = r.left + 108f
         val rightZone = r.right - runeActionsZone(r) - 12f
         hintPaint.textAlign = Paint.Align.LEFT
-        hintPaint.textSize = 25f; hintPaint.color = runeColor1002(rune)
+        hintPaint.textSize = 25f; hintPaint.color = runeTextColor1003(rune)
         var name = rune.name
         val maxW = rightZone - tx - 250f
         while (name.length > 4 && hintPaint.measureText(name) > max(120f, maxW)) name = name.dropLast(1)
@@ -7739,7 +7743,7 @@ class GameView(context: Context) : View(context) {
             bx += bw + 6f
             hintPaint.textAlign = Paint.Align.LEFT
         }
-        badge(rune.tier.label.uppercase(), runeColor1002(rune))
+        badge(rune.tier.label.uppercase(), runeTextColor1003(rune))
         badge(rune.kind.label.uppercase(), rune.kind.color)
         if (on) badge("EQUIPPED", MenuUiArt.EMERALD)
         hintPaint.textSize = 18f; hintPaint.color = Color.argb(225, 225, 225, 235)
@@ -8716,6 +8720,9 @@ class GameView(context: Context) : View(context) {
     private fun lvOf(c: Crawler) = if (c.lvl > 0) c.lvl else c.type.level
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
+    // v10.03: true while a monster skill/spell/kit runs (melee skills buff too, bites do not); true while applying a host-sent hit (already buffed host-side).
+    private var monAbility1003 = false
+    private var netRecv1003 = false
     private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.guard996) ShardfallStorm996.GUARD_DMG_MULT else if (c.hunt1001) Corruption992.HUNT_DMG_MULT else if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     /** v9.71: move speed grows per level (capped +60% past Lv5). v9.97: every monster moves twice as fast. */
     private fun monSpeed971(c: Crawler): Float = c.type.speed * 2f * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.guard996) ShardfallStorm996.GUARD_SPEED_MULT else if (c.hunt1001) Corruption992.HUNT_SPEED_MULT else if (c.shard994) Corrupted994.SPEED_MULT else 1f)
@@ -18483,7 +18490,7 @@ class GameView(context: Context) : View(context) {
         drawRuneIcon(canvas, r.left + 22f + iconR, r.centerY(), iconR, rune)
         val tx = r.left + 22f + iconR * 2f + 20f
         val textW = r.right - runeActionsZone(r) - 12f - tx
-        shopNamePaint.color = runeColor1002(rune)
+        shopNamePaint.color = runeTextColor1003(rune)
         canvas.drawText(ellipsize(shopNamePaint, rune.name, textW), tx, r.top + 44f, shopNamePaint)
         shopDescPaint.color = Color.argb(200, 255, 255, 255)
         val desc = RuneViewRules.shortLine(rune.tier.label, rune.kind.label, on, rune.slots.size, rune.isMythic) + "  \u203a"
@@ -18579,7 +18586,7 @@ class GameView(context: Context) : View(context) {
     private fun runeDetailLines(r: Rune, u: Float): List<RdLine> {
         val out = ArrayList<RdLine>()
         val on = isRuneEquipped(r)
-        out.add(RdLine(r.name, RuneViewRules.titlePx(u), runeColor1002(r), true))
+        out.add(RdLine(r.name, RuneViewRules.titlePx(u), runeTextColor1003(r), true))
         out.add(RdLine(r.tier.label + " " + r.kind.label + " rune · " + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         out.add(RdLine("Total bonus +" + r.totalBonus + " · sells for " + r.sellPrice + " coins · salvage " + r.salvageDust + " dust", RuneViewRules.metaPx(u), RUNE_GOLD, false, 2f * u))
         if (r.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), RuneForgeRules.MYTHIC_COLOR, true, 10f * u))
@@ -18590,7 +18597,7 @@ class GameView(context: Context) : View(context) {
         if (pw < RuneForgeRules.POWER_FULL) out.add(RdLine("Rune power is " + (pw / 10) + "% at your level: [now +N] is what a bonus gives right now.", RuneViewRules.metaPx(u), RUNE_GREY, false, 8f * u))
         val cmp = runeCompareWith785(r)
         if (cmp != null) {
-            out.add(RdLine("Equipped in this slot: " + cmp.name, RuneViewRules.metaPx(u), runeColor1002(cmp), true, 18f * u))
+            out.add(RdLine("Equipped in this slot: " + cmp.name, RuneViewRules.metaPx(u), runeTextColor1003(cmp), true, 18f * u))
             out.add(RdLine(cmp.tier.label + " · total bonus +" + cmp.totalBonus + "   (this rune: +" + r.totalBonus + ")", RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), false, 2f * u))
             for (l in runeSlotLines785(cmp, u)) out.add(RdLine(l.text, l.size * 0.92f, Color.rgb(0xC8, 0xC8, 0xD4), false, l.gapBefore))
             if (cmp.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[cmp.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[cmp.mythic], RuneViewRules.bodyPx(u) * 0.92f, RuneForgeRules.MYTHIC_COLOR, false, 4f * u))
@@ -19588,7 +19595,7 @@ class GameView(context: Context) : View(context) {
                         val picked = rune.id in forgePicks
                         val armed = forgeSalvageId == rune.id
                         val sv = rune.salvageDust
-                        drawRunePanelRow(canvas, r, rune.name, runeColor1002(rune),
+                        drawRunePanelRow(canvas, r, rune.name, runeTextColor1003(rune),
                             rune.tier.label + " " + rune.kind.label + (if (isRuneEquipped(rune)) " · EQUIPPED" else "") + " · " + runeSlotsDesc(rune),
                             if (picked) "PICKED" else "PICK", RUNE_VIOLET, picked, if (armed) "SALVAGE?" else "SALVAGE +$sv", RUNE_RED, armed, rune.id == forgeWorkId)
                     } else drawRuneBagRow(canvas, r, rune)
@@ -19598,7 +19605,7 @@ class GameView(context: Context) : View(context) {
                     val (title, desc, ready) = forgeFuseText(picked)
                     drawRunePanelRow(canvas, r, title, RUNE_VIOLET, desc, if (picked.isNotEmpty()) "CLEAR" else null, RUNE_GREY, false, "FUSE", RUNE_VIOLET, ready, wrapDesc = true)
                 }
-                RR_WORKHEAD -> if (work != null) drawRunePanelRow(canvas, r, "WORKING ON: " + work.name, runeColor1002(work),
+                RR_WORKHEAD -> if (work != null) drawRunePanelRow(canvas, r, "WORKING ON: " + work.name, runeTextColor1003(work),
                     work.tier.label + " · REROLL changes a slot's ability. +1 forges past +" + RuneForgeRules.FORGE_MAX + " with no limit — but the dust cost doubles every step.", null, 0, false, "DONE", RUNE_GREY, false, true)
                 RR_WORK -> if (work != null) {
                     val sl = work.slots.getOrNull(row.a) ?: continue
@@ -19675,7 +19682,7 @@ class GameView(context: Context) : View(context) {
             forgeWorkId = rune.id
         }
         sound.play("levelup", 0.6f, 1.1f)
-        forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", runeColor1002(rune))
+        forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", runeTextColor1003(rune))
     }
     private fun forgeReplace(old: Rune, new: Rune) = runeChanged {
         val i = runes.indexOfFirst { it.id == old.id }
@@ -21616,13 +21623,17 @@ class GameView(context: Context) : View(context) {
         // v8.41: enemy spells roll vs your Wisdom Defense (nat 1 misses, nat 20 hits).
         if (kind == HIT_SPELL && src != null && netProxy == null && !dead) {
             val die = Random.nextInt(1, 21)
-            if (die == 1 || (die != 20 && die + monAtk(src) < heroWisDef())) {   // v9.71 spell accuracy scales like bites
+            if (die == 1 || (die != 20 && die + monAtk(src) + MonsterAbility1003.accBonus(lvOf(src)) < heroWisDef())) {   // v9.71 spell accuracy scales like bites; v10.03 extra accuracy past Lv5
                 netText(FloatText(hx, hz - 70f, "RESIST", 0.9f, Color.rgb(0xBB, 0xBB, 0xEE), false))
                 return 0
             }
         }
+        // v10.03: monster skill/spell/ability damage ramps with level (bites excluded:
+        // plain HIT_MELEE outside a kit is a bite). Host-sent hits arrive already buffed.
+        val raw1003 = if (src != null && !netRecv1003 && (kind == HIT_SPELL || kind == HIT_SHOT || kind == HIT_AREA || monAbility1003))
+            MonsterAbility1003.dmg(raw0, lvOf(src)) else raw0
         // v7.58: the monster's level scales its damage (a guest gets it already scaled).
-        val raw = if (src != null && !lvNoScale) mlvDmg(raw0, src) else raw0
+        val raw = if (src != null && !lvNoScale) mlvDmg(raw1003, src) else raw1003
         // v7.55: fire / frost tag for this hit (used once).
         val elem = nextHitElement
         nextHitElement = 0
@@ -31478,7 +31489,7 @@ class GameView(context: Context) : View(context) {
         try { onlineTick(dt) } finally { netNoRec-- }
         netVxOn = state == GameState.ARENA && netOnline() && remotes.isNotEmpty()
         bossAnnounceTick()   // v7.83 the boss shout-out and pointer, on every phone
-        wbTick978(dt)   // v9.78 world boss timer / alert / kit
+        monAbility1003 = true; wbTick978(dt); monAbility1003 = false   // v9.78 world boss timer / alert / kit; v10.03 ability flag
         questTick987(dt)   // v9.87 quest expiry + explore tracking
         petTick988(dt)   // v9.88 companion follow / fight / heal
         corruptTick992(dt)   // v9.92 hoarding / whispers / Hollow hunt
@@ -31764,8 +31775,10 @@ class GameView(context: Context) : View(context) {
             val f = fit.next()
             // v7.43 Time Warp slows monster shots inside it.
             val fdt = dt * warpScaleAt(f.x, f.y)
-            f.x += f.vx * fdt
-            f.y += f.vy * fdt
+            // v10.03: higher-level monsters' shots fly faster (harder to dodge).
+            val spd1003 = f.owner?.let { MonsterAbility1003.projSpeedMult(lvOf(it)) } ?: 1f
+            f.x += f.vx * fdt * spd1003
+            f.y += f.vy * fdt * spd1003
             f.life -= fdt
             // v7.50: a guest only sees the host's shots; the
             // host decides who they hit.
@@ -32100,7 +32113,7 @@ class GameView(context: Context) : View(context) {
             // runs, and mid-Dash nothing can reach you.
             if (engaged && c.fearT <= 0f && invulnT <= 0f && c.smokeT <= 0f) {
                 val cdSnap994 = floatArrayOf(c.spell1Cd, c.spell2Cd, c.skill1Cd, c.skill2Cd, c.abilCd, c.abil2Cd)
-                crawlerMoves(c, d)
+                monAbility1003 = true; crawlerMoves(c, d); monAbility1003 = false   // v10.03
                 // Every monster's 2 attack spells and 2 attack
                 // skills, used against you.
                 // v7.41: a strike that Parry Stance or Spell
@@ -32108,8 +32121,10 @@ class GameView(context: Context) : View(context) {
                 val held0 = heldT
                 val slow0 = slowedT
                 hitNegated = false
+                monAbility1003 = true   // v10.03: named moves + spells/skills + style are abilities
                 monsterAttacks(c, d)
                 styleAbility994(c, d)   // v9.94 fighting style
+                monAbility1003 = false
                 // v9.94: any monster spell/skill that just fired gets the signature
                 if (c.spell1Cd > cdSnap994[0] + 0.01f || c.spell2Cd > cdSnap994[1] + 0.01f ||
                     c.skill1Cd > cdSnap994[2] + 0.01f || c.skill2Cd > cdSnap994[3] + 0.01f ||
@@ -32414,7 +32429,7 @@ class GameView(context: Context) : View(context) {
         }
         heroNode = heroNodeBase
         distToHero = distToHeroBase
-        undeadWorld(dt)   // v7.57 raises, plague clouds, graves, the Lich
+        monAbility1003 = true; undeadWorld(dt); monAbility1003 = false   // v7.57 raises, plague clouds, graves, the Lich; v10.03 ability flag
         val sepList932 = if (netMirror()) emptyList() else crawlers.toList()   // v9.32 snapshot: kills/spawns mutate crawlers
         for (i in sepList932.indices) {
             for (j in i + 1 until sepList932.size) {
@@ -32545,7 +32560,7 @@ class GameView(context: Context) : View(context) {
                 sound.play("levelup", 0.6f)
                 // v10.02: pickup text only for Legendary-or-higher rarity (Legendary/Mythic runes).
                 if (picked.tier.ordinal >= RuneTier.LEGENDARY.ordinal)
-                    netText(FloatText(g.x, g.y - 50f, picked.tier.label.uppercase() + " RUNE: " + picked.name, 1.8f, runeColor1002(picked), true))
+                    netText(FloatText(g.x, g.y - 50f, picked.tier.label.uppercase() + " RUNE: " + picked.name, 1.8f, runeTextColor1003(picked), true))
                 spawnBurst(g.x, g.y, picked.kind.color, 12, 220f)
                 saveGear()
             }
@@ -36499,53 +36514,10 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
-        // v9.98: two rows of tabs (7 + 6), each with its own accent colour
-        // and glyph, active tab gilded with a glowing underline.
-        val tabAccents998 = intArrayOf(
-            MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0x9A, 0x4A), Color.rgb(0x3E, 0xD6, 0x8C),
-            Color.rgb(0xF2, 0xCC, 0x33), MenuUiArt.VIOLET_ARCANE, Color.rgb(0x56, 0xCC, 0xF2),
-            Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
-            Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
-            Color.rgb(0x8A, 0xE0, 0xFF))
-        for (tab in 0..12) {
-            val r = menuTabRect(tab)
-            val active = (tab < 6 || tab >= 8) && menuTab == tab
-            val accent = tabAccents998[tab]
-            if ((tab == 6 && !voteActive) || tab == 7) {
-                MenuUiArt.drawButton(canvas, r, 16f, Color.rgb(0x24, 0x3B, 0x5A), accent, enabled = true, primary = false)
-            } else {
-                MenuUiArt.drawTab(canvas, r, 16f, active, accentColor = if (active) MenuUiArt.GOLD_BRIGHT else accent,
-                    alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
-            }
-            if (!active) {
-                // Accent underline so every tab reads at a glance.
-                paint.style = Paint.Style.FILL
-                paint.color = accent
-                paint.alpha = 200
-                canvas.drawRoundRect(RectF(r.centerX() - 26f, r.bottom - 7f, r.centerX() + 26f, r.bottom - 3.5f), 2f, 2f, paint)
-                paint.alpha = 255
-            }
-            menuTabTextPaint.textSize = 23f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(235, 238, 242, 252)
-            val label = when (tab) {
-                0 -> "✦ HERO"
-                1 -> "⚒ ARMORY"
-                2 -> "🎒 SATCHEL"
-                3 -> "✧ BAZAAR"
-                4 -> "📖 SPELLBOOK"
-                5 -> "⚔ TECHNIQUES"
-                6 -> if (voteActive) "⚖ COUNCIL!" else "⚖ COUNCIL"
-                7 -> if (tradePendingFrom.isNotEmpty()) "⇄ BARTER!" else "⇄ BARTER"
-                8 -> "📜 QUESTS·" + questActive987.size
-                9 -> "🐾 PETS"   // v10.00: no pet count on the tab
-                10 -> "☠ CORRUPT·" + corruption992
-                11 -> "◆ TRADER"
-                else -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
-            }
-            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
-        }
-        menuTabTextPaint.textSize = 20f
-        MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabsBottom998() + 7f, MenuUiArt.GOLD_RIM)
+        // v10.03: tab contents are clipped below the tab band, so scrolled
+        // rows can never slide under (or over) the menu tabs.
+        val contentClip1003 = canvas.save()
+        canvas.clipRect(p.left + 2f, menuTabsBottom998() + 12f, p.right - 2f, p.bottom - 2f)
         if (menuTab == 0) {
             drawStatsTab853(canvas)   // v8.53 overhaul
         } else if (menuTab == 1) {
@@ -36810,6 +36782,59 @@ class GameView(context: Context) : View(context) {
         } else if (menuTab == 12) {
             drawVaultTab995(canvas)
         }
+        canvas.restoreToCount(contentClip1003)
+        // v10.03: tabs draw LAST on an opaque band — nothing in a tab's
+        // contents can cover them, and they never cover the contents.
+        paint.style = Paint.Style.FILL
+        paint.color = MenuUiArt.BG_PANEL_DARK
+        canvas.drawRect(p.left + 3f, p.top + 3f, p.right - 3f, menuTabsBottom998() + 12f, paint)
+        // v9.98: two rows of tabs (7 + 6), each with its own accent colour
+        // and glyph, active tab gilded with a glowing underline.
+        val tabAccents998 = intArrayOf(
+            MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0x9A, 0x4A), Color.rgb(0x3E, 0xD6, 0x8C),
+            Color.rgb(0xF2, 0xCC, 0x33), MenuUiArt.VIOLET_ARCANE, Color.rgb(0x56, 0xCC, 0xF2),
+            Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
+            Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
+            Color.rgb(0x8A, 0xE0, 0xFF))
+        for (tab in 0..12) {
+            val r = menuTabRect(tab)
+            val active = (tab < 6 || tab >= 8) && menuTab == tab
+            val accent = tabAccents998[tab]
+            if ((tab == 6 && !voteActive) || tab == 7) {
+                MenuUiArt.drawButton(canvas, r, 16f, Color.rgb(0x24, 0x3B, 0x5A), accent, enabled = true, primary = false)
+            } else {
+                MenuUiArt.drawTab(canvas, r, 16f, active, accentColor = if (active) MenuUiArt.GOLD_BRIGHT else accent,
+                    alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
+            }
+            if (!active) {
+                // Accent underline so every tab reads at a glance.
+                paint.style = Paint.Style.FILL
+                paint.color = accent
+                paint.alpha = 200
+                canvas.drawRoundRect(RectF(r.centerX() - 26f, r.bottom - 7f, r.centerX() + 26f, r.bottom - 3.5f), 2f, 2f, paint)
+                paint.alpha = 255
+            }
+            menuTabTextPaint.textSize = 23f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(235, 238, 242, 252)
+            val label = when (tab) {
+                0 -> "✦ HERO"
+                1 -> "⚒ ARMORY"
+                2 -> "🎒 SATCHEL"
+                3 -> "✧ BAZAAR"
+                4 -> "📖 SPELLBOOK"
+                5 -> "⚔ TECHNIQUES"
+                6 -> if (voteActive) "⚖ COUNCIL!" else "⚖ COUNCIL"
+                7 -> if (tradePendingFrom.isNotEmpty()) "⇄ BARTER!" else "⇄ BARTER"
+                8 -> "📜 QUESTS·" + questActive987.size
+                9 -> "🐾 PETS"   // v10.00: no pet count on the tab
+                10 -> "☠ CORRUPT·" + corruption992
+                11 -> "◆ TRADER"
+                else -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
+            }
+            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
+        }
+        menuTabTextPaint.textSize = 20f
+        MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabsBottom998() + 7f, MenuUiArt.GOLD_RIM)
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
         canvas.drawText("CLOSE", w / 2f, continueRect().centerY() + 16f, buttonTextPaint)
@@ -39440,11 +39465,11 @@ class GameView(context: Context) : View(context) {
         val gap = 8f
         val tabW = (total - gap * (cols - 1)) / cols
         val left = p.left + 16f + col * (tabW + gap)
-        val top = p.top + 14f + row * 54f
-        return RectF(left, top, left + tabW, top + 46f)
+        val top = p.top + 12f + row * 50f   // v10.03: slimmer rows, more room for contents
+        return RectF(left, top, left + tabW, top + 42f)
     }
 
-    private fun menuTabsBottom998() = statsPanelRect().top + 114f
+    private fun menuTabsBottom998() = statsPanelRect().top + 104f   // v10.03
 
     private fun armoryTabRect(tab: Int): RectF {
         val p = statsPanelRect()
@@ -42618,7 +42643,9 @@ class GameView(context: Context) : View(context) {
                 }
                 nextHitElement = e.optInt(3, 0).coerceIn(0, 2)   // v7.57 Fire/Frost Ward on guests too
                 lvNoScale = true   // v7.58: the host already scaled it
+                netRecv1003 = true   // v10.03: host already applied the ability buff
                 hurtHero(e.optInt(0).coerceIn(0, 99_999_999), src, kind)
+                netRecv1003 = false
                 lvNoScale = false
                 heroFlash = time
                 if (kind == HIT_SHOT) sound.play("hit", 0.8f)
