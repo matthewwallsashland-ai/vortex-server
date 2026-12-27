@@ -1759,3 +1759,15 @@ own type stat profile at 75% of the owner, and 5 auto-cast
 skills/spells unlocking at pet Lv1/5/10/15/20. Common/Rare pets can
 be bought in MENU > PETS; all can drop on their home map or come
 from quest rewards.
+
+## v9.90 — Endless Random Quests
+The daily/weekly quest board is gone. MENU > QUESTS now has 3 quest
+slots that are always filled with random quests and always tracked —
+no accepting, no expiry. Finish a quest and its reward claims itself
+and a brand-new random quest immediately takes that slot; abandon a
+quest (tap ABANDON twice) and it rerolls into a new random quest the
+same way. Quests are kill / collect shards or coins / scout or visit
+maps / slay bosses / world boss contracts with varied targets, never
+duplicated across the three slots, rewards scaling with hero level.
+Quests accepted under the old board migrate into the slots with their
+progress and refill as random quests when they finish or expire.

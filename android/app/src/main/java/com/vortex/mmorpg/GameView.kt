@@ -3075,11 +3075,13 @@ class GameView(context: Context) : View(context) {
     // v9.76 salvage/craft materials
     private var shardDust976: Int = prefs.getInt("shard_dust976", 0).coerceAtLeast(0)
     private var essence976: Int = prefs.getInt("essence976", 0).coerceAtLeast(0)
-    // v9.87 quests: accepted contracts + ids completed this period (board regenerates daily/weekly)
+    // v9.90 quests: three endless random slots, always filled and tracked
+    // (replaces the v9.87 daily/weekly board). questActive987 holds the
+    // slots in order; questSeed990 is the next random-quest seed.
     private val questActive987: MutableList<Quests987.Active> = Quests987.decode(prefs.getString("quests987", null))
-    private val questDone987: MutableSet<String> =
-        (prefs.getString("quests_done987", null) ?: "").split(",").filter { Quests987.defById(it) != null }.toMutableSet()
+    private var questSeed990: Long = prefs.getLong("quest_seed990", 0L)
     private var questCheckT987 = 0f
+    init { questEnsureSlots990() }   // migrate/fill the 3 slots before the first frame (silent: chat not ready yet)
     // v9.88 pets: owned (id -> level/xp) + equipped companion
     private val petsOwned988: MutableMap<String, Pets988.Owned> = Pets988.decode(prefs.getString("pets988", null))
     private var petEquipped988: String = prefs.getString("pet_equipped988", "") ?: ""
@@ -4715,8 +4717,8 @@ class GameView(context: Context) : View(context) {
             .putString("artifact_armor970", artifactArmor970)
             .putInt("shard_dust976", shardDust976)
             .putInt("essence976", essence976)
-            .putString("quests987", Quests987.encode(questActive987))   // v9.87
-            .putString("quests_done987", questDone987.joinToString(","))
+            .putString("quests987", Quests987.encode(questActive987))   // v9.90: the 3 quest slots
+            .putLong("quest_seed990", questSeed990)
             .putString("pets988", Pets988.encode(petsOwned988))   // v9.88
             .putString("pet_equipped988", petEquipped988)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
@@ -14043,24 +14045,78 @@ class GameView(context: Context) : View(context) {
         Pets988.rollDrop(def.map, boss = true, worldBoss = true, Random)?.let { petGrant988(it, "world boss drop") }   // v9.88
     }
 
-    // ==================== v9.87 QUESTS ====================
+    // ==================== v9.90 QUESTS: 3 endless random slots ====================
     private fun questSave987() {
         prefs.edit()
             .putString("quests987", Quests987.encode(questActive987))
-            .putString("quests_done987", questDone987.joinToString(","))
+            .putLong("quest_seed990", questSeed990)
             .apply()
     }
 
-    /** Drop contracts whose day/week has rolled over; tell the player once. */
+    /**
+     * Roll a fresh random quest for [slot]: never a duplicate of another
+     * slot, and never a scout quest for the map you are already on (it
+     * would complete itself on the next explore tick).
+     */
+    private fun questRoll990(slot: Int, avoidMapOrdinal: Int): Quests987.Active {
+        if (questSeed990 == 0L) questSeed990 = System.currentTimeMillis() % 1000000007L + 1L
+        val taken = questActive987.mapIndexedNotNull { i, a ->
+            if (i == slot) null else Quests987.defById(a.id)?.signature
+        }.toSet()
+        var def: Quests987.Def? = null
+        for (attempt in 0 until 24) {
+            questSeed990++
+            val cand = Quests987.randomDef(questSeed990)
+            if (cand.signature in taken) continue
+            if (cand.kind == Quests987.Kind.EXPLORE && cand.target == 1 &&
+                cand.mapOrdinal == avoidMapOrdinal) continue
+            def = cand
+            break
+        }
+        return Quests987.Active((def ?: Quests987.randomDef(++questSeed990)).id)
+    }
+
+    /**
+     * Keep exactly [Quests987.SLOTS] slots filled. Migrated v9.87-v9.89
+     * daily/weekly quests keep their progress; expired ones and any
+     * overflow past 3 slots (closest to done win) are replaced/dropped.
+     * Silent: safe to call from init before chat exists.
+     */
+    private fun questEnsureSlots990(avoidMapOrdinal: Int = ArenaMap.THE_HULL.ordinal) {
+        var changed = false
+        val before = questActive987.size
+        questActive987.removeAll { a -> Quests987.defById(a.id)?.let { Quests987.isExpired(it) } ?: true }
+        if (questActive987.size != before) changed = true
+        if (questActive987.size > Quests987.SLOTS) {
+            val keep = questActive987.sortedByDescending { a ->
+                val d = Quests987.defById(a.id)
+                if (d == null) 0f else a.progress.toFloat() / d.target.coerceAtLeast(1)
+            }.take(Quests987.SLOTS)
+            questActive987.retainAll(keep.toSet())
+            changed = true
+        }
+        while (questActive987.size < Quests987.SLOTS) {
+            questActive987.add(questRoll990(questActive987.size, avoidMapOrdinal))
+            changed = true
+        }
+        if (changed) questSave987()
+    }
+
+    /** A migrated daily/weekly quest whose period rolled over refills in place. */
     private fun questPrune987() {
-        val expired = questActive987.filter { a -> Quests987.defById(a.id)?.let { Quests987.isExpired(it) } ?: true }
-        val doneExpired = questDone987.filter { id -> Quests987.defById(id)?.let { Quests987.isExpired(it) } ?: true }
-        if (expired.isEmpty() && doneExpired.isEmpty()) return
-        questActive987.removeAll(expired)
-        questDone987.removeAll(doneExpired.toSet())
-        if (expired.isNotEmpty()) addChat("📜 " + expired.size + " quest" + (if (expired.size > 1) "s" else "") +
-            " expired — new contracts are on the board (MENU > QUESTS).", Color.rgb(0xF2, 0xCC, 0x33))
-        questSave987()
+        var changed = false
+        for (i in questActive987.indices) {
+            val def = Quests987.defById(questActive987[i].id)
+            if (def == null || Quests987.isExpired(def)) {
+                questActive987[i] = questRoll990(i, currentMap.ordinal)
+                changed = true
+                val nd = Quests987.defById(questActive987[i].id)
+                if (def != null && nd != null) addChat("📜 " + def.title +
+                    " expired — new random quest: " + nd.title + ": " + nd.objective + ".", nd.color)
+            }
+        }
+        if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
+        else if (changed) questSave987()
     }
 
     private fun questTick987(dt: Float) {
@@ -14082,7 +14138,8 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun questEvent987(kind: Quests987.Kind, amount: Int) {
-        if (questActive987.isEmpty() || amount <= 0) return
+        if (amount <= 0) return
+        if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
         var changed = false
         val completed = ArrayList<Pair<Quests987.Def, Quests987.Active>>()
         for (a in questActive987) {
@@ -14103,10 +14160,16 @@ class GameView(context: Context) : View(context) {
                 addChat("📜 " + def.title + ": " + a.progress + "/" + def.target, def.color)
             }
         }
+        // v9.90: a completed slot refills with a new random quest right away.
+        // The new quest does not get credit for the event that completed the old one.
         for ((def, a) in completed) {
-            questActive987.remove(a)
-            questDone987.add(def.id)
+            val slot = questActive987.indexOf(a)
             questClaim987(def)
+            if (slot >= 0) {
+                questActive987[slot] = questRoll990(slot, currentMap.ordinal)
+                val nd = Quests987.defById(questActive987[slot].id)
+                if (nd != null) addChat("📜 New quest — " + nd.title + ": " + nd.objective + ".", nd.color)
+            }
         }
         if (changed) questSave987()
     }
@@ -14137,27 +14200,12 @@ class GameView(context: Context) : View(context) {
             spawnBurst(hx, hz, def.color, 30, 340f, 7f, 0.9f)
             spawnRing(hx, hz, def.color, 260f, 1f)
         }
-        Pets988.rollQuest(def.period == Quests987.Period.WEEKLY, Random)?.let { petGrant988(it, "quest reward") }   // v9.88
+        Pets988.rollQuest(def.big, Random)?.let { petGrant988(it, "quest reward") }   // v9.88, v9.90: big quests keep the old weekly odds
         sound.play("levelup", 0.9f)
         saveGear()
     }
 
-    private fun questAccept987(def: Quests987.Def) {
-        if (def.id in questDone987 || questActive987.any { it.id == def.id }) return
-        if (questActive987.size >= Quests987.MAX_ACTIVE) {
-            addChat("📜 Quest log full (" + Quests987.MAX_ACTIVE + ") — finish or abandon one first.", Color.rgb(0xE0, 0x60, 0x40))
-            sound.play("error", 0.6f)
-            return
-        }
-        questActive987.add(Quests987.Active(def.id))
-        questAbandonArm987 = ""
-        sound.play("click")
-        addChat("📜 Quest accepted — " + def.title + ": " + def.objective + ".", def.color)
-        questSave987()
-        // Already standing on the scout target? Count it right away.
-        if (state == GameState.ARENA && gameMode == GameMode.PVM) questEvent987(Quests987.Kind.EXPLORE, 1)
-    }
-
+    /** Abandoning rerolls the slot: a new random quest takes its place at once. */
     private fun questAbandon987(def: Quests987.Def) {
         if (questAbandonArm987 != def.id) {
             questAbandonArm987 = def.id
@@ -14165,9 +14213,13 @@ class GameView(context: Context) : View(context) {
             return
         }
         questAbandonArm987 = ""
-        questActive987.removeAll { it.id == def.id }
+        val slot = questActive987.indexOfFirst { it.id == def.id }
+        if (slot < 0) return
+        questActive987[slot] = questRoll990(slot, currentMap.ordinal)
         sound.play("click")
-        addChat("📜 Quest abandoned — " + def.title + ". It is back on the board if you want it again.", Color.argb(220, 220, 226, 240))
+        val nd = Quests987.defById(questActive987[slot].id)
+        if (nd != null) addChat("📜 Quest abandoned — " + def.title +
+            ". New random quest: " + nd.title + ": " + nd.objective + ".", nd.color)
         questSave987()
     }
 
@@ -14178,7 +14230,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun questMaxScroll987(): Float {
-        val contentH = Quests987.board().size * armoryRowH() + 44f
+        val contentH = Quests987.SLOTS * armoryRowH() + 44f
         return max(0f, contentH - (armoryListBottom() - armoryListTop()) + 20f)
     }
 
@@ -14186,21 +14238,18 @@ class GameView(context: Context) : View(context) {
         questPrune987()
         val w = width.toFloat()
         val p = statsPanelRect()
-        canvas.drawText("Contracts " + questActive987.size + "/" + Quests987.MAX_ACTIVE +
-            " active · 3 daily + 2 weekly · rewards scale with your level and claim themselves",
+        canvas.drawText("3 endless quest slots · finish or abandon one and a new random quest takes its place",
             w / 2f, p.top + 92f, subPaint)
-        val board = Quests987.board()
-        for (i in board.indices) {
-            val def = board[i]
+        val slots = questActive987.mapNotNull { a -> Quests987.defById(a.id)?.let { it to a } }
+        for (i in slots.indices) {
+            val (def, active) = slots[i]
             val r = questRowRect987(i)
             if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
-            val active = questActive987.firstOrNull { it.id == def.id }
-            val done = def.id in questDone987
-            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = def.color, highlighted = active != null)
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = def.color, highlighted = true)
             // scroll glyph
             paint.style = Paint.Style.FILL
             paint.color = def.color
-            paint.alpha = if (done) 90 else 255
+            paint.alpha = 255
             canvas.drawRoundRect(RectF(r.left + 26f, r.top + 24f, r.left + 66f, r.bottom - 24f), 8f, 8f, paint)
             paint.color = Color.argb(200, 0x14, 0x12, 0x10)
             canvas.drawRect(r.left + 34f, r.top + 40f, r.left + 58f, r.top + 46f, paint)
@@ -14210,63 +14259,53 @@ class GameView(context: Context) : View(context) {
             val tx = r.left + 88f
             val btnW = 210f
             shopNamePaint.textAlign = Paint.Align.LEFT
-            shopNamePaint.color = if (done) Color.argb(150, 220, 226, 240) else Color.WHITE
-            val tag = if (def.period == Quests987.Period.DAILY) "DAILY" else "WEEKLY"
+            shopNamePaint.color = Color.WHITE
+            val tag = "SLOT " + (i + 1) + if (def.period == Quests987.Period.RANDOM) " · RANDOM" else " · " + def.period.name
             canvas.drawText(ellipsize(shopNamePaint, def.title + "  ·  " + tag, r.width() - 88f - btnW - 24f), tx, r.top + 40f, shopNamePaint)
             shopDescPaint.textAlign = Paint.Align.LEFT
             shopDescPaint.color = Color.argb(220, 205, 214, 232)
-            val prog = if (active != null) "  (" + active.progress + "/" + def.target + ")" else ""
+            val prog = "  (" + active.progress + "/" + def.target + ")"
             canvas.drawText(ellipsize(shopDescPaint, def.objective + prog, r.width() - 88f - btnW - 24f), tx, r.top + 72f, shopDescPaint)
             shopDescPaint.color = Color.rgb(0xF2, 0xCC, 0x33)
             canvas.drawText(ellipsize(shopDescPaint, "Reward: " + Quests987.rewardText(def, level), r.width() - 88f - btnW - 24f), tx, r.top + 100f, shopDescPaint)
-            // progress bar for active quests
-            if (active != null) {
-                val bw = r.width() - 88f - btnW - 40f
-                paint.color = Color.argb(160, 0x10, 0x0A, 0x18)
-                canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw, r.bottom - 5f), 3f, 3f, paint)
-                paint.color = def.color
-                val frac = (active.progress.toFloat() / def.target.coerceAtLeast(1)).coerceIn(0f, 1f)
-                if (frac > 0f) canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw * frac, r.bottom - 5f), 3f, 3f, paint)
-            }
-            // action button
+            // progress bar (every slot is always tracked)
+            val bw = r.width() - 88f - btnW - 40f
+            paint.color = Color.argb(160, 0x10, 0x0A, 0x18)
+            canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw, r.bottom - 5f), 3f, 3f, paint)
+            paint.color = def.color
+            val frac = (active.progress.toFloat() / def.target.coerceAtLeast(1)).coerceIn(0f, 1f)
+            if (frac > 0f) canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw * frac, r.bottom - 5f), 3f, 3f, paint)
+            // abandon = reroll this slot (tap twice to confirm)
             val br = RectF(r.right - btnW - 16f, r.centerY() - 30f, r.right - 16f, r.centerY() + 30f)
-            val label = when {
-                done -> "DONE ✓"
-                active != null -> if (questAbandonArm987 == def.id) "SURE?" else "ABANDON"
-                questActive987.size >= Quests987.MAX_ACTIVE -> "LOG FULL"
-                else -> "ACCEPT"
-            }
+            val label = if (questAbandonArm987 == def.id) "SURE?" else "ABANDON"
             MenuUiArt.drawButton(canvas, br, 18f,
-                if (done) Color.rgb(0x2A, 0x3A, 0x2E) else if (active != null) Color.rgb(0x58, 0x2B, 0x2E) else MenuUiArt.GOLD_BRIGHT,
-                if (done) MenuUiArt.EMERALD else if (active != null) MenuUiArt.CRIMSON else Color.rgb(0xFF, 0xEE, 0xB4),
-                enabled = !done, primary = active == null && !done)
-            menuTabTextPaint.color = if (active == null && !done) Color.rgb(0x14, 0x12, 0x10) else Color.WHITE
+                Color.rgb(0x58, 0x2B, 0x2E), MenuUiArt.CRIMSON,
+                enabled = true, primary = false)
+            menuTabTextPaint.color = Color.WHITE
             canvas.drawText(label, br.centerX(), br.centerY() + 8f, menuTabTextPaint)
         }
     }
 
     private fun questTap987(x: Float, y: Float) {
         if (y < armoryListTop() || y > armoryListBottom()) return
-        val board = Quests987.board()
-        for (i in board.indices) {
+        val slots = questActive987.mapNotNull { a -> Quests987.defById(a.id) }
+        for (i in slots.indices) {
             val r = questRowRect987(i)
             if (!r.contains(x, y)) continue
-            val def = board[i]
-            if (def.id in questDone987) return
-            if (questActive987.any { it.id == def.id }) questAbandon987(def) else questAccept987(def)
+            questAbandon987(slots[i])   // slots are always active; tap = abandon/reroll
             return
         }
     }
 
-    /** HUD tracker: top-right under the vitals plate, up to 3 active quests. */
+    /** HUD tracker: top-right under the vitals plate, all 3 quest slots. */
     private fun drawQuestTracker987(canvas: Canvas, w: Float, h: Float) {
-        if (questActive987.isEmpty()) return
-        val rows = questActive987.take(3)
+        if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
+        val rows = questActive987
         val bw = 330f
         val left = w - bw - 24f
         val top = 206f
         val rowH = 30f
-        val bh = 34f + rows.size * rowH + if (questActive987.size > 3) 24f else 8f
+        val bh = 34f + rows.size * rowH + 8f
         paint.shader = null
         paint.style = Paint.Style.FILL
         paint.color = Color.argb(165, 0x10, 0x0A, 0x18)
@@ -14294,10 +14333,6 @@ class GameView(context: Context) : View(context) {
             paint.color = def.color
             val frac = (a.progress.toFloat() / def.target.coerceAtLeast(1)).coerceIn(0f, 1f)
             if (frac > 0f) canvas.drawRoundRect(RectF(left + 14f, y - 2f, left + 14f + (bw - 28f) * frac, y + 3f), 2f, 2f, paint)
-        }
-        if (questActive987.size > 3) {
-            menuTabTextPaint.color = Color.argb(200, 220, 226, 240)
-            canvas.drawText("+" + (questActive987.size - 3) + " more in MENU > QUESTS", left + 14f, y + 22f, menuTabTextPaint)
         }
         menuTabTextPaint.textSize = oldSize
         menuTabTextPaint.textAlign = oldAlign
