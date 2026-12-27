@@ -1644,3 +1644,23 @@ Spawns (random, room-balanced, Dark Forest pool) avoid footprints,
 stuck rescue sees them, and Blink (plus shoves and leap landings)
 stops at props instead of crossing them. Alignment, placement,
 count and sizing are unchanged; no props on Invasion maps.
+
+## v9.84 — Graphics for every spell and skill, existing FX upgraded
+Every one of the 250 abilities (116 spells, 134 skills) now has a
+distinct cast signature. The 199 active abilities draw a layered
+motif at the caster — flames, snowflake shards, lightning spokes,
+sun rays, necrotic wisps, venom bubbles, arcane rune diamonds, a
+void spiral, thorn petals, glass shards, earth chunks, slash arcs,
+musical notes, arrowheads, chi orbs, blood droplets, oath crosses,
+shadow crescents, clock ticks or a star polygon, by school or class
+— with point count, rotation and spark pattern seeded by the ability
+name, so no two look quite alike. Targeted abilities also mark the
+target with a smaller signature and a beam. The 51 passives breathe
+a few themed motes around you, one passive at a time. Existing
+effects were upgraded too: every live effect sheds themed sparks,
+particles and glow sparks gained soft halos with white hearts, and
+the v9.43 abilities' name popups are gone — the signature graphic
+replaces them. Everything runs through the existing capped pools
+(48 effects, 360 pooled sparks), signatures ride the normal visual
+sync so other players see them, and older clients simply skip the
+new effect type.

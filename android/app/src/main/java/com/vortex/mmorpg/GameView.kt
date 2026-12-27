@@ -26802,6 +26802,7 @@ class GameView(context: Context) : View(context) {
         if (cw > 0) { castWardHp = max(castWardHp, cw); castWardT = EnchantRules.CASTING_WARD_TIME }
         sound.play("cast")
         netCast(true, s.name, lv)
+        abilityFx984(s.name, KitRules.find(s.name)?.cls ?: s.school, s.color, s.needsTarget)   // v9.84
         if (KitRules.find(s.name) != null) { kitCast(s.name, lv); return }   // v7.67
         val intMod = statModR(statInt)
         if (isPvpMode() && crawlers.isEmpty() && pvpCastSpell(s, lv)) return   // v8.13 PvP/FFA spells
@@ -27062,8 +27063,8 @@ class GameView(context: Context) : View(context) {
     private fun area943(cx: Float, cy: Float, r: Float): List<Crawler> =
         crawlers.toList().filter { it.hp > 0 && dist2(it.x, it.y, cx, cy) <= r * r }
     private fun fx943(x: Float, y: Float, color: Int, r: Float, label: String) {
+        // v9.84: the per-ability signature graphic replaces the name popup.
         spawnBurst(x, y, color, 24, 320f); spawnRing(x, y, color, r)
-        netText(FloatText(x, y - 70f, label, 1f, color, true))
     }
     private fun cast943VoidRift(lv: Int) { val t = nearestCrawler() ?: return
         val dmg = 8 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv
@@ -27265,6 +27266,8 @@ class GameView(context: Context) : View(context) {
         if (useCost > 0f) curPower -= useCost
         if (cd > 0f) skillCd[s.ordinal] = cd
         netCast(false, s.name, lv)
+        abilityFx984(s.name, KitRules.find(s.name)?.cls ?: "Martial", s.color,
+            KitRules.find(s.name)?.needsTarget == true)   // v9.84
         if (KitRules.find(s.name) != null) { kitCast(s.name, lv); return }   // v7.67
         when (s) {
             SkillType.SENTRY_GUN -> {
@@ -30254,7 +30257,12 @@ class GameView(context: Context) : View(context) {
         // v7.43 spells.
         IMPLODE, POLY_POOF, CHARM_CAST, WARP_CAST, MIRROR_CAST, SHADOW_HIT, WOLF_CALL,
         // v7.47 (the Fx dmg field carries their color).
-        V7_RING, V7_BEAM, V7_GLYPH, V7_SKULL, V7_ARC }
+        V7_RING, V7_BEAM, V7_GLYPH, V7_SKULL, V7_ARC,
+        // v9.84: per-ability cast signature (dmg = color,
+        // bend = motif * 1000 + seed, x2/y2 = facing). Appended
+        // so wire ordinals of older effects never shift; older
+        // clients skip the unknown ordinal.
+        ABILITY984 }
 
     private class Fx(
         val type: FxType,
@@ -30276,6 +30284,7 @@ class GameView(context: Context) : View(context) {
     ) {
         var age = 0f
         var emitAcc = 0f
+        var emit984 = 0f   // v9.84 spark-trail timer
         var target2: Crawler? = target
         // v7.52: another player's effect (drawn around them, not us).
         var netOwner: String? = null
@@ -30292,6 +30301,8 @@ class GameView(context: Context) : View(context) {
     private val fxRect = RectF()
     private val fxJitter = FloatArray(2 * (FX_BOLT_SEGS + 1))
     private var rageEmberAcc = 0f
+    private var passiveFxT984 = 0f   // v9.84 passive aura mote timer
+    private var passiveFxIdx984 = 0
     // Scratch point for curve math (no Pair allocation).
     private var fxPX = 0f
     private var fxPY = 0f
@@ -30511,6 +30522,305 @@ class GameView(context: Context) : View(context) {
         }
     }
 
+/**
+     * v9.84: distinct cast signature for every spell and skill.
+     * One capped Fx at the caster (plus a smaller one on the target for
+     * targeted abilities) and at most 19 pooled sparks. The motif comes
+     * from the school/class, the geometry from the ability name seed, so
+     * no two abilities draw quite alike. No text. Rides the existing
+     * netFxEnc wire format (dmg = color, bend = motif * 1000 + seed),
+     * so other players see the same signature; older clients skip it.
+     */
+    private fun abilityFx984(name: String, group: String, color: Int, targeted: Boolean) {
+        val motif = AbilityFx984.motif(name, group)
+        val seed = AbilityFx984.seed(name)
+        val code = motif * 1000f + seed
+        addFx(Fx(FxType.ABILITY984, hx, hz, cos(facing), sin(facing), life = 0.8f, radius = 118f, bend = code, dmg = color))
+        abilitySparks984(hx, hz - 18f, motif, seed, color, 18)
+        if (targeted) {
+            val t = nearestCrawler()
+            val r = if (t == null) nearestHostileRemote() else null
+            val tx = t?.x ?: r?.dx
+            val ty = t?.y ?: r?.dy
+            if (tx != null && ty != null && dist2(tx, ty, hx, hz) > 70f * 70f) {
+                addFx(Fx(FxType.ABILITY984, tx, ty, cos(facing), sin(facing), life = 0.7f, radius = 84f, bend = code, dmg = color))
+                addFx(Fx(FxType.V7_BEAM, hx, hz - 24f, tx, ty - 18f, life = 0.4f, dmg = color))
+                abilitySparks984(tx, ty - 14f, motif, seed + 31, color, 10)
+            }
+        }
+    }
+
+    private fun abilitySparks984(x: Float, y: Float, motif: Int, seed: Int, color: Int, n: Int) {
+        val kind = AbilityFx984.sparkKind(motif)
+        val accent = AbilityFx984.accent(motif)
+        for (i in 0 until n) {
+            val a = i * 6.2832f / n + AbilityFx984.jitter(seed, i) * 0.7f
+            val col = if (i % 3 == 0) accent else color
+            when {
+                AbilityFx984.rises(motif) -> fxSpark(
+                    x + cos(a) * 34f, y + sin(a) * 16f,
+                    cos(a) * 36f, -110f - AbilityFx984.jitter(seed, i + 40) * 90f,
+                    0.65f, 4.5f, col, kind, drag = 1.2f, gravity = -50f)
+                AbilityFx984.implodes(motif) -> fxSpark(
+                    x + cos(a) * 86f, y + sin(a) * 60f,
+                    -cos(a) * 190f - sin(a) * 70f, -sin(a) * 140f + cos(a) * 70f,
+                    0.5f, 4.5f, col, kind, drag = 0.6f)
+                else -> {
+                    val sp = 150f + AbilityFx984.jitter(seed, i + 80) * 170f
+                    fxSpark(x, y, cos(a) * sp, sin(a) * sp * 0.78f, 0.55f, 4.5f, col, kind, drag = 3f)
+                }
+            }
+        }
+    }
+
+    /** v9.84: learned passives breathe a few themed motes, one at a time. */
+    private fun passiveFx984(dt: Float) {
+        if (dead) return
+        passiveFxT984 -= dt
+        if (passiveFxT984 > 0f) return
+        passiveFxT984 = 0.5f
+        // Collect learned passives (250-entry scan twice a second is cheap).
+        var seen = 0
+        var pickName: String? = null
+        var pickGroup = "Martial"
+        var pickColor = Color.WHITE
+        val total = SpellType.values().count { it.passive && spellLevels[it.ordinal] > 0 } +
+            SkillType.values().count { it.passive && skillLevels[it.ordinal] > 0 }
+        if (total == 0) return
+        val want = passiveFxIdx984 % total
+        passiveFxIdx984++
+        for (s in SpellType.values()) {
+            if (!s.passive || spellLevels[s.ordinal] <= 0) continue
+            if (seen++ == want) { pickName = s.name; pickGroup = KitRules.find(s.name)?.cls ?: s.school; pickColor = s.color; break }
+        }
+        if (pickName == null) for (s in SkillType.values()) {
+            if (!s.passive || skillLevels[s.ordinal] <= 0) continue
+            if (seen++ == want) { pickName = s.name; pickGroup = KitRules.find(s.name)?.cls ?: "Martial"; pickColor = s.color; break }
+        }
+        val name = pickName ?: return
+        val motif = AbilityFx984.motif(name, pickGroup)
+        abilitySparks984(hx, hz - 14f, motif, AbilityFx984.seed(name), pickColor, 3)
+    }
+
+    /** Draw one v9.84 signature. e runs 0 -> 1 over its short life. */
+    private fun drawAbilityFx984(canvas: Canvas, f: Fx, e: Float) {
+        val code = f.bend.toInt()
+        val motif = (code / 1000).coerceIn(0, 19)
+        val seed = code % 1000
+        val color = f.dmg
+        val accent = AbilityFx984.accent(motif)
+        val fade = sin(3.1416f * e.coerceIn(0f, 1f))
+        if (fade <= 0.01f) return
+        val pts = AbilityFx984.points(seed)
+        val spin = if (seed % 2 == 0) 1.5f else -1.5f
+        val rot = seed * 0.37f + e * spin
+        val grow = 0.45f + 0.75f * (1f - (1f - e) * (1f - e))
+        val r = f.radius * grow
+        val cx = f.x
+        val cy = f.y - 18f
+        fun px(a: Float, rr: Float) = cx + cos(a) * rr
+        fun py(a: Float, rr: Float) = cy + sin(a) * rr * 0.8f
+        // Ground ellipse + inner polygon, common to every signature.
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3.5f
+        paint.color = color
+        paint.alpha = (150 * fade).toInt()
+        fxRect.set(cx - r, f.y - r * 0.42f, cx + r, f.y + r * 0.42f)
+        canvas.drawOval(fxRect, paint)
+        paint.color = accent
+        paint.alpha = (170 * fade).toInt()
+        paint.strokeWidth = 2.5f
+        fxPath.reset()
+        for (i in 0..pts) {
+            val a = rot + i * 6.2832f / pts + 3.1416f / pts
+            val rr = r * (0.5f + 0.14f * AbilityFx984.jitter(seed, i))
+            if (i == 0) fxPath.moveTo(px(a, rr), py(a, rr)) else fxPath.lineTo(px(a, rr), py(a, rr))
+        }
+        canvas.drawPath(fxPath, paint)
+        // v9.84 upgrade layers: soft glow, counter-rotating outer
+        // polygon and faint spokes under the motif shapes.
+        paint.style = Paint.Style.FILL
+        paint.color = color
+        paint.alpha = (42 * fade).toInt()
+        fxRect.set(cx - r * 1.15f, cy - r * 0.92f, cx + r * 1.15f, cy + r * 0.92f)
+        canvas.drawOval(fxRect, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = accent
+        paint.alpha = (120 * fade).toInt()
+        fxPath.reset()
+        for (i in 0..pts) {
+            val a = -rot * 0.7f + i * 6.2832f / pts
+            val rr = r * 1.12f
+            if (i == 0) fxPath.moveTo(px(a, rr), py(a, rr)) else fxPath.lineTo(px(a, rr), py(a, rr))
+        }
+        canvas.drawPath(fxPath, paint)
+        paint.color = color
+        paint.alpha = (80 * fade).toInt()
+        for (i in 0 until pts) {
+            val a = rot + i * 6.2832f / pts
+            canvas.drawLine(cx, cy, px(a, r * 1.05f), py(a, r * 1.05f), paint)
+        }
+        // Motif shapes around the ring.
+        paint.color = color
+        paint.alpha = (235 * fade).toInt()
+        paint.strokeWidth = 4f
+        for (i in 0 until pts) {
+            val a = rot + i * 6.2832f / pts
+            val j = 0.85f + 0.3f * AbilityFx984.jitter(seed, i + 20)
+            val ox = px(a, r * j)
+            val oy = py(a, r * j)
+            when (motif) {
+                AbilityFx984.EMBER, AbilityFx984.BLOOD -> {
+                    // Flame tongue / blood droplet pointing up and out.
+                    fxPath.reset()
+                    fxPath.moveTo(ox - 9f, oy + 10f)
+                    fxPath.quadTo(ox - 10f, oy - 8f, ox, oy - 24f - 8f * e)
+                    fxPath.quadTo(ox + 10f, oy - 8f, ox + 9f, oy + 10f)
+                    fxPath.quadTo(ox, oy + 16f, ox - 9f, oy + 10f)
+                    paint.style = Paint.Style.FILL
+                    canvas.drawPath(fxPath, paint)
+                }
+                AbilityFx984.FROST, AbilityFx984.GLASS -> {
+                    // Diamond shard along the radius.
+                    val dx = cos(a); val dy = sin(a) * 0.8f
+                    fxPath.reset()
+                    fxPath.moveTo(ox + dx * 18f, oy + dy * 18f)
+                    fxPath.lineTo(ox - dy * 7f, oy + dx * 7f)
+                    fxPath.lineTo(ox - dx * 12f, oy - dy * 12f)
+                    fxPath.lineTo(ox + dy * 7f, oy - dx * 7f)
+                    fxPath.close()
+                    paint.style = Paint.Style.FILL
+                    canvas.drawPath(fxPath, paint)
+                }
+                AbilityFx984.STORM -> {
+                    // Zigzag bolt spoke.
+                    paint.style = Paint.Style.STROKE
+                    val mx = px(a, r * 0.72f) - sin(a) * 10f
+                    val my = py(a, r * 0.72f) + cos(a) * 8f
+                    canvas.drawLine(px(a, r * 0.42f), py(a, r * 0.42f), mx, my, paint)
+                    canvas.drawLine(mx, my, ox, oy, paint)
+                }
+                AbilityFx984.RADIANT, AbilityFx984.OATH -> {
+                    // Sun ray; oath adds a crossbar near the tip.
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawLine(px(a, r * 0.45f), py(a, r * 0.45f), ox, oy, paint)
+                    if (motif == AbilityFx984.OATH) {
+                        val bx = px(a, r * 0.82f); val by = py(a, r * 0.82f)
+                        canvas.drawLine(bx - sin(a) * 10f, by + cos(a) * 8f, bx + sin(a) * 10f, by - cos(a) * 8f, paint)
+                    }
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(ox, oy, 4f, paint)
+                }
+                AbilityFx984.NECROTIC, AbilityFx984.SHADOW -> {
+                    // Wisp crescent: outer arc plus a hollow eye dot.
+                    paint.style = Paint.Style.STROKE
+                    fxRect.set(ox - 13f, oy - 16f, ox + 13f, oy + 16f)
+                    canvas.drawArc(fxRect, Math.toDegrees(a.toDouble()).toFloat() + 40f, 240f, false, paint)
+                    paint.style = Paint.Style.FILL
+                    paint.color = accent
+                    canvas.drawCircle(ox, oy - 3f, 3.5f, paint)
+                    paint.color = color
+                }
+                AbilityFx984.VENOM -> {
+                    // Bubbles of uneven size drifting up.
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawCircle(ox, oy - 14f * e, 6f + 7f * AbilityFx984.jitter(seed, i + 60), paint)
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(ox - 3f, oy - 14f * e - 3f, 2.5f, paint)
+                }
+                AbilityFx984.ARCANE, AbilityFx984.STAR -> {
+                    // Orbiting rune diamond / star point (drawn shape, no text).
+                    fxPath.reset()
+                    fxPath.moveTo(ox, oy - 15f); fxPath.lineTo(ox + 6f, oy)
+                    fxPath.lineTo(ox, oy + 15f); fxPath.lineTo(ox - 6f, oy)
+                    fxPath.close()
+                    paint.style = Paint.Style.FILL
+                    canvas.drawPath(fxPath, paint)
+                }
+                AbilityFx984.VOID, AbilityFx984.TIME -> {
+                    // Spiral arc sweeping inward; time adds clock ticks.
+                    paint.style = Paint.Style.STROKE
+                    fxRect.set(cx - r * j, cy - r * j * 0.8f, cx + r * j, cy + r * j * 0.8f)
+                    canvas.drawArc(fxRect, Math.toDegrees(a.toDouble()).toFloat(), 95f, false, paint)
+                    if (motif == AbilityFx984.TIME)
+                        canvas.drawLine(px(a, r * 0.88f), py(a, r * 0.88f), ox, oy, paint)
+                }
+                AbilityFx984.THORN -> {
+                    // Leaf/spike petal.
+                    fxPath.reset()
+                    fxPath.moveTo(px(a, r * 0.45f), py(a, r * 0.45f))
+                    fxPath.quadTo(ox - sin(a) * 12f, oy + cos(a) * 10f, ox, oy)
+                    fxPath.quadTo(ox + sin(a) * 12f, oy - cos(a) * 10f, px(a, r * 0.45f), py(a, r * 0.45f))
+                    paint.style = Paint.Style.FILL
+                    canvas.drawPath(fxPath, paint)
+                }
+                AbilityFx984.EARTH -> {
+                    // Cracked chunk: jittered quad.
+                    fxPath.reset()
+                    for (k in 0..3) {
+                        val aa = a + k * 1.5708f
+                        val rr = 10f + 8f * AbilityFx984.jitter(seed, i * 4 + k)
+                        val vx = ox + cos(aa) * rr; val vy = oy + sin(aa) * rr * 0.8f
+                        if (k == 0) fxPath.moveTo(vx, vy) else fxPath.lineTo(vx, vy)
+                    }
+                    fxPath.close()
+                    paint.style = Paint.Style.FILL
+                    canvas.drawPath(fxPath, paint)
+                }
+                AbilityFx984.MARTIAL -> {
+                    // Slash arc sweeping with the signature.
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 6f
+                    fxRect.set(cx - r * j, cy - r * j * 0.8f, cx + r * j, cy + r * j * 0.8f)
+                    canvas.drawArc(fxRect, Math.toDegrees(a.toDouble()).toFloat() - 32f, 64f, false, paint)
+                    paint.strokeWidth = 4f
+                }
+                AbilityFx984.SONG -> {
+                    // Musical note: head ellipse, stem and flag.
+                    paint.style = Paint.Style.FILL
+                    fxRect.set(ox - 8f, oy - 5f, ox + 8f, oy + 7f)
+                    canvas.drawOval(fxRect, paint)
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 3.5f
+                    canvas.drawLine(ox + 7f, oy, ox + 7f, oy - 24f, paint)
+                    canvas.drawLine(ox + 7f, oy - 24f, ox + 16f, oy - 17f, paint)
+                    paint.strokeWidth = 4f
+                }
+                AbilityFx984.ARROW -> {
+                    // Arrowhead pointing outward.
+                    val dx = cos(a); val dy = sin(a) * 0.8f
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawLine(px(a, r * 0.5f), py(a, r * 0.5f), ox, oy, paint)
+                    canvas.drawLine(ox, oy, ox - dx * 14f - dy * 9f, oy - dy * 14f + dx * 9f, paint)
+                    canvas.drawLine(ox, oy, ox - dx * 14f + dy * 9f, oy - dy * 14f - dx * 9f, paint)
+                }
+                AbilityFx984.CHI -> {
+                    // Chi orb with a counter-dot.
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawCircle(ox, oy, 11f, paint)
+                    paint.style = Paint.Style.FILL
+                    paint.color = accent
+                    canvas.drawCircle(ox + cos(a + 1.57f) * 5f, oy + sin(a + 1.57f) * 4f, 3.5f, paint)
+                    paint.color = color
+                }
+                else -> {
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(ox, oy, 6f, paint)
+                }
+            }
+        }
+        // Bright core.
+        paint.style = Paint.Style.FILL
+        paint.color = accent
+        paint.alpha = (200 * fade).toInt()
+        canvas.drawCircle(cx, cy, 7f + 5f * fade, paint)
+        paint.color = Color.WHITE
+        paint.alpha = (220 * fade).toInt()
+        canvas.drawCircle(cx, cy, 3.5f, paint)
+        paint.alpha = 255
+    }
+
     /** Where a Magic Missile dart is at progress e: a
      *  bent curve from where it was cast to its target. */
     private fun missilePoint(f: Fx, e: Float) {
@@ -30524,6 +30834,20 @@ class GameView(context: Context) : View(context) {
         val u = 1f - e
         fxPX = u * u * f.x + 2f * u * e * cx + e * e * tx
         fxPY = u * u * f.y + 2f * u * e * cy + e * e * ty
+    }
+
+    /** v9.84: representative color for an existing effect's spark trail. */
+    private fun fxColor984(f: Fx): Int = when (f.type) {
+        FxType.MISSILE, FxType.HEX_BOLT -> Color.rgb(0xAA, 0x88, 0xFF)
+        FxType.FIREBALL, FxType.EXPLOSION, FxType.METEOR_CRATER, FxType.RAGE_BURST, FxType.GRENADE_BOOM -> Color.rgb(0xFF, 0x77, 0x22)
+        FxType.FROST_NOVA, FxType.ICE_CAST, FxType.WARD_PULSE -> Color.rgb(0xAA, 0xDD, 0xFF)
+        FxType.CHAIN, FxType.THUNDER -> Color.rgb(0x66, 0xCC, 0xFF)
+        FxType.MEND, FxType.BLESS_CAST, FxType.SMITE, FxType.SANCT_CAST, FxType.CLEANSE_CAST -> Color.rgb(0xFF, 0xDD, 0x66)
+        FxType.POISON_CAST -> Color.rgb(0x77, 0xEE, 0x33)
+        FxType.IMPLODE, FxType.WARP_CAST, FxType.SHADOW_HIT -> Color.rgb(0x88, 0x55, 0xEE)
+        FxType.CHARM_CAST, FxType.POLY_POOF -> Color.rgb(0xFF, 0x88, 0xCC)
+        FxType.V7_RING, FxType.V7_BEAM, FxType.V7_GLYPH, FxType.V7_SKULL, FxType.V7_ARC, FxType.ABILITY984 -> f.dmg
+        else -> Color.rgb(0xFF, 0xE8, 0xB0)
     }
 
     private fun updateFx(dt: Float) {
@@ -30555,6 +30879,7 @@ class GameView(context: Context) : View(context) {
                     if (Random.nextInt(3) == 0) Color.rgb(0xFF, 0xDD, 0x44) else Color.rgb(0xFF, 0x55, 0x22), 1, drag = 1f, gravity = -60f)
             }
         } else rageEmberAcc = 0f
+        passiveFx984(dt)   // v9.84
         // Effects.
         val lhx = hx; val lhz = hz; val lfc = facing
         var i = 0
@@ -30568,6 +30893,22 @@ class GameView(context: Context) : View(context) {
             if (tg != null && tg.hp > 0 && (f.type == FxType.MISSILE || f.type == FxType.FIREBALL || f.type == FxType.HEX_BOLT) && tg in crawlers) {
                 f.x2 = tg.x
                 f.y2 = tg.y
+            }
+            // v9.84: every existing effect sheds themed sparks while
+            // it lives (pooled, rate-capped; signatures already spark).
+            if (t >= 0f && f.type != FxType.ABILITY984 && fxList.size <= 32) {
+                f.emit984 += dt
+                if (f.emit984 > 0.05f) {
+                    f.emit984 = 0f
+                    val col = fxColor984(f)
+                    val rr = max(36f, f.radius * 0.55f)
+                    for (k in 0..1) {
+                        val a = Random.nextFloat() * 6.2832f
+                        fxSpark(f.x + cos(a) * rr, f.y + sin(a) * rr * 0.7f,
+                            cos(a) * 70f, sin(a) * 50f - 60f, 0.5f, 4f,
+                            if (k == 0) col else Color.WHITE, k + 1, drag = 2f, gravity = -40f)
+                    }
+                }
             }
             when (f.type) {
                 FxType.MEND -> if (t >= 0f) {
@@ -30945,6 +31286,7 @@ class GameView(context: Context) : View(context) {
                 FxType.IMPLODE, FxType.POLY_POOF, FxType.CHARM_CAST, FxType.WARP_CAST, FxType.MIRROR_CAST,
                 FxType.SHADOW_HIT, FxType.WOLF_CALL -> drawV743Fx(canvas, f, e)
                 FxType.V7_RING, FxType.V7_BEAM, FxType.V7_GLYPH, FxType.V7_SKULL, FxType.V7_ARC -> drawV747Fx(canvas, f, e)
+                FxType.ABILITY984 -> drawAbilityFx984(canvas, f, e)
                 FxType.POISON_CAST -> {
                     // A toxic green ring with a dripping edge.
                     val fade = 1f - e
@@ -30998,11 +31340,16 @@ class GameView(context: Context) : View(context) {
                     paint.alpha = (90 * fr).toInt()
                     canvas.drawCircle(s.x, s.y, s.size, paint)
                 }
-                else -> { // glow dot
+                else -> { // glow dot (v9.84: halo + white heart)
                     paint.style = Paint.Style.FILL
                     paint.color = s.color
+                    paint.alpha = (80 * fr).toInt()
+                    canvas.drawCircle(s.x, s.y, s.size * 2.6f, paint)
                     paint.alpha = (255 * fr).toInt()
                     canvas.drawCircle(s.x, s.y, s.size, paint)
+                    paint.color = Color.WHITE
+                    paint.alpha = (180 * fr).toInt()
+                    canvas.drawCircle(s.x, s.y, s.size * 0.4f, paint)
                 }
             }
         }
@@ -34249,10 +34596,16 @@ class GameView(context: Context) : View(context) {
                 paint.alpha = (255 * frac).toInt()
                 canvas.drawCircle(p.x, p.y, p.size * (1f - frac), paint)
             } else {
+                // v9.84: soft halo under the hot core.
                 paint.style = Paint.Style.FILL
                 paint.color = p.color
+                paint.alpha = (70 * frac).toInt()
+                canvas.drawCircle(p.x, p.y, p.size * 2.4f, paint)
                 paint.alpha = (255 * frac).toInt()
                 canvas.drawCircle(p.x, p.y, p.size, paint)
+                paint.color = Color.WHITE
+                paint.alpha = (160 * frac).toInt()
+                canvas.drawCircle(p.x, p.y, p.size * 0.4f, paint)
             }
         }
         paint.alpha = 255
