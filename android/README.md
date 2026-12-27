@@ -1674,3 +1674,38 @@ Lv10, x1.70 Lv20, x1.90 Lv40, capped x2.20 at Lv70+. INT/CHA scaling is
 stronger too (spell stat bonus cap +7 -> +9 at 5/5, unchanged early), and
 summons deal x1.30 (was x1.12). Spell cards show damage at your hero level.
 Monster HP is up too: regular monsters x3, bosses x2, world bosses x1.5.
+
+
+## v9.86 — Spell & skill DPS balance audit
+All 116 spells and 134 skills were modelled at Lv20 (cooldown, Magic/Power
+cost, AoE single vs 3-target, DoTs, summons) against weapon DPS and the v9.85
+monster HP (regular x3, bosses x2). Outliers retuned, cards match:
+- Spells up: long-cooldown ultimates (Fallen Star, Void Maw, Void Rift, Shard
+  Storm, Starfall x1.8; Time Fracture x2.0; Storm Crown x1.7; Glacier Prison
+  and Phoenix nova x1.6), Emberfall x1.4, Rimeburst x1.5, Stormlash x1.3,
+  Scar Tremor x1.8, Oath Smite x1.3, Star Halo x2.0, Lantern Aura and Rebuke
+  x1.6, Covenant Hex x1.5, Ember Soul x1.5, Glasswall/Thunder Oath/Rime Spear/
+  Grave Cage/Dawnburst/Oath Hammer/Oathbreaker/Noxious direct x1.2-1.3,
+  Hollow King's Grasp x1.5, Blood Nova x1.4, Thorn Maze x1.3, Golem/Wraith
+  form riders x1.4/x1.3. Venom Shard and Sinking Mire Cloud got their missing
+  cooldowns (5s/7s).
+- Spells down: Shardbolt x0.75 (was 1.7x weapon DPS), Grave Burst corpse
+  fraction x0.7 (it double-dipped the tripled monster HP), Covenant Frenzy
+  rider x0.75, Hallow the Scar and Starbeam x0.9, Shard-Wolf Pack x0.9,
+  Ash Wither x0.85.
+- Skills up (they never got the v9.85 spell boost): flat and v9.43 skills
+  x1.3-2.0 (Hull Hook, Scar Slam, Thorn Trap, Hull Shield Bash, Shard Fan,
+  Glass Fan, Titan Leap, Arrow Rain, Storm Dance, Earthshatter, Aegis Charge
+  and friends), weapon-swing bonuses raised (Whirlwind, Scar Leap, Hollow
+  Execution, Hull Cleave, Shard Shot), form riders Golem/Wraith up.
+- Skills down: Scar Rage rider x0.7, Shard Sentry x0.7, Glass Flurry x0.8,
+  Mire Strike/Venom Blades poison x0.7, Viper Dance x0.8, Dire Wolf/Vampire
+  riders x0.8/x0.9, Shard Caltrops x0.9, Shard Sunder debuff trimmed
+  (-5 AC permanent -> -3, shorter).
+- Kit abilities: Glassblade Dance x0.35, Glass Note x0.5, Covenant Mockery
+  x0.55, Shard Dissonance x0.72, Mire Swarm x0.68, Wolf Rake DoT x0.8,
+  Oath Shield x0.85; Ranger traps x2.5-3.0, Shard Burst x1.9, Grave Splitter
+  x1.7, Ash Axes x1.5, Scar Reckless Leap x1.4, Thorn Palm x1.35, Gallowglass
+  Roots x1.35, Thorn Swipe x1.3, Hollow Thirst x1.25. Stacking trimmed:
+  Oath Judgment/Scar Mark vulnerability x0.6, Starfall Crescendo x0.5,
+  companion passives/buffs x0.5-0.6, healing passives x0.5 and Druid HoTs x0.55.

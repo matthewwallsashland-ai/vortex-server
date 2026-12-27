@@ -56,9 +56,9 @@ object CasterRules {
     /** v7.94: the Mage's class bonus, max Magic (was 3). The models use the same number. */
     const val MAGE_MAGIC = 6
     /** v7.94: Holy Smite (3.8 damage per Magic at Lv20, the lowest of the bolts) hits 40% harder. */
-    const val SMITE_BOOST = 1.2   // v8.41: was 1.4
+    const val SMITE_BOOST = 1.56   // v9.86: x1.3 (was 1.2)
     /** v7.94: Earthquake (2.8 damage per Magic at Lv20, the lowest of any damage spell) hits 50% harder. */
-    const val QUAKE_BOOST = 1.25   // v8.41: was 1.5
+    const val QUAKE_BOOST = 2.25   // v9.86: x1.8 (was 1.25)
     /** v7.94: Life Drain (5.3 per Magic against Death Coil's 7.0 for the same cooldown) hits 30% harder. It still heals half of what it deals. */
     const val LIFE_DRAIN_BOOST = 1.15   // v8.41: was 1.3
     /** v7.94: Potion of Might was a flat +2, 1.5% of a Lv50 hit. It is now +2 plus 1 for every this many levels. */

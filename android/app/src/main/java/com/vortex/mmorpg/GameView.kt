@@ -854,7 +854,7 @@ object NecroRules {
     const val CORPSE_MAX = 10
     const val CORPSE_RANGE = 520f
     fun corpseDmg(lv: Int) = 6 + lv
-    fun corpseFrac(lv: Int) = min(0.5f, 0.25f + 0.01f * lv)
+    fun corpseFrac(lv: Int) = min(0.35f, (0.25f + 0.01f * lv) * 0.7f)   // v9.86 balance audit x0.7: corpse HP tripled in v9.85
     fun corpseRadius(lv: Int) = min(220f, 120f + 4f * lv)
     // Bone Armor: each shard blocks one hit, then flies back.
     fun boneShards(lv: Int) = min(7, 2 + lv / 5)
@@ -877,12 +877,12 @@ object NecroRules {
     fun harvestHeal(lv: Int) = if (lv >= 10) 1 + lv / 10 else 0
     // Unholy Frenzy.
     fun frenzyTime(lv: Int) = min(20f, 8f + 0.4f * lv)
-    fun frenzyDmg(lv: Int) = 2 + lv / 3
+    fun frenzyDmg(lv: Int) = 1 + lv / 4   // v9.86 balance audit x0.75 rider
     fun frenzyHeal(lv: Int) = min(0.6f, 0.3f + 0.01f * lv)
     // Bone Prison: the bones burst up PRISON_DELAY s after the cast.
     const val PRISON_DELAY = 0.35f
     const val PRISON_MAX = 4
-    fun prisonDmg(lv: Int) = 5 + lv
+    fun prisonDmg(lv: Int) = 7 + lv + lv / 4   // v9.86 balance audit x1.3
     fun prisonRoot(lv: Int) = min(5f, 2f + 0.1f * lv)
     // Death Coil: heals you for COIL_HEAL of the damage dealt.
     const val COIL_SPEED = 650f
@@ -894,7 +894,7 @@ object NecroRules {
     fun plagueTime(lv: Int) = min(16f, 8f + 0.3f * lv)
     fun plagueSpread(lv: Int) = if (lv >= 15) 3 else 2
     // Wither: the monster takes more damage from everything.
-    fun witherPct(lv: Int) = min(0.40f, 0.15f + 0.01f * lv)
+    fun witherPct(lv: Int) = min(0.34f, (0.15f + 0.01f * lv) * 0.85f)   // v9.86 balance audit x0.85
     fun witherTime(lv: Int) = min(14f, 6f + 0.3f * lv)
     // Dark Mastery (passive): +% Necrotic spell damage.
     fun masteryBonus(lv: Int) = if (lv <= 0) 0f else min(0.6f, 0.03f * lv)
@@ -909,7 +909,7 @@ object ClericRules {
     fun renewTotal(lv: Int) = 10 + 3 * lv
     // Consecrate: a tick every half second; you heal 1 HP a second inside.
     const val CONS_TICK = 0.5f
-    fun consDmg(lv: Int) = 1 + lv / 4
+    fun consDmg(lv: Int) = CasterRules.boostInt(1 + lv / 4, 0.9)   // v9.86 balance audit x0.9
     fun consRadius(lv: Int) = min(250f, 150f + 4f * lv)
     fun consTime(lv: Int) = min(16f, 8f + 0.3f * lv)
     // Divine Shield.
@@ -918,7 +918,7 @@ object ClericRules {
     fun angelTime(lv: Int) = min(50f, 20f + lv)
     fun angelRestore(lv: Int) = min(0.6f, 0.3f + 0.01f * lv)
     // Holy Nova.
-    fun novaDmg(lv: Int) = 5 + lv
+    fun novaDmg(lv: Int) = 6 + lv + lv / 5   // v9.86 balance audit x1.2
     fun novaRadius(lv: Int) = min(280f, 170f + 4f * lv)
     fun novaHeal(lv: Int) = 3 + lv / 3
     const val NOVA_HEAL_PER = 1
@@ -926,27 +926,27 @@ object ClericRules {
     // Sunbeam: at most SUN_MAX at once.
     const val SUN_MAX = 2
     const val SUN_TICK = 0.5f
-    fun sunDmg(lv: Int) = 2 + lv / 3
+    fun sunDmg(lv: Int) = CasterRules.boostInt(2 + lv / 3, 0.9)   // v9.86 balance audit x0.9
     fun sunTime(lv: Int) = min(6f, 3f + 0.1f * lv)
     fun sunRadius(lv: Int) = min(160f, 90f + 3f * lv)
     // Holy Aura (passive): a tick every AURA_TICK s.
     const val AURA_TICK = 2f
-    fun auraDmg(lv: Int) = 1 + lv / 4
+    fun auraDmg(lv: Int) = 2 + lv / 3   // v9.86 balance audit x1.6
     fun auraRadius(lv: Int) = min(200f, 120f + 3f * lv)
     // Divine Favor (passive): +% to your healing spells.
     fun favorBonus(lv: Int) = if (lv <= 0) 0f else min(0.8f, 0.04f * lv)
     // Turn Undead: undead flee and are hurt; others falter TURN_OTHER s.
     const val TURN_OTHER = 1f
     fun turnTime(lv: Int) = min(7f, 3f + 0.15f * lv)
-    fun turnDmg(lv: Int) = 4 + lv
+    fun turnDmg(lv: Int) = 6 + lv + lv / 2   // v9.86 balance audit x1.6
     fun turnRadius(lv: Int) = min(340f, 220f + 4f * lv)
     // Hammer of Justice.
     const val HAMMER_SPEED = 750f
-    fun hammerDmg(lv: Int) = 6 + lv
+    fun hammerDmg(lv: Int) = 8 + lv + lv / 4   // v9.86 balance audit x1.3
     fun hammerStun(lv: Int) = min(2.5f, 1f + 0.06f * lv)
     // Halo: a ring rolls out to haloRange at HALO_SPEED.
     const val HALO_SPEED = 600f
-    fun haloDmg(lv: Int) = 4 + lv * 4 / 5
+    fun haloDmg(lv: Int) = 8 + lv * 8 / 5   // v9.86 balance audit x2.0
     fun haloRange(lv: Int) = min(380f, 260f + 5f * lv)
     fun haloHealPer(lv: Int) = 1 + lv / 8
     const val HALO_HEAL_MAX_HITS = 5
@@ -959,7 +959,7 @@ object RogueRules {
     // distracted monster (stunned, held, scared, smoked, a
     // chicken, or busy with someone else).
     const val BACKSTAB_MULT = 2
-    fun backstabBonus(lv: Int) = 2 + lv / 2
+    fun backstabBonus(lv: Int) = 2 + lv * 2 / 5   // v9.86 balance audit x0.9
     // Shadow Step.
     const val STEP_IFRAMES = 0.3f
     fun stepRange(lv: Int) = min(500f, 300f + 10f * lv)
@@ -967,12 +967,12 @@ object RogueRules {
     // Vanish.
     const val VANISH_RADIUS = 450f
     fun vanishTime(lv: Int) = min(7f, 3f + 0.15f * lv)
-    fun vanishBonus(lv: Int) = 4 + lv / 2
+    fun vanishBonus(lv: Int) = 7 + lv * 3 / 4   // v9.86 balance audit x1.7
     // Fan of Knives.
     const val KNIFE_SPEED = 900f
     const val KNIFE_RANGE = 420f
     fun knives(lv: Int) = min(14, 8 + lv / 4)
-    fun knifeDmg(lv: Int) = 3 + lv / 2
+    fun knifeDmg(lv: Int) = 5 + lv * 3 / 4   // v9.86 balance audit x1.8
     // Ambush (passive): weapon hits on an unhurt monster.
     fun ambushBonus(lv: Int) = if (lv <= 0) 0 else 2 + lv / 2
 }
@@ -983,10 +983,10 @@ object WarriorRules2 {
     const val CLEAVE_ARC = 1.2217f   // half-angle, 70°
     const val CLEAVE_REACH = 70f
     const val CLEAVE_KNOCK = 1.2f
-    fun cleaveBonus(lv: Int) = 2 + lv / 2
+    fun cleaveBonus(lv: Int) = 3 + lv / 2   // v9.86 balance audit x1.1
     // Sunder Armor.
-    fun sunderAc(lv: Int) = min(6, 2 + lv / 6)
-    fun sunderTime(lv: Int) = min(14f, 6f + 0.3f * lv)
+    fun sunderAc(lv: Int) = min(4, 1 + lv / 7)   // v9.86 balance audit debuff trim
+    fun sunderTime(lv: Int) = min(11f, 5f + 0.2f * lv)   // v9.86 balance audit
     fun sunderBonus(lv: Int) = 1 + lv / 3
     // Berserker (passive): up to this much weapon damage at 0 HP,
     // scaled by the share of HP you're missing.
@@ -1555,6 +1555,8 @@ object SpellCooldownRules {
         SpellType.BONE_ARMOR -> 22f
         SpellType.HALO -> 24f
         SpellType.MEND_ALLY -> 8f   // v8.66
+        SpellType.VENOM_BOLT -> 5f   // v9.86: was missing (kit fallback)
+        SpellType.NOXIOUS_CLOUD -> 7f   // v9.86: was missing (kit fallback)
         SpellType.VOID_RIFT -> 18f
         SpellType.SHARD_STORM -> 16f
         SpellType.HOLLOW_GRASP -> 14f
@@ -1624,7 +1626,7 @@ object HexRules {
     fun duration(lv: Int) = min(50f, 15f + lv)
     // Bonus necrotic damage on a hit: 1d6 + level/4
     // (Lv1 1d6, Lv20 1d6+5).
-    fun roll(lv: Int) = 1 + Random.nextInt(6) + lv / 4
+    fun roll(lv: Int) = 2 + Random.nextInt(9) + lv * 3 / 8   // v9.86 balance audit Hex x1.5 (raw pulse)
     // The hexed monster's attack rolls: -(1 + level/7),
     // cap -4 (Lv1 -1, Lv7 -2, Lv14 -3, Lv20 -3).
     fun atkPenalty(lv: Int) = min(4, 1 + lv / 7)
@@ -1701,7 +1703,7 @@ object ForceWallRules {
     // Duration 6 + 0.25 s/level, cap 14 s (Lv1 6.25, Lv20 11).
     fun duration(lv: Int) = min(14f, 6f + 0.25f * lv)
     // Burn 2 + level/3 per second (Lv1 2, Lv20 8).
-    fun burn(lv: Int) = 2 + lv / 3
+    fun burn(lv: Int) = 3 + lv * 2 / 5   // v9.86 balance audit Glasswall x1.3
 }
 
 /** v7.38 spell tuning, one object per spell, all in one
@@ -1717,12 +1719,12 @@ object MeteorRules {
     // Blast radius 170 + 4/level, cap 280 (Lv1 174, Lv20 250).
     fun radius(lv: Int) = min(280f, 170f + 4f * lv)
     // Blast 7 + level + level/3, + INT + CHA (Lv1 8, Lv20 33).
-    fun damage(lv: Int) = 7 + lv + lv / 3
+    fun damage(lv: Int) = 13 + lv + lv / 3 + lv / 2   // v9.86 balance audit Meteor x1.8
     // Crater burn: 2 + level/5 a second (Lv1 2, Lv20 6) for
     // 3 + 0.15 s/level (cap 8 s; Lv1 3.15 s, Lv20 6 s), over
     // 60% of the blast radius. With Ember Soul the stronger
     // of the two numbers is used (one patch, never two).
-    fun burnDmg(lv: Int) = 2 + lv / 5
+    fun burnDmg(lv: Int) = 4 + lv / 3   // v9.86 balance audit Meteor crater x1.8
     fun burnTime(lv: Int) = min(8f, 3f + 0.15f * lv)
     const val BURN_FRAC = 0.6f
 }
@@ -1738,13 +1740,13 @@ object BlizzardRules {
     fun duration(lv: Int) = min(8f, 4f + 0.1f * lv)
     // Every second: 1 + level/4, + half the INT mod (never
     // negative), to each monster inside (Lv1 1, Lv20 6).
-    fun tickDmg(lv: Int) = 1 + lv / 4
+    fun tickDmg(lv: Int) = 2 + lv / 3   // v9.86 balance audit Blizzard x1.5
 }
 
 object ThunderRules {
     const val CHARGE = 0.35f          // the storm gathers over the target, then strikes
     // 6 + level/2, + INT + CHA (Lv1 6, Lv20 16).
-    fun damage(lv: Int) = 6 + lv / 2
+    fun damage(lv: Int) = 7 + lv * 3 / 5   // v9.86 balance audit Thunder Oath x1.2
     // Stun 0.8 + 0.05 s/level, cap 2.5 s (Lv1 0.85 s, Lv20 1.8 s).
     fun stun(lv: Int) = min(2.5f, 0.8f + 0.05f * lv)
 }
@@ -1836,10 +1838,10 @@ object MysticRules {
     const val HOLE_CORE = 34f        // no pull inside the eye
     const val HOLE_TICK = 0.5f       // damage every half second
     // Per tick 1 + lv/7 + max(0, INT)/2 (Lv1 1, Lv20 3): 2 → 6/s.
-    fun holeTick(lv: Int) = 1 + lv / 7
+    fun holeTick(lv: Int) = 2 + lv / 4   // v9.86 balance audit Void Maw x1.8
     // Implosion at the end 3 + 3·lv/4 + INT + CHA (Lv1 3,
     // Lv20 18) to everything within 60% of the radius.
-    fun holeImplode(lv: Int) = 3 + 3 * lv / 4
+    fun holeImplode(lv: Int) = 5 + 4 * lv / 3   // v9.86 balance audit x1.8
     const val HOLE_IMPLODE_FRAC = 0.6f
 
     // ---- Ice Lance (3 Magic, needs a monster) ----
@@ -1849,7 +1851,7 @@ object MysticRules {
     const val LANCE_MAX = 6          // lances in flight (own list)
     const val LANCE_HIT_R = 12f
     // Damage 5 + lv/2 + INT (Lv1 5, Lv20 15) on each monster.
-    fun lanceDmg(lv: Int) = 5 + lv / 2
+    fun lanceDmg(lv: Int) = 6 + lv * 3 / 5   // v9.86 balance audit x1.2
     // Goes through 2 + lv/5 monsters (Lv1 2, Lv5 3, Lv20 6).
     fun lancePierce(lv: Int) = 2 + lv / 5
     // Slow (half speed) min(2.5, 0.8 + 0.05·lv) s: Lv1 0.85, Lv20 1.8.
@@ -1938,7 +1940,7 @@ object MysticRules {
     fun wolfHp(lv: Int) = 22 + lv * 3      // v8.43: 25 → 82 (was 11 → 40)
     fun wolfAc(lv: Int) = 14 + lv / 4           // v8.43: 14 → 19 (was 13 → 15)
     fun wolfAtk(lv: Int) = 6 + lv / 3           // v8.43: +6 → +12 (was +4 → +9)
-    fun wolfDmg(lv: Int) = 4 + lv / 2           // v8.43: 4 → 14 (was 2 → 7)
+    fun wolfDmg(lv: Int) = 4 + lv * 2 / 5           // v9.86: x0.9 (was 4 + lv/2)
     /** v7.94: the wolves' bite grows with your gear tier past Lv20, like the Ranger's companion (it was 23% of a Warrior at Lv20, 8% at Lv50). Never below the old bite. */
     fun wolfGearMult(heroLv: Int): Double = max(1.0, (1.0 + 0.05 * HeroLevelRules.modelGear(heroLv)) / (1.0 + 0.05 * HeroLevelRules.modelGear(10)))   // v9.40: actual +5%/gear level   // v8.43: scales from hero Lv10 (was Lv20)
     fun wolfDmgAt(heroLv: Int, lv: Int): Int = max(1, Math.round(wolfDmg(lv) * wolfGearMult(heroLv)).toInt())
@@ -2197,7 +2199,7 @@ object SkillRules {
     // against every monster within the radius (line of
     // sight needed), each hit +bonus damage and a shove.
     fun whirlRadius(lv: Int) = min(260f, 150f + 3f * lv)     // 153 → 210
-    fun whirlBonus(lv: Int) = lv / 4                          // +0 → +5
+    fun whirlBonus(lv: Int) = lv / 4 + lv / 3                 // v9.86 x1.3: +0 → +11
     const val WHIRL_KNOCK = 1.6f
 
     // Shield Bash (2 Power, 8 s): a short charge the way
@@ -2207,8 +2209,8 @@ object SkillRules {
     // gives the full stun; without one the stun is halved.
     fun bashDist(lv: Int) = min(300f, 170f + 4f * lv)        // 174 → 250
     const val BASH_TIME = 0.22f
-    fun bashDmg(lv: Int) = 2 + lv / 3                         // 2 → 8 (+STR mod)
-    const val BASH_SHIELD_DMG = 2
+    fun bashDmg(lv: Int) = 4 + lv / 2                         // v9.86 x1.8: 4 → 14 (+STR mod)
+    const val BASH_SHIELD_DMG = 4   // v9.86
     fun bashStun(lv: Int) = min(3f, 1f + 0.05f * lv)         // 1.05 → 2.0 s (half w/o shield)
 
     // Dash (1 Power): a fast roll the way the stick
@@ -2225,7 +2227,7 @@ object SkillRules {
     // an energy arrow (4 base).
     const val SHOT_CHARGE = 0.25f
     fun shotPierce(lv: Int) = 2 + lv / 4                      // 2 → 7 monsters
-    fun shotBonus(lv: Int) = lv / 2                           // +0 → +10
+    fun shotBonus(lv: Int) = lv * 3 / 4                       // v9.86 x1.4: +0 → +15
     const val SHOT_RANGE = 950f
     const val SHOT_SPEED = 1500f
     const val ENERGY_BASE = 4
@@ -2235,7 +2237,7 @@ object SkillRules {
     // Light weapons (Dagger, or any finesse weapon) get
     // one more stab, full weapon dice and a bigger bonus;
     // others stab at half dice.
-    fun flurryStabs(lv: Int, light: Boolean) = 3 + lv / 5 + (if (light) 1 else 0)  // 3 → 7 (light 4 → 8)
+    fun flurryStabs(lv: Int, light: Boolean) = 3 + lv / 6 + (if (light) 1 else 0)  // v9.86 x0.8: 3 → 6 (light 4 → 7)
     fun flurryBonus(lv: Int, light: Boolean) = if (light) 1 + lv / 6 else lv / 8     // light +1 → +4, else +0 → +2
     const val FLURRY_GAP = 0.09f
     const val FLURRY_REACH = 200f
@@ -2253,7 +2255,7 @@ object SkillRules {
     // step on it takes damage and is held in place (it can
     // still bite what is next to it). Bats fly over traps.
     fun trapMax(lv: Int) = min(4, 1 + lv / 10)                // 1 → 3 traps out at once
-    fun trapDmg(lv: Int) = 3 + lv / 2                         // 3 → 13
+    fun trapDmg(lv: Int) = 5 + lv * 4 / 5                     // v9.86 x1.9: 5 → 21
     fun trapRoot(lv: Int) = min(5f, 2f + 0.1f * lv)          // 2.1 → 4.0 s
     const val TRAP_ARM = 0.6f
     const val TRAP_LIFE = 30f
@@ -2281,7 +2283,7 @@ object SkillRules2 {
     // no roll, is shoved away (full shove up close, half at
     // the edge; it stops at walls) and staggered 0.35 s.
     fun slamRadius(lv: Int) = min(300f, 180f + 4f * lv)       // 184 → 260
-    fun slamDmg(lv: Int) = 2 + lv / 3                          // 2 → 8
+    fun slamDmg(lv: Int) = 4 + lv * 2 / 3                     // v9.86 x2.0: 4 → 17
     fun slamKnock(lv: Int) = min(240f, 130f + 3.5f * lv)       // 133 → 200
     const val SLAM_STAGGER = 0.35f
 
@@ -2294,9 +2296,9 @@ object SkillRules2 {
     fun leapRange(lv: Int) = min(640f, 440f + 8f * lv)         // 448 → 600
     const val LEAP_TIME = 0.38f
     const val LEAP_HEIGHT = 90f
-    fun leapBonus(lv: Int) = 2 + lv / 3                        // +2 → +8
+    fun leapBonus(lv: Int) = 3 + lv / 2                       // v9.86 x1.3: +3 → +13
     const val LEAP_SPLASH_R = 120f
-    fun leapSplash(lv: Int) = 1 + lv / 5                       // 1 → 5
+    fun leapSplash(lv: Int) = 1 + lv / 4                       // v9.86: 1 → 6
     const val LEAP_SHOVE = 70f
 
     // Multishot (3 Power, 8 s): a fan of arrows along your
@@ -2305,9 +2307,9 @@ object SkillRules2 {
     // damage die; anything else fires energy arrows (3).
     // + attack stat mod (never negative) + level/4.
     fun multiArrows(lv: Int) = min(5, 3 + lv / 7)              // 3 (Lv1) → 4 (Lv7) → 5 (Lv14+)
-    fun multiBonus(lv: Int) = lv / 4                           // +0 → +5
+    fun multiBonus(lv: Int) = lv / 2                           // v9.86 x1.8: +0 → +10
     const val MULTI_SPREAD = 0.2f                              // radians between arrows
-    const val MULTI_ENERGY = 3
+    const val MULTI_ENERGY = 4   // v9.86
 
     // Grappling Hook (2 Power, 9 s): the hook flies at the
     // nearest monster you can see (not behind your Force
@@ -2316,7 +2318,7 @@ object SkillRules2 {
     fun hookRange(lv: Int) = min(720f, 480f + 10f * lv)        // 490 → 680
     const val HOOK_SPEED = 1600f
     const val HOOK_PULL_TIME = 0.25f
-    fun hookDmg(lv: Int) = 2 + lv / 4                          // 2 → 7
+    fun hookDmg(lv: Int) = 4 + lv / 2                          // v9.86 x2.0: 4 → 14
     fun hookStun(lv: Int) = min(1.2f, 0.4f + 0.02f * lv)       // 0.42 → 0.8 s after the pull
 
     // Smoke Bomb (3 Power, 18 s): a cloud at your feet. A
@@ -2332,7 +2334,7 @@ object SkillRules2 {
     // advantage on the nearest monster in reach (as Blade
     // Flurry), +bonus; a monster at or under the threshold
     // of its max HP takes double.
-    fun execBonus(lv: Int) = 3 + lv / 2                        // +3 → +13
+    fun execBonus(lv: Int) = 5 + lv * 3 / 4                    // v9.86 x1.3: +5 → +20
     fun execThreshold(lv: Int) = min(0.5f, 0.30f + 0.01f * lv) // 31% → 50%
     const val EXEC_MULT = 2
 
@@ -2379,7 +2381,7 @@ object PassiveRules {
     const val EMBER_MAX_PATCHES = 6
     fun emberRadius(lv: Int) = min(240f, 90f + 4f * lv)
     fun emberDuration(lv: Int) = min(8f, 3f + 0.1f * lv)
-    fun emberDamage(lv: Int) = 1 + lv / 4
+    fun emberDamage(lv: Int) = 2 + lv / 3   // v9.86 balance audit Ember Soul x1.5
 
     // Toughness: +5 + 3 per level max HP (Lv1 +8,
     // Lv20 +65).
@@ -2550,7 +2552,7 @@ object DefenseSkillRules {
     fun parryTime(lv: Int) = min(2.5f, 1f + 0.04f * lv)
     fun parryStagger(lv: Int) = min(1.5f, 0.6f + 0.03f * lv)
     const val PARRY_DAGGER_MULT = 1.5f
-    fun riposteBonus(lv: Int) = 1 + lv / 4
+    fun riposteBonus(lv: Int) = 2 + lv / 4   // v9.86 balance audit x1.2
 
     // Taunt (2 Power, 12 s): every monster within
     // min(500, 300 + 6·lv) (306 → 420) is taunted for
@@ -2584,7 +2586,7 @@ object DefenseSkillRules {
     const val CALTROP_THROW = 140f
     fun caltropRadius(lv: Int) = min(200f, 110f + 3f * lv)
     fun caltropTime(lv: Int) = min(14f, 8f + 0.2f * lv)
-    fun caltropDmg(lv: Int) = 1 + lv / 4
+    fun caltropDmg(lv: Int) = max(1, lv / 4)   // v9.86 balance audit x0.9, patches stack
     const val CALTROP_TICK = 1f
     const val CALTROP_SLOW = 0.3f
     const val CALTROP_MAX = 2
@@ -2616,7 +2618,7 @@ object GrenadeRules {
     const val PROXY_MIN = 120f
     const val PROXY_KNOCK = 1.2f
     // Blast 4 + lv + lv/4, + GRACE mod (min 1): Lv1 5, Lv20 29.
-    fun proxyDmg(lv: Int) = 4 + lv + lv / 4
+    fun proxyDmg(lv: Int) = 4 + lv + lv / 3   // v9.86 balance audit x1.1
     // Blast radius 130 + 3/level, cap 230 (Lv1 133, Lv20 190).
     fun proxyRadius(lv: Int) = min(230f, 130f + 3f * lv)
     // Waits min(30, 18 + 0.3·lv) s (Lv1 18.3, Lv20 24 s), then fizzles.
@@ -7903,11 +7905,11 @@ class GameView(context: Context) : View(context) {
     private var toxicBladesLv = 1
     private val poisonGreen = Color.rgb(0x77, 0xEE, 0x33)
 
-    private fun poisonMonster(c: Crawler, lv: Int) {
+    private fun poisonMonster(c: Crawler, lv: Int, scale: Double = 1.0) {   // v9.86: source scaling (skill poison x0.7)
         if (c.hp <= 0) return
         val fresh = c.poisonT <= 0f
         c.poisonT = max(c.poisonT, PoisonRules.TIME)
-        c.poisonDmg = max(if (fresh) 0 else c.poisonDmg, PoisonRules.tick(lv))
+        c.poisonDmg = max(if (fresh) 0 else c.poisonDmg, max(1, Math.round(PoisonRules.tick(lv) * scale).toInt()))
         if (fresh) c.poisonTickT = 1f
         fxBurst(c.x, c.y - 10f, 5, 90f, 0.4f, 4f, poisonGreen, 0, drag = 3f, gravity = 80f)
     }
@@ -7922,14 +7924,14 @@ class GameView(context: Context) : View(context) {
         spawnRing(hx, hz, poisonGreen, r)
         for (c in crawlers.toList()) {
             if (c.hp <= 0) continue
-            if (dist2(c.x, c.y, hx, hz) <= r * r) { damageCrawler(c, PoisonRules.tick(lv), false, hx, hz, area = true); poisonMonster(c, lv) }
+            if (dist2(c.x, c.y, hx, hz) <= r * r) { damageCrawler(c, PoisonRules.tick(lv) + lv / 10, false, hx, hz, area = true); poisonMonster(c, lv) }   // v9.86 direct x1.2
         }
     }
     private fun skillVenomStrike(lv: Int) {
         val t = nearestCrawler() ?: return
         if (dist2(t.x, t.y, hx, hz) > 140f * 140f) { sound.play("error"); return }
         damageCrawler(t, PoisonRules.hit(lv) + statModR(statDex), false, hx, hz, skillAcc = accSkillLv)
-        poisonMonster(t, lv)
+        poisonMonster(t, lv, 0.7)   // v9.86 balance audit Mire Strike poison x0.7
     }
     private fun skillToxicBlades(lv: Int) {
         toxicBladesT = PoisonRules.bladesTime(lv); toxicBladesLv = lv
@@ -16645,13 +16647,13 @@ class GameView(context: Context) : View(context) {
         return when (s) {
             SpellType.MAGIC_MISSILE -> {
                 val darts = 3 + lv / 4
-                "Lv$lv: $darts darts, each " + CasterRules.spellCardDmg985(level, 2 + spellStatBonus(intMod, chaMod) + lv / 4) + " (2+INT/CHA bonus)."
+                "Lv$lv: $darts darts, each " + CasterRules.spellCardDmg985(level, CasterRules.boostInt(2 + spellStatBonus(intMod, chaMod) + lv / 4, 0.75)) + " (2+INT/CHA bonus)."
             }
             SpellType.RADIANT_MEND -> if (text.isEmpty() && lv > 0) "Lv$lv: heals " + favor(8 + 2 * lv + healStatBonus942()) + " (8+2 per level+WIS/CHA)." else text   // v7.93
             SpellType.LIFE_DRAIN -> "Lv$lv: " + CasterRules.spellCardDmg985(level, CasterRules.boostInt(necro(6 + spellStatBonus(intMod, chaMod) + lv / 2), CasterRules.LIFE_DRAIN_BOOST)) + " (6+INT/CHA bonus, +15%), heal half."
-            SpellType.FIREBALL -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(4 + spellStatBonus(intMod, chaMod) + lv, s)) + " (4+INT/CHA bonus), radius " + (200f + 5f * lv).toInt() + "."
-            SpellType.FROST_NOVA -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(3 + intMod + lv / 2, s)) + " (3+INT)."
-            SpellType.CHAIN_LIGHTNING -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(4 + spellStatBonus(intMod, chaMod) + lv / 4, s)) + " (4+INT/CHA bonus), up to " + (2 + lv / 4) + " monsters."
+            SpellType.FIREBALL -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv, 1.4), s)) + " (4+INT/CHA bonus), radius " + (200f + 5f * lv).toInt() + "."
+            SpellType.FROST_NOVA -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(CasterRules.boostInt(3 + intMod + lv / 2, 1.5), s)) + " (3+INT)."
+            SpellType.CHAIN_LIGHTNING -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv / 4, 1.3), s)) + " (4+INT/CHA bonus), up to " + (2 + lv / 4) + " monsters."
             SpellType.FORCE_WALL -> if (text.isEmpty()) "Lv$lv: " + CasterRules.spellCardDmg985(level, ForceWallRules.burn(lv)) + "/s to monsters touching it, HP " + CasterRules.shieldBoost(ForceWallRules.hp(lv)) + "." else text
             else -> text
         }
@@ -25306,7 +25308,7 @@ class GameView(context: Context) : View(context) {
         SpellType.HAMMER_OF_JUSTICE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.hammerDmg(lv))}+CHA, stun ${"%.1f".format(ClericRules.hammerStun(lv))}s."
         SpellType.HALO -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.haloDmg(lv))}+CHA (x2 undead), +${CasterRules.healBoost(ClericRules.haloHealPer(lv))} HP per hit, reach ${ClericRules.haloRange(lv).toInt()}."
         SpellType.VENOM_BOLT -> "Lv$lv: " + PoisonRules.hit(lv) + "+INT now, then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
-        SpellType.NOXIOUS_CLOUD -> "Lv$lv: poison " + PoisonRules.tick(lv) + " to monsters within " + PoisonRules.cloudRadius(lv).toInt() + ", then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
+        SpellType.NOXIOUS_CLOUD -> "Lv$lv: poison " + (PoisonRules.tick(lv) + lv / 10) + " to monsters within " + PoisonRules.cloudRadius(lv).toInt() + ", then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
         else -> KitRules.levelText(s.name, lv)   // v7.67 new classes
     }
 
@@ -25319,8 +25321,8 @@ class GameView(context: Context) : View(context) {
         SkillType.CLEAVE -> "Lv$lv: weapon +${WarriorRules2.cleaveBonus(lv)} in a wide arc."
         SkillType.SUNDER_ARMOR -> "Lv$lv: -${WarriorRules2.sunderAc(lv)} AC for ${"%.1f".format(WarriorRules2.sunderTime(lv))}s, +${WarriorRules2.sunderBonus(lv)} dmg."
         SkillType.BERSERKER -> "Lv$lv: up to +${WarriorRules2.berserkMax(lv)} dmg as you lose HP."
-        SkillType.VENOM_STRIKE -> "Lv$lv: " + PoisonRules.hit(lv) + "+DEX now, then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
-        SkillType.TOXIC_BLADES -> "Lv$lv: your hits poison for " + PoisonRules.bladesTime(lv).toInt() + "s (" + PoisonRules.tick(lv) + "/s)."
+        SkillType.VENOM_STRIKE -> "Lv$lv: " + PoisonRules.hit(lv) + "+DEX now, then poison " + max(1, Math.round(PoisonRules.tick(lv) * 0.7).toInt()) + "/s for " + PoisonRules.TIME.toInt() + "s."
+        SkillType.TOXIC_BLADES -> "Lv$lv: your hits poison for " + PoisonRules.bladesTime(lv).toInt() + "s (" + max(1, Math.round(PoisonRules.tick(lv) * 0.7).toInt()) + "/s)."
         else -> KitRules.levelText(s.name, lv)   // v7.67 new classes
     }
 
@@ -26575,7 +26577,7 @@ class GameView(context: Context) : View(context) {
             SpellType.FIREBALL -> {
                 val r = nearestHostileRemote() ?: return true
                 val radius = 200f + 5f * lv
-                val dmg = attune(4 + spellStatBonus(intMod, chaMod) + lv, s)
+                val dmg = attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv, 1.4), s)
                 addFx(Fx(FxType.EXPLOSION, r.dx, r.dy, life = 0.6f, radius = radius))
                 for (e in hostileRemotes()) if (dist2(e.dx, e.dy, r.dx, r.dy) < radius * radius) pvpSpellHit(e, dmg, r.dx, r.dy)
                 sound.play("hit", 0.9f)
@@ -26584,14 +26586,14 @@ class GameView(context: Context) : View(context) {
             SpellType.FROST_NOVA -> {
                 val radius = 250f + 5f * lv
                 val dur = 2f + lv / 4f
-                val dmg = attune(3 + intMod + lv / 2, s)
+                val dmg = attune(CasterRules.boostInt(3 + intMod + lv / 2, 1.5), s)
                 for (e in hostileRemotes()) if (dist2(e.dx, e.dy, hx, hz) < radius * radius) pvpSpellHit(e, dmg, hx, hz, slowT = dur)
                 fxFrostNova(radius)
                 return true
             }
             SpellType.CHAIN_LIGHTNING -> {
                 val jumps = 2 + lv / 4
-                val dmg = attune(4 + spellStatBonus(intMod, chaMod) + lv / 4, s)
+                val dmg = attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv / 4, 1.3), s)
                 val hit = HashSet<String>()
                 val path = mutableListOf(hx, hz)
                 var fx = hx; var fy = hz
@@ -26829,7 +26831,7 @@ class GameView(context: Context) : View(context) {
                     val t = nearestCrawler() ?: break
                     // v7.32: a homing violet dart flies in
                     // and deals its damage when it arrives.
-                    fxMagicMissile(t, i, 2 + spellStatBonus(intMod, chaMod) + lv / 4)
+                    fxMagicMissile(t, i, CasterRules.boostInt(2 + spellStatBonus(intMod, chaMod) + lv / 4, 0.75))   // v9.86 balance audit Shardbolt x0.75
                     spawnBurst(hx, hz, s.color, 4, 160f)
                 }
             }
@@ -26877,7 +26879,7 @@ class GameView(context: Context) : View(context) {
                 // swarm takes full damage.
                 val t = nearestCrawler() ?: return
                 val radius = 200f + 5f * lv
-                val dmg = attune(4 + spellStatBonus(intMod, chaMod) + lv, s)
+                val dmg = attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv, 1.4), s)
                 val bx = t.x
                 val by = t.y
                 // v7.32: a flaming ball flies to the target
@@ -26895,7 +26897,7 @@ class GameView(context: Context) : View(context) {
                 // damage.
                 val radius = 250f + 5f * lv
                 val dur = 2f + lv / 4f
-                val dmg = attune(3 + intMod + lv / 2, s)
+                val dmg = attune(CasterRules.boostInt(3 + intMod + lv / 2, 1.5), s)
                 for (c in crawlers.toList()) {
                     if (c.hp <= 0) continue
                     val d = sqrt((c.x - hx) * (c.x - hx) + (c.y - hz) * (c.y - hz))
@@ -26917,7 +26919,7 @@ class GameView(context: Context) : View(context) {
                 // with level (2 at Lv1, 7 at Lv20), and
                 // each strike deals the same damage.
                 val jumps = 2 + lv / 4
-                val dmg = attune(4 + spellStatBonus(intMod, chaMod) + lv / 4, s)
+                val dmg = attune(CasterRules.boostInt(4 + spellStatBonus(intMod, chaMod) + lv / 4, 1.3), s)
                 val hit = mutableSetOf<Crawler>()
                 val path = mutableListOf(hx, hz)
                 var fromX = hx
@@ -27072,96 +27074,96 @@ class GameView(context: Context) : View(context) {
         spawnBurst(x, y, color, 24, 320f); spawnRing(x, y, color, r)
     }
     private fun cast943VoidRift(lv: Int) { val t = nearestCrawler() ?: return
-        val dmg = 8 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv
+        val dmg = CasterRules.boostInt(8 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv, 1.8)   // v9.86 balance audit Void Rift
         for (c in area943(t.x, t.y, 340f)) { c.x += (t.x - c.x) * 0.55f; c.y += (t.y - c.y) * 0.55f
             c.slowT = max(c.slowT, 2.5f); spellDamage(c, dmg, t.x, t.y, area = true) }
         fx943(t.x, t.y, Color.rgb(0x88,0x44,0xEE), 340f, "VOID RIFT"); sound.play("thunder", 0.8f) }
-    private fun cast943ShardStorm(lv: Int) { val dmg = 6 + statModR(statInt) + lv
+    private fun cast943ShardStorm(lv: Int) { val dmg = CasterRules.boostInt(6 + statModR(statInt) + lv, 1.8)   // v9.86 balance audit Shard Storm
         for (c in area943(hx, hz, 320f)) spellDamage(c, dmg, hx, hz, area = true)
         fx943(hx, hz, Color.rgb(0xCC,0x88,0xFF), 320f, "SHARD STORM"); sound.play("cast") }
     private fun cast943HollowGrasp(lv: Int) { val t = nearestCrawler() ?: return
-        val dmg = spellDamage(t, 10 + statModR(statCha) + lv, hx, hz)
+        val dmg = spellDamage(t, CasterRules.boostInt(10 + statModR(statCha) + lv, 1.5), hx, hz)   // v9.86 balance audit Hollow Grasp
         t.rootT = max(t.rootT, 2.5f + lv / 10f)
         heroHp = min(maxHp(), heroHp + max(1, dmg / 2))
         fx943(t.x, t.y, Color.rgb(0x55,0x22,0x88), 180f, "HOLLOW GRASP"); sound.play("howl", 0.7f) }
     private fun cast943Starfall(lv: Int) { val t = nearestCrawler() ?: return
-        for (c in area943(t.x, t.y, 300f)) { var d = 8 + statModR(statCha) + lv; if (isUndead(c)) d *= 2
+        for (c in area943(t.x, t.y, 300f)) { var d = CasterRules.boostInt(8 + statModR(statCha) + lv, 1.8); if (isUndead(c)) d *= 2   // v9.86 balance audit Starfall
             spellDamage(c, d, t.x, t.y, area = true); spawnBurst(c.x, c.y, Color.rgb(0xFF,0xEE,0xAA), 10, 240f) }
         fx943(t.x, t.y, Color.rgb(0xFF,0xEE,0xAA), 300f, "STARFALL"); sound.play("thunder", 0.7f) }
     private fun cast943BloodNova(lv: Int) { val missing = maxHp() - heroHp
-        val dmg = 5 + statModR(statInt) + lv / 2 + missing / 8; var hits = 0
+        val dmg = CasterRules.boostInt(5 + statModR(statInt) + lv / 2 + missing / 8, 1.4); var hits = 0   // v9.86 Blood Nova x1.4
         for (c in area943(hx, hz, 280f)) { spellDamage(c, dmg, hx, hz, area = true); hits++ }
         if (hits > 0) heroHp = min(maxHp(), heroHp + hits * (1 + lv / 5))
         fx943(hx, hz, Color.rgb(0xDD,0x11,0x33), 280f, "BLOOD NOVA"); sound.play("hit", 0.9f) }
-    private fun cast943TimeFracture(lv: Int) { val dmg = 5 + statModR(statInt) + lv / 2
+    private fun cast943TimeFracture(lv: Int) { val dmg = CasterRules.boostInt(5 + statModR(statInt) + lv / 2, 2.0)   // v9.86 balance audit Time Fracture
         for (c in area943(hx, hz, 360f)) { c.stunT = max(c.stunT, 1.2f + lv / 20f); c.slowT = max(c.slowT, 4f)
             spellDamage(c, dmg, hx, hz, area = true) }
         fx943(hx, hz, Color.rgb(0x77,0xDD,0xFF), 360f, "TIME FRACTURE"); sound.play("cast") }
     private fun cast943Phoenix(lv: Int) { val heal = favor(14 + 2 * lv + healStatBonus942())
         heroHp = min(maxHp(), heroHp + heal)
-        for (c in area943(hx, hz, 300f)) spellDamage(c, 7 + statModR(statCha) + lv, hx, hz, area = true)
+        for (c in area943(hx, hz, 300f)) spellDamage(c, CasterRules.boostInt(7 + statModR(statCha) + lv, 1.6), hx, hz, area = true)   // v9.86 balance audit Phoenix nova
         fx943(hx, hz, Color.rgb(0xFF,0x77,0x22), 300f, "PHOENIX REBIRTH"); sound.play("heal") }
     private fun cast943Glacier(lv: Int) { val t = nearestCrawler() ?: return
-        spellDamage(t, 9 + statModR(statInt) + lv, hx, hz); t.rootT = max(t.rootT, 3f + lv / 8f); t.stunT = max(t.stunT, 1.5f)
+        spellDamage(t, CasterRules.boostInt(9 + statModR(statInt) + lv, 1.6), hx, hz); t.rootT = max(t.rootT, 3f + lv / 8f); t.stunT = max(t.stunT, 1.5f)   // v9.86 Glacier x1.6
         for (c in area943(t.x, t.y, 260f)) c.slowT = max(c.slowT, 3.5f)
         fx943(t.x, t.y, Color.rgb(0x99,0xE6,0xFF), 260f, "GLACIER PRISON"); sound.play("cast") }
-    private fun cast943ThornMaze(lv: Int) { val dmg = 4 + statModR(statWis) + lv / 2
+    private fun cast943ThornMaze(lv: Int) { val dmg = CasterRules.boostInt(4 + statModR(statWis) + lv / 2, 1.3)   // v9.86 balance audit Thorn Maze
         for (c in area943(hx, hz, 320f)) { c.rootT = max(c.rootT, 2f + lv / 10f); poisonMonster(c, lv)
             spellDamage(c, dmg, hx, hz, area = true) }
         fx943(hx, hz, Color.rgb(0x33,0xCC,0x55), 320f, "THORN MAZE"); sound.play("cast") }
-    private fun cast943StormCrown(lv: Int) { val dmg = 6 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv / 2
+    private fun cast943StormCrown(lv: Int) { val dmg = CasterRules.boostInt(6 + spellStatBonus(statModR(statInt), statModR(statCha)) + lv / 2, 1.7)   // v9.86 balance audit Storm Crown
         for (c in area943(hx, hz, 340f)) { c.stunT = max(c.stunT, 0.8f); spellDamage(c, dmg, hx, hz, area = true)
             spawnBurst(c.x, c.y, Color.rgb(0x66,0xCC,0xFF), 8, 220f) }
         fx943(hx, hz, Color.rgb(0x66,0xCC,0xFF), 340f, "STORM CROWN"); sound.play("thunder", 0.8f) }
     private fun cast943Oathbreaker(lv: Int) { val t = nearestCrawler() ?: return
-        var d = 9 + statModR(statCha) + lv; if (isBoss765(t.type) || isUndead(t)) d *= 2
+        var d = CasterRules.boostInt(9 + statModR(statCha) + lv, 1.2); if (isBoss765(t.type) || isUndead(t)) d *= 2   // v9.86 balance audit Oathbreaker
         spellDamage(t, d, hx, hz); fx943(t.x, t.y, Color.rgb(0xFF,0xD8,0x66), 170f, "OATHBREAKER"); sound.play("thunder", 0.6f) }
     private fun cast943Glass(lv: Int) { val t = nearestCrawler() ?: return
         spellDamage(t, 10 + statModR(statInt) + lv, hx, hz)
         for (c in area943(t.x, t.y, 240f)) if (c !== t) spellDamage(c, 4 + statModR(statInt) + lv / 2, t.x, t.y, area = true)
         fx943(t.x, t.y, Color.rgb(0xBB,0xF4,0xFF), 240f, "GLASS SHATTER"); sound.play("hit", 0.9f) }
 
-    private fun skill943TitanLeap(lv: Int) { val dmg = 8 + statModR(statStr) + lv
+    private fun skill943TitanLeap(lv: Int) { val dmg = CasterRules.boostInt(8 + statModR(statStr) + lv, 1.6)   // v9.86 balance audit Titan Leap
         for (c in area943(hx, hz, 300f)) { c.stunT = max(c.stunT, 1f); damageCrawler(c, dmg, false, hx, hz, knockMult = 1.8f, area = true) }
         fx943(hx, hz, Color.rgb(0xFF,0xAA,0x44), 300f, "TITAN LEAP"); sound.play("hit", 0.9f) }
     private fun skill943ArrowRain(lv: Int) { val t = nearestCrawler() ?: return
-        val dmg = 6 + max(statModR(statDex), statModR(statGrace)) + lv
+        val dmg = CasterRules.boostInt(6 + max(statModR(statDex), statModR(statGrace)) + lv, 1.6)   // v9.86 balance audit Arrow Rain
         for (c in area943(t.x, t.y, 300f)) damageCrawler(c, dmg, false, hx, hz, area = true)
         fx943(t.x, t.y, Color.rgb(0xFF,0xD8,0x77), 300f, "ARROW RAIN"); sound.play("cast") }
-    private fun skill943SoulCleave(lv: Int) { val dmg = 6 + weaponStatMod(heldWeapon()) + lv; var hits = 0
+    private fun skill943SoulCleave(lv: Int) { val dmg = CasterRules.boostInt(6 + weaponStatMod(heldWeapon()) + lv, 1.5); var hits = 0   // v9.86 balance audit Soul Cleave
         for (c in area943(hx, hz, 260f)) { damageCrawler(c, dmg, false, hx, hz, area = true); hits++ }
         if (hits > 0) heroHp = min(maxHp(), heroHp + hits * (1 + lv / 4))
         fx943(hx, hz, Color.rgb(0x88,0xDD,0xFF), 260f, "SOUL CLEAVE"); sound.play("hit", 0.8f) }
     private fun skill943ShadowExec(lv: Int) { val t = nearestCrawler() ?: return
-        var d = 10 + statModR(statGrace) + lv; if (t.hp * 3 <= mhp(t)) d *= 3
+        var d = CasterRules.boostInt(10 + statModR(statGrace) + lv, 1.5); if (t.hp * 3 <= mhp(t)) d *= 3   // v9.86 balance audit Shadow Execution
         damageCrawler(t, d, true, hx, hz); fx943(t.x, t.y, Color.rgb(0x66,0x44,0x99), 160f, "SHADOW EXECUTION"); sound.play("hit", 0.9f) }
     private fun skill943Aegis(lv: Int) { barrierHp = max(barrierHp, 12 + 2 * lv + statModR(statCon) * 2)
-        for (c in area943(hx, hz, 280f)) damageCrawler(c, 4 + statModR(statStr) + lv / 2, false, hx, hz, knockMult = 2.2f, area = true)
+        for (c in area943(hx, hz, 280f)) damageCrawler(c, CasterRules.boostInt(4 + statModR(statStr) + lv / 2, 1.7), false, hx, hz, knockMult = 2.2f, area = true)   // v9.86 balance audit Aegis
         fx943(hx, hz, Color.rgb(0xFF,0xDD,0x77), 280f, "AEGIS CHARGE"); sound.play("cast") }
     private fun skill943Crimson(lv: Int) { val t = nearestCrawler() ?: return
-        val d = 9 + weaponStatMod(heldWeapon()) + lv; damageCrawler(t, d, false, hx, hz)
+        val d = CasterRules.boostInt(9 + weaponStatMod(heldWeapon()) + lv, 1.5); damageCrawler(t, d, false, hx, hz)   // v9.86 balance audit Crimson Rush
         heroHp = min(maxHp(), heroHp + max(1, d / 2))
         fx943(t.x, t.y, Color.rgb(0xEE,0x22,0x44), 160f, "CRIMSON RUSH"); sound.play("hit", 0.8f) }
-    private fun skill943StormDance(lv: Int) { val dmg = 6 + statModR(statGrace) + lv
+    private fun skill943StormDance(lv: Int) { val dmg = CasterRules.boostInt(6 + statModR(statGrace) + lv, 1.6)   // v9.86 balance audit Storm Dance
         for (c in area943(hx, hz, 380f).take(6)) { damageCrawler(c, dmg, false, hx, hz, area = true); spawnBurst(c.x, c.y, Color.rgb(0x99,0xEE,0xFF), 8, 220f) }
         fx943(hx, hz, Color.rgb(0x99,0xEE,0xFF), 380f, "STORM DANCE"); sound.play("cast") }
-    private fun skill943Earthshatter(lv: Int) { val dmg = 9 + statModR(statStr) + lv
+    private fun skill943Earthshatter(lv: Int) { val dmg = CasterRules.boostInt(9 + statModR(statStr) + lv, 1.7)   // v9.86 balance audit Earthshatter
         for (c in area943(hx, hz, 320f)) { c.rootT = max(c.rootT, 2f); damageCrawler(c, dmg, false, hx, hz, knockMult = 1.5f, area = true) }
         fx943(hx, hz, Color.rgb(0xB0,0x88,0x55), 320f, "EARTHSHATTER"); sound.play("thunder", 0.7f) }
-    private fun skill943Viper(lv: Int) { val dmg = 5 + statModR(statDex) + lv / 2
-        for (c in area943(hx, hz, 300f)) { poisonMonster(c, lv); damageCrawler(c, dmg, false, hx, hz, area = true) }
+    private fun skill943Viper(lv: Int) { val dmg = CasterRules.boostInt(5 + statModR(statDex) + lv / 2, 0.8)   // v9.86 balance audit Viper Dance
+        for (c in area943(hx, hz, 300f)) { poisonMonster(c, lv, 0.8); damageCrawler(c, dmg, false, hx, hz, area = true) }   // v9.86 balance audit Viper x0.8
         fx943(hx, hz, Color.rgb(0x77,0xEE,0x33), 300f, "VIPER DANCE"); sound.play("cast") }
     private fun skill943Phalanx(lv: Int) { invulnT = max(invulnT, 1.5f + lv / 10f)
         barrierHp = max(barrierHp, 15 + 2 * lv + statModR(statCon) * 2)
         fx943(hx, hz, Color.rgb(0xD8,0xC8,0x99), 220f, "PHALANX WALL"); sound.play("cast") }
-    private fun skill943Volley(lv: Int) { val dmg = 7 + statModR(statDex) + lv
+    private fun skill943Volley(lv: Int) { val dmg = CasterRules.boostInt(7 + statModR(statDex) + lv, 1.5)   // v9.86 balance audit Hunter's Volley
         val targets = crawlers.toList().filter { it.hp > 0 }.sortedBy { dist2(it.x, it.y, hx, hz) }.take(3 + lv / 5)
         for (c in targets) { damageCrawler(c, dmg, false, hx, hz); spawnBurst(c.x, c.y, Color.rgb(0xCC,0xFF,0x99), 6, 200f) }
         fx943(hx, hz, Color.rgb(0xCC,0xFF,0x99), 240f, "HUNTER'S VOLLEY"); sound.play("cast") }
     private fun skill943VoidStep(lv: Int) { val t = nearestCrawler() ?: return
         spawnBurst(hx, hz, Color.rgb(0xAA,0x66,0xFF), 16, 240f)
         val (wx, wy) = pushOutWalls(t.x - 70f, t.y, HERO_R); hx = wx; hz = wy
-        damageCrawler(t, 11 + statModR(statGrace) + lv, true, hx, hz)
+        damageCrawler(t, CasterRules.boostInt(11 + statModR(statGrace) + lv, 1.5), true, hx, hz)   // v9.86 balance audit Void Step Strike
         fx943(t.x, t.y, Color.rgb(0xAA,0x66,0xFF), 170f, "VOID STEP STRIKE"); sound.play("hit", 0.9f) }
 
     // ---- v9.61 transformation forms ----
@@ -27191,11 +27193,11 @@ class GameView(context: Context) : View(context) {
     private fun formDmg961(w: Weapon): Int {
         if (formT961 <= 0f) return 0
         val base = when (form961) {
-            1 -> 2 + formLv961 / 4 + max(0, statModR(statGrace))
+            1 -> 2 + formLv961 / 5 + max(0, statModR(statGrace)) * 3 / 4   // v9.86 balance audit Dire Wolf x0.8
             2 -> 2 + formLv961 / 5 + max(0, statModR(statCon)) / 2
-            3 -> 2 + formLv961 / 4 + max(0, statModR(statCha)) / 2
-            4 -> 4 + formLv961 / 3 + max(0, statModR(statInt)) / 2
-            5 -> 3 + formLv961 / 4 + max(0, statModR(statCha))
+            3 -> 2 + formLv961 / 5 + max(0, statModR(statCha)) / 2   // v9.86 balance audit Vampire x0.9
+            4 -> 6 + formLv961 / 2 + max(0, statModR(statInt)) / 2   // v9.86 balance audit Shard Golem x1.4
+            5 -> 4 + formLv961 / 3 + max(0, statModR(statCha))   // v9.86 balance audit Hollow Wraith x1.3
             6 -> 5 + formLv961 / 3 + max(0, statModR(statCha)) / 2
             else -> 0
         }
@@ -27305,7 +27307,7 @@ class GameView(context: Context) : View(context) {
                 // weapon hit while it lasts. Reusing it
                 // while already raging refreshes the
                 // timer and the bonus.
-                rageBonus = 2 + lv / 2
+                rageBonus = 2 + lv / 3   // v9.86 balance audit Scar Rage x0.7 rider
                 berserkT = 6f + lv / 2f
                 spawnBurst(hx, hz, s.color, 16, 260f)
                 spawnRing(hx, hz, s.color, 160f)
@@ -27850,7 +27852,7 @@ class GameView(context: Context) : View(context) {
         val knockMult = if (enchHit) { enchOnHit(c); knockMult * EnchantRules.thunderKnock(enchHitRank939("THUNDER")) } else knockMult
         // v7.57: a Banshee's wail weakens you for a while.
         if (weakenT > 0f && !ally) totalDmg = UndeadRules.weakened(totalDmg)
-        if (!ally && toxicBladesT > 0f && totalDmg > 0) poisonMonster(c, toxicBladesLv)   // v8.02
+        if (!ally && toxicBladesT > 0f && totalDmg > 0) poisonMonster(c, toxicBladesLv, 0.7)   // v9.86 x0.7
         // v8.01 fixes: Weakened after respawn (-25%), Giant potion, Lifesteal potion.
         if (!ally && deathWeakT > 0f) totalDmg = max(1, (totalDmg * PotionBarRules.WEAK_MULT).toInt())
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
@@ -29340,7 +29342,7 @@ class GameView(context: Context) : View(context) {
                     gunAim = atan2(r.dy - gunY, r.dx - gunX)
                     if (gunFireCd <= 0f) {
                         gunFireCd = GUN_FIRE_INTERVAL
-                        val dmg = 3 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) / 2
+                        val dmg = 2 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 2 / 5   // v9.86 balance audit Sentry x0.7
                         gunBullets.add(GunBullet(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, cos(gunAim) * GUN_BULLET_SPEED, sin(gunAim) * GUN_BULLET_SPEED, dmg, 2f))
                         fxMuzzle(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, gunAim)
                         sound.play("gunshot", 0.6f)
@@ -29356,7 +29358,7 @@ class GameView(context: Context) : View(context) {
                     // shot a second, so a maxed gun is
                     // strong but does not one-shot
                     // everything.
-                    val dmg = 3 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) / 2
+                    val dmg = 2 + effSkillLevel(SkillType.SENTRY_GUN.ordinal) * 2 / 5   // v9.86 balance audit Sentry x0.7
                     gunBullets.add(GunBullet(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, cos(gunAim) * GUN_BULLET_SPEED, sin(gunAim) * GUN_BULLET_SPEED, dmg, 2f))
                     fxMuzzle(gunX + cos(gunAim) * 30f, gunY + sin(gunAim) * 30f, gunAim)
                     sound.play("gunshot", 0.6f)
