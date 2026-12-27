@@ -3082,6 +3082,7 @@ class GameView(context: Context) : View(context) {
     private var corruptWhisperT992 = 50f
     private var corruptHuntT992 = 120f
     private var corruptArm992 = ""
+    private var traderArm993 = -1   // v9.93 shard trader: armed offer index
     // v9.90 quests: three endless random slots, always filled and tracked
     // (replaces the v9.87 daily/weekly board). questActive987 holds the
     // slots in order; questSeed990 is the next random-quest seed.
@@ -14944,6 +14945,134 @@ class GameView(context: Context) : View(context) {
             }
             return
         }
+    }
+
+
+    // ==================== v9.93 SHARD TRADER ====================
+    private fun traderRect993(i: Int): RectF {
+        val p = statsPanelRect()
+        val gap = 18f
+        val bw = (p.width() - 48f - gap) / 2f
+        val top = p.top + 198f
+        val bh = ((p.bottom - 96f) - top - gap * 3f) / 4f
+        val left = p.left + 24f + (i % 2) * (bw + gap)
+        val t = top + (i / 2) * (bh + gap)
+        return RectF(left, t, left + bw, t + bh)
+    }
+
+    private fun drawTraderTab993(canvas: Canvas) {
+        val w = width.toFloat()
+        val p = statsPanelRect()
+        val col = Corruption992.color(corruption992)
+        canvas.drawText("Raw shards " + corruptTotalShards992() + " · $coins coins · $essence976 Essence · " +
+            shardDust976 + " Dust · Draughts x" + lanternDraught992 + " · Corruption " + corruption992 + "/20",
+            w / 2f, p.top + 92f, subPaint)
+        val oldSize = menuTabTextPaint.textSize
+        val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 32f
+        menuTabTextPaint.color = col
+        canvas.drawText("◆ " + ShardTrader993.NAME.uppercase() + " ◆", w / 2f, p.top + 140f, menuTabTextPaint)
+        menuTabTextPaint.textSize = 23f
+        menuTabTextPaint.color = Color.argb(220, 235, 220, 255)
+        val line = ShardTrader993.LINES[(time / 9f).toInt().mod(ShardTrader993.LINES.size)]
+        canvas.drawText(ellipsize(menuTabTextPaint, line + "  Every trade boosts Corruption. Tap twice to deal.",
+            p.width() - 80f), w / 2f, p.top + 176f, menuTabTextPaint)
+        for (i in ShardTrader993.OFFERS.indices) {
+            val offer = ShardTrader993.OFFERS[i]
+            val r = traderRect993(i)
+            val afford = corruptTotalShards992() >= offer.shardCost
+            val armed = traderArm993 == i
+            MenuUiArt.drawButton(canvas, r, 20f,
+                if (armed) Color.rgb(0x4A, 0x10, 0x30) else if (afford) Color.rgb(0x2A, 0x1E, 0x3A) else Color.rgb(0x24, 0x24, 0x2E),
+                if (armed) Color.rgb(0xFF, 0x30, 0x60) else offer.color,
+                enabled = afford, primary = armed)
+            menuTabTextPaint.textAlign = Paint.Align.LEFT
+            menuTabTextPaint.textSize = 27f
+            menuTabTextPaint.color = if (afford) offer.color else Color.argb(150, 200, 200, 215)
+            canvas.drawText(ellipsize(menuTabTextPaint, offer.title, r.width() - 190f), r.left + 22f, r.top + 38f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 21f
+            menuTabTextPaint.color = Color.argb(if (afford) 215 else 130, 230, 225, 245)
+            canvas.drawText(ellipsize(menuTabTextPaint, offer.desc, r.width() - 44f), r.left + 22f, r.top + 70f, menuTabTextPaint)
+            menuTabTextPaint.textAlign = Paint.Align.RIGHT
+            menuTabTextPaint.textSize = 25f
+            menuTabTextPaint.color = if (armed) Color.rgb(0xFF, 0x80, 0xA0) else Color.WHITE
+            canvas.drawText(if (armed) "DEAL? ☠+" + offer.corruption
+                else "" + offer.shardCost + "◆ ☠+" + offer.corruption, r.right - 22f, r.top + 38f, menuTabTextPaint)
+        }
+        menuTabTextPaint.textSize = oldSize
+        menuTabTextPaint.textAlign = oldAlign
+    }
+
+    private fun traderTap993(x: Float, y: Float) {
+        for (i in ShardTrader993.OFFERS.indices) {
+            if (!traderRect993(i).contains(x, y)) continue
+            val offer = ShardTrader993.OFFERS[i]
+            if (corruptTotalShards992() < offer.shardCost) {
+                traderArm993 = -1
+                addChat("◆ Vesskar smiles. “" + offer.title + " costs " + offer.shardCost +
+                    " raw shards. You carry " + corruptTotalShards992() + ". Gather more…”",
+                    Color.rgb(0xB0, 0x8A, 0xFF))
+                sound.play("error", 0.6f)
+                return
+            }
+            if (traderArm993 != i) { traderArm993 = i; sound.play("click"); return }
+            traderArm993 = -1
+            traderDeal993(offer)
+            return
+        }
+    }
+
+    private fun traderPet993(): Pets988.Def {
+        val unowned = Pets988.PETS.filter { it.id !in petsOwned988 }
+        val pool = if (unowned.isNotEmpty()) unowned else Pets988.PETS
+        return pool[Random.nextInt(pool.size)]
+    }
+
+    /** Spend shards (most plentiful first, Unbound last), grant, boost Corruption. */
+    private fun traderDeal993(offer: ShardTrader993.Offer) {
+        if (corruptTotalShards992() < offer.shardCost) { sound.play("error", 0.6f); return }
+        var need = offer.shardCost
+        val spent = ArrayList<String>()
+        for (name in ShardTrader993.spendOrder(shardCounts925)) {
+            if (need <= 0) break
+            val take = min(need, shardCount925(name))
+            if (take <= 0) continue
+            shardCounts925[name] = shardCount925(name) - take
+            spent.add(take.toString() + " " + name)
+            need -= take
+        }
+        check(need == 0) { "trader spend underflow" }
+        when (offer.kind) {
+            ShardTrader993.Kind.DUST -> shardDust976 += 25
+            ShardTrader993.Kind.COINS -> coins += 350
+            ShardTrader993.Kind.ESSENCE -> essence976 += 3
+            ShardTrader993.Kind.DRAUGHT -> lanternDraught992++
+            ShardTrader993.Kind.GEAR ->
+                dropGear(hx - 40f, hz + 34f, force = true, bonus = 3, baseLv = level, tier = 3)
+            ShardTrader993.Kind.PET -> petGrant988(traderPet993(), "the Shard Trader")
+            ShardTrader993.Kind.GEAR_GREAT -> repeat(2) { j ->
+                dropGear(hx - 70f + j * 90f, hz + 34f, force = true, bonus = 4, baseLv = level, tier = 4)
+            }
+            ShardTrader993.Kind.HOARD -> {
+                repeat(3) { j ->
+                    dropGear(hx - 100f + j * 90f, hz + 34f, force = true, bonus = 4, baseLv = level, tier = 4)
+                }
+                essence976 += 5
+                shardDust976 += 50
+                petGrant988(traderPet993(), "the Shard Trader's hoard")
+            }
+        }
+        addChat("◆ Vesskar takes " + spent.joinToString(", ") + " shard" +
+            (if (offer.shardCost == 1) "" else "s") + " for " + offer.title +
+            ". “A pleasure, little vessel.”", offer.color)
+        sound.play("buy")
+        spawnRing(hx, hz, Corruption992.color(corruption992), 220f)
+        if (corruption992 >= Corruption992.MAX)
+            addChat("☠ You are already Lost — the King can mark you no deeper.", Corruption992.color(corruption992))
+        else
+            gainCorruption992(offer.corruption, "dealing with the Shard Trader")
+        saveGear()
     }
 
     /** HUD: a corruption pill under the quest tracker (only once it matters). */
@@ -35198,7 +35327,7 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
         // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
-        for (tab in 0..10) {   // v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT
+        for (tab in 0..11) {   // v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT, v9.93: + TRADER
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             if ((tab == 6 && !voteActive) || tab == 7) {
@@ -35218,9 +35347,10 @@ class GameView(context: Context) : View(context) {
                 7 -> if (tradePendingFrom.isNotEmpty()) "BARTER!" else "BARTER"
                 8 -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
                 9 -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
-                else -> "CORRUPT·" + corruption992
+                10 -> "CORRUPT·" + corruption992
+                else -> "TRADER"
             }
-            canvas.drawText(label, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
+            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 8f), r.centerX(), r.centerY() + 9f, menuTabTextPaint)   // v9.93: 12 tabs
         }
         MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabRect(0).bottom + 7f, MenuUiArt.GOLD_RIM)
         if (menuTab == 0) {
@@ -35482,6 +35612,8 @@ class GameView(context: Context) : View(context) {
             drawPetTab988(canvas)   // v9.88 companions
         } else if (menuTab == 10) {
             drawCorruptionTab992(canvas)   // v9.92 corruption + cleansing
+        } else if (menuTab == 11) {
+            drawTraderTab993(canvas)   // v9.93 shard trader
         }
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
@@ -38052,7 +38184,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 32f
         val gap = 6f
-        val tabW = (total - gap * 10f) / 11f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT
+        val tabW = (total - gap * 11f) / 12f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT, v9.93: + TRADER
         val left = p.left + 16f + tab * (tabW + gap)
         return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
     }
@@ -41542,6 +41674,11 @@ class GameView(context: Context) : View(context) {
                             corruptArm992 = ""
                             return true
                         }
+                        if (menuTabRect(11).contains(x, y) && menuTab != 11) {   // v9.93 TRADER
+                            menuTab = 11
+                            traderArm993 = -1
+                            return true
+                        }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {
@@ -41685,6 +41822,13 @@ class GameView(context: Context) : View(context) {
                                 return true
                             }
                             corruptTap992(x, y)
+                        } else if (menuTab == 11) {   // v9.93 TRADER
+                            if (continueRect().contains(x, y)) {
+                                menuOpen = false
+                                traderArm993 = -1
+                                return true
+                            }
+                            traderTap993(x, y)
                         } else if (menuTab == 9) {   // v9.88 PETS
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false

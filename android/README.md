@@ -1806,3 +1806,13 @@ Cleanse it slowly: Lanternbearer rite (-3, coins + Essence), destroy a raw
 shard (-1, in CORRUPT or ARMORY > SHARDS; stripping an infusion counts),
 finish quests (-1), slay a world boss (-2), or buy and drink a Lantern
 Draught (-2). Corruption and draughts persist.
+
+## v9.93 — The Shard Trader
+Vesskar, the Shard Trader, opens in MENU > TRADER (12th tab): trade raw
+shards for 25 Shard Dust (1◆), 350 coins (2◆), 3 Essence (2◆), a Lantern
+Draught (1◆), a boss-tier gear drop (3◆), a random unowned pet — Epic and
+Legendary included (4◆), two great gear drops (5◆), or the King's Hoard
+(10◆: 3 great gear drops, a pet, 5 Essence, 50 Dust). Rates beat selling,
+but every trade boosts Corruption (+1 small, +2 gear/pet, +3 hoard),
+itemised on each offer; tap twice to deal. He spends your most plentiful
+affinity first and saves Unbound shards for last.
