@@ -1838,3 +1838,17 @@ signatures with themed sparks, ground rings and beams to the hero on every
 monster cast (named ability, spells, skills and style abilities; bigger for
 bosses and corrupted carriers), plus haloed projectiles with long tapering
 trails, orbiting sparks and glowing arrow trails.
+
+## v9.95 — The Vault
+MENU > VAULT (13th tab) stores up to 100 items — gear copies, runes,
+enchantment scrolls, raw shards and potions (Mixed Elixirs and Lantern
+Draughts included). Every single item takes one slot, stackables
+included; grouped rows deposit or withdraw one per tap, or ten with the
+x10 button. DEPOSIT / WITHDRAW modes with ALL / GEAR / RUNES / SCROLLS /
+SHARDS / POTIONS filters. Equipped gear and runes must be unequipped
+first, and withdrawing respects every bag cap (weapon/armor, rune,
+scroll and potion bags). Stored copies keep rarity, affixes, Blacksmith
+level, enchantments, set and shop cost exactly, and the vault persists
+with the character. Stored shards are not carried, so they do not feed
+the hoarding Corruption roll; taking your own shard back out is not
+gathering and never rolls Corruption.

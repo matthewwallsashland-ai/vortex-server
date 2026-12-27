@@ -3083,6 +3083,16 @@ class GameView(context: Context) : View(context) {
     private var corruptHuntT992 = 120f
     private var corruptArm992 = ""
     private var traderArm993 = -1   // v9.93 shard trader: armed offer index
+    // v9.95 vault: 100 stored items (gear/runes/scrolls/shards/potions)
+    private val vault995: MutableList<Vault995.Entry> = Vault995.decode(prefs.getString("vault995", null))
+    private var vaultMode995 = 0
+    private var vaultFilter995 = 0
+    private var vaultScrollY995 = 0f
+    private var vaultPointer995 = -1
+    private var vaultDownY995 = 0f
+    private var vaultLastY995 = 0f
+    private var vaultMoved995 = false
+    private var vaultNote995 = ""
     // v9.90 quests: three endless random slots, always filled and tracked
     // (replaces the v9.87 daily/weekly board). questActive987 holds the
     // slots in order; questSeed990 is the next random-quest seed.
@@ -4745,6 +4755,7 @@ class GameView(context: Context) : View(context) {
             .putString("pet_equipped988", petEquipped988)
             .putString("pet_state991", Pets988.encodeStates(petStates991))   // v9.91
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
+            .putString("vault995", Vault995.encode(vault995))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
             .putString("weapon_upgrades", WeaponUpgradeRules.encode(weaponUpgrades))
@@ -15079,6 +15090,518 @@ class GameView(context: Context) : View(context) {
         else
             gainCorruption992(offer.corruption, "dealing with the Shard Trader")
         saveGear()
+    }
+
+
+    // ==================== v9.95 VAULT ====================
+    // 100 slots for anything carried: gear copies, runes, enchantment
+    // scrolls, raw shards and potions (Mixed Elixirs and Lantern Draughts
+    // included). Every single item takes one slot. Equipped gear/runes
+    // stay on the hero until unequipped; withdrawing respects every bag
+    // cap. Stored shards are not carried, so they do not feed the
+    // hoarding Corruption roll, and taking your own shard back out is
+    // not gathering, so it never rolls Corruption either.
+    private fun vaultGear995(payload: String): GearInstance? =
+        GearLootRules.decode(payload,
+            { n -> Weapon.values().any { it.name == n } },
+            { n -> Armor.values().any { it.name == n && !it.isNone } }).firstOrNull()
+
+    private fun vaultValid995(e: Vault995.Entry): Boolean = when (e.kind) {
+        Vault995.GEAR -> vaultGear995(e.payload) != null
+        Vault995.RUNE -> Rune.parse(e.payload) != null
+        Vault995.SCROLL -> EnchantRules.parse(e.payload) != null
+        Vault995.SHARD -> Shards925.byName(e.payload) != null
+        Vault995.POTION -> e.payload == "lantern992" || PotionAlchemyRules.validAny(e.payload)
+        else -> false
+    }
+
+    /** Drop malformed or duplicated unique entries from a loaded vault. */
+    private fun vaultCheck995() {
+        val seen = HashSet<String>()
+        vault995.retainAll { e ->
+            vaultValid995(e) &&
+                (e.kind != Vault995.GEAR && e.kind != Vault995.RUNE || seen.add(e.kind + "\t" + e.payload))
+        }
+    }
+
+    private class VaultRow995(
+        val kind: String,
+        val key: String,
+        val payload: String,
+        val title: String,
+        val desc: String,
+        val color: Int,
+        val count: Int,
+        val blocked: String
+    )
+
+    private fun vaultPotionCount995(id: String): Int =
+        if (id == "lantern992") lanternDraught992 else pbCount(id)
+
+    private fun vaultPotionLabel995(id: String): String =
+        if (id == "lantern992") "Lantern Draught" else PotionAlchemyRules.label(id)
+
+    private fun vaultPotionDesc995(id: String): String = when {
+        id == "lantern992" -> "Drink to cleanse 2 Corruption."
+        PotionAlchemyRules.isMix(id) -> "Mixed Elixir: both ingredient effects."
+        PotionBarRules.isOld(id) -> Potion.values().firstOrNull { it.id == id }?.desc ?: ""
+        else -> PotionBarRules.kindOf(id)?.desc ?: ""
+    }
+
+    private fun vaultPotionColor995(id: String): Int =
+        if (id == "lantern992") Color.rgb(0xFF, 0xE8, 0x9A) else PotionAlchemyRules.colors(id).first
+
+    private fun vaultGearDesc995(g: GearInstance): String {
+        val ench = giEnchText(g)
+        return GearLootRules.rarityName(g.rarity) + (if (g.isWeapon) " weapon" else " armor") +
+            " · " + giAffixSummary(g) + (if (ench.isNotEmpty()) " · " + ench else "")
+    }
+
+    private fun vaultFilterKind995(): String? = when (vaultFilter995) {
+        1 -> Vault995.GEAR
+        2 -> Vault995.RUNE
+        3 -> Vault995.SCROLL
+        4 -> Vault995.SHARD
+        5 -> Vault995.POTION
+        else -> null
+    }
+
+    private fun vaultRows995(): List<VaultRow995> {
+        val want = vaultFilterKind995()
+        fun wanted(kind: String) = want == null || want == kind
+        val out = ArrayList<VaultRow995>()
+        val vaultFull = vault995.size >= Vault995.CAP
+        if (vaultMode995 == 0) {
+            if (wanted(Vault995.GEAR)) {
+                for (g in gearInst.sortedWith(giRarityOrder974())) {
+                    val blocked = when {
+                        giIsEquipped(g) -> "EQUIPPED"
+                        g.isWeapon && offhand917?.name == g.itemName &&
+                            gearInst.count { it.isWeapon && it.itemName == g.itemName } <= 1 -> "OFF HAND"
+                        vaultFull -> "VAULT FULL"
+                        else -> ""
+                    }
+                    out.add(VaultRow995(Vault995.GEAR, g.id.toString(), GearLootRules.encode(listOf(g)),
+                        giSetLabel(g), vaultGearDesc995(g),
+                        if (giIsSet(g)) SET_GREEN else GearLootRules.rarityColor(g.rarity), 1, blocked))
+                }
+            }
+            if (wanted(Vault995.RUNE)) {
+                for (r in runes.sortedWith(runeRarityOrder975())) {
+                    val blocked = when {
+                        isRuneEquipped(r) -> "EQUIPPED"
+                        vaultFull -> "VAULT FULL"
+                        else -> ""
+                    }
+                    out.add(VaultRow995(Vault995.RUNE, r.id.toString(), r.serialize(), r.name,
+                        r.tier.label + " " + r.kind.label + " rune · " + r.slots.size +
+                            (if (r.slots.size == 1) " slot" else " slots") + " · +" + r.totalBonus + " total",
+                        r.tier.color, 1, blocked))
+                }
+            }
+            if (wanted(Vault995.SCROLL)) {
+                val groups = enchScrolls.groupingBy { it }.eachCount().entries
+                    .sortedBy { e -> EnchantRules.parse(e.key)?.let { scrollLabel(it.first, it.second) } ?: e.key }
+                for ((code, n) in groups) {
+                    val ps = EnchantRules.parse(code) ?: continue
+                    val def = EnchantRules.byId(ps.first)
+                    out.add(VaultRow995(Vault995.SCROLL, code, code,
+                        scrollLabel(ps.first, ps.second) + " scroll",
+                        def?.ranks?.getOrNull(ps.second - 1) ?: "",
+                        def?.color ?: Color.WHITE, n, if (vaultFull) "VAULT FULL" else ""))
+                }
+            }
+            if (wanted(Vault995.SHARD)) {
+                for (aff in Shards925.AFFINITIES) {
+                    val n = shardCount925(aff.name)
+                    if (n <= 0) continue
+                    out.add(VaultRow995(Vault995.SHARD, aff.name, aff.name,
+                        aff.name + " Shard", "Infuse: " + aff.weaponDesc,
+                        aff.color, n, if (vaultFull) "VAULT FULL" else ""))
+                }
+            }
+            if (wanted(Vault995.POTION)) {
+                val ids = (PotionBarRules.OLD_IDS + PotionBarRules.allNew() +
+                    pbMixes.keys.sorted() + listOf("lantern992")).distinct()
+                for (id in ids) {
+                    val n = vaultPotionCount995(id)
+                    if (n <= 0) continue
+                    out.add(VaultRow995(Vault995.POTION, id, id,
+                        vaultPotionLabel995(id), vaultPotionDesc995(id),
+                        vaultPotionColor995(id), n, if (vaultFull) "VAULT FULL" else ""))
+                }
+            }
+        } else {
+            if (wanted(Vault995.GEAR)) {
+                val gear = vault995.filter { it.kind == Vault995.GEAR }
+                    .mapNotNull { e -> vaultGear995(e.payload)?.let { e to it } }
+                    .sortedWith(compareByDescending<Pair<Vault995.Entry, GearInstance>> { it.second.rarity }
+                        .thenByDescending { it.second.level }.thenBy { it.second.itemName })
+                for ((e, g) in gear) {
+                    out.add(VaultRow995(Vault995.GEAR, e.payload, e.payload,
+                        giSetLabel(g), vaultGearDesc995(g),
+                        if (giIsSet(g)) SET_GREEN else GearLootRules.rarityColor(g.rarity), 1,
+                        if (giBagFull(g.isWeapon)) "BAG FULL" else ""))
+                }
+            }
+            if (wanted(Vault995.RUNE)) {
+                val stored = vault995.filter { it.kind == Vault995.RUNE }
+                    .mapNotNull { e -> Rune.parse(e.payload)?.let { e to it } }
+                    .sortedWith(compareByDescending<Pair<Vault995.Entry, Rune>> { it.second.tier.ordinal }
+                        .thenByDescending { it.second.totalBonus }.thenBy { it.second.name })
+                for ((e, r) in stored) {
+                    out.add(VaultRow995(Vault995.RUNE, e.payload, e.payload, r.name,
+                        r.tier.label + " " + r.kind.label + " rune · " + r.slots.size +
+                            (if (r.slots.size == 1) " slot" else " slots") + " · +" + r.totalBonus + " total",
+                        r.tier.color, 1,
+                        if (runes.size >= RuneRules.BAG_MAX) "BAG FULL" else ""))
+                }
+            }
+            if (wanted(Vault995.SCROLL)) {
+                val groups = vault995.filter { it.kind == Vault995.SCROLL }
+                    .groupingBy { it.payload }.eachCount().entries
+                    .sortedBy { e -> EnchantRules.parse(e.key)?.let { scrollLabel(it.first, it.second) } ?: e.key }
+                for ((code, n) in groups) {
+                    val ps = EnchantRules.parse(code) ?: continue
+                    val def = EnchantRules.byId(ps.first)
+                    out.add(VaultRow995(Vault995.SCROLL, code, code,
+                        scrollLabel(ps.first, ps.second) + " scroll",
+                        def?.ranks?.getOrNull(ps.second - 1) ?: "",
+                        def?.color ?: Color.WHITE, n,
+                        if (enchScrolls.size >= EnchantRules.SCROLL_BAG_MAX) "BAG FULL" else ""))
+                }
+            }
+            if (wanted(Vault995.SHARD)) {
+                val groups = vault995.filter { it.kind == Vault995.SHARD }
+                    .groupingBy { it.payload }.eachCount()
+                for (aff in Shards925.AFFINITIES) {
+                    val n = groups[aff.name] ?: 0
+                    if (n <= 0) continue
+                    out.add(VaultRow995(Vault995.SHARD, aff.name, aff.name,
+                        aff.name + " Shard", "Infuse: " + aff.weaponDesc,
+                        aff.color, n, ""))
+                }
+            }
+            if (wanted(Vault995.POTION)) {
+                val groups = vault995.filter { it.kind == Vault995.POTION }
+                    .groupingBy { it.payload }.eachCount().entries
+                    .sortedBy { vaultPotionLabel995(it.key) }
+                for ((id, n) in groups) {
+                    out.add(VaultRow995(Vault995.POTION, id, id,
+                        vaultPotionLabel995(id), vaultPotionDesc995(id),
+                        vaultPotionColor995(id), n,
+                        if (totalPotions() >= potionCapacity()) "BAG FULL" else ""))
+                }
+            }
+        }
+        return out
+    }
+
+    private fun vaultListTop995() = statsPanelRect().top + 208f
+    private fun vaultRowH995() = 84f
+
+    private fun vaultRowRect995(i: Int): RectF {
+        val p = statsPanelRect()
+        val top = vaultListTop995() + i * vaultRowH995() - vaultScrollY995
+        return RectF(p.left + 24f, top, p.right - 24f, top + 76f)
+    }
+
+    private fun vaultMaxScroll995(count: Int): Float {
+        val contentH = count * vaultRowH995()
+        return max(0f, contentH - (armoryListBottom() - vaultListTop995()) + 20f)
+    }
+
+    private fun vaultModeRect995(i: Int): RectF {
+        val p = statsPanelRect()
+        val bw = (p.width() - 48f - 14f) / 2f
+        val left = p.left + 24f + i * (bw + 14f)
+        return RectF(left, p.top + 108f, left + bw, p.top + 150f)
+    }
+
+    private fun vaultFilterRect995(i: Int): RectF {
+        val p = statsPanelRect()
+        val bw = (p.width() - 48f - 10f * 5f) / 6f
+        val left = p.left + 24f + i * (bw + 10f)
+        return RectF(left, p.top + 158f, left + bw, p.top + 198f)
+    }
+
+    private fun drawVaultTab995(canvas: Canvas) {
+        val w = width.toFloat()
+        val p = statsPanelRect()
+        val rows = vaultRows995()
+        vaultScrollY995 = vaultScrollY995.coerceIn(0f, vaultMaxScroll995(rows.size))
+        canvas.drawText("Vault " + vault995.size + "/" + Vault995.CAP + " · " +
+            (if (vaultNote995.isNotEmpty()) vaultNote995
+             else if (vaultMode995 == 0) "tap an item to store it — every item takes one slot"
+             else "tap an item to take it back out"),
+            w / 2f, p.top + 92f, subPaint)
+        val oldSize = menuTabTextPaint.textSize
+        val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        for (i in 0..1) {
+            val r = vaultModeRect995(i)
+            val active = vaultMode995 == i
+            MenuUiArt.drawTab(canvas, r, 16f, active)
+            menuTabTextPaint.textSize = 24f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 232, 238, 252)
+            canvas.drawText(if (i == 0) "DEPOSIT" else "WITHDRAW", r.centerX(), r.centerY() + 9f, menuTabTextPaint)
+        }
+        val filters = listOf("ALL", "GEAR", "RUNES", "SCROLLS", "SHARDS", "POTIONS")
+        for (i in filters.indices) {
+            val r = vaultFilterRect995(i)
+            val active = vaultFilter995 == i
+            MenuUiArt.drawTab(canvas, r, 14f, active)
+            menuTabTextPaint.textSize = 20f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 232, 238, 252)
+            canvas.drawText(ellipsize(menuTabTextPaint, filters[i], r.width() - 10f), r.centerX(), r.centerY() + 8f, menuTabTextPaint)
+        }
+        if (rows.isEmpty()) {
+            canvas.drawText(
+                if (vaultMode995 == 0) "Nothing to deposit here."
+                else "The vault holds nothing here yet — deposit gear, runes, scrolls, shards or potions.",
+                w / 2f, vaultListTop995() + 56f, subPaint)
+        }
+        for (i in rows.indices) {
+            val row = rows[i]
+            val r = vaultRowRect995(i)
+            if (r.bottom < vaultListTop995() || r.top > armoryListBottom()) continue
+            val blocked = row.blocked.isNotEmpty()
+            MenuUiArt.drawRowCard(canvas, r, 16f, accentColor = row.color, locked = blocked)
+            val grouped = row.count > 1
+            val btnW = 200f
+            val bulkW = if (grouped) 104f else 0f
+            val textW = r.width() - 48f - btnW - bulkW - (if (grouped) 12f else 0f)
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = if (blocked) Color.argb(170, 220, 226, 240) else Color.WHITE
+            canvas.drawText(ellipsize(shopNamePaint,
+                row.title + (if (grouped) "  ×" + row.count else ""), textW),
+                r.left + 24f, r.top + 34f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(if (blocked) 150 else 220, 205, 214, 232)
+            canvas.drawText(ellipsize(shopDescPaint, row.desc, textW), r.left + 24f, r.top + 64f, shopDescPaint)
+            if (grouped) {
+                val br = RectF(r.right - 16f - btnW - 12f - bulkW, r.centerY() - 27f,
+                    r.right - 16f - btnW - 12f, r.centerY() + 27f)
+                MenuUiArt.drawButton(canvas, br, 14f,
+                    if (blocked) Color.rgb(0x33, 0x33, 0x40) else Color.rgb(0x2A, 0x3A, 0x4A),
+                    if (blocked) Color.argb(160, 200, 205, 220) else MenuUiArt.CYAN_ARCANE,
+                    enabled = !blocked, primary = false)
+                menuTabTextPaint.textSize = 22f
+                menuTabTextPaint.color = Color.WHITE
+                canvas.drawText("×10", br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+            }
+            val br = RectF(r.right - 16f - btnW, r.centerY() - 27f, r.right - 16f, r.centerY() + 27f)
+            MenuUiArt.drawButton(canvas, br, 14f,
+                if (blocked) Color.rgb(0x33, 0x33, 0x40) else MenuUiArt.GOLD_BRIGHT,
+                if (blocked) Color.argb(160, 200, 205, 220) else Color.rgb(0xFF, 0xEE, 0xB4),
+                enabled = !blocked, primary = !blocked)
+            menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.color = if (blocked) Color.WHITE else Color.rgb(0x14, 0x12, 0x10)
+            canvas.drawText(if (blocked) row.blocked else if (vaultMode995 == 0) "DEPOSIT" else "WITHDRAW",
+                br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+        }
+        val maxScroll = vaultMaxScroll995(rows.size)
+        if (maxScroll > 0f) {
+            val trackTop = vaultListTop995()
+            val trackBottom = armoryListBottom()
+            val trackH = trackBottom - trackTop
+            val contentH = rows.size * vaultRowH995()
+            val thumbH = max(40f, trackH * trackH / contentH)
+            val thumbTop = trackTop + (vaultScrollY995 / maxScroll) * (trackH - thumbH)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(60, 255, 255, 255)
+            canvas.drawRoundRect(RectF(p.right - 10f, trackTop, p.right - 4f, trackBottom), 3f, 3f, paint)
+            paint.color = Color.rgb(0xF2, 0xCC, 0x33)
+            canvas.drawRoundRect(RectF(p.right - 10f, thumbTop, p.right - 4f, thumbTop + thumbH), 3f, 3f, paint)
+        }
+        menuTabTextPaint.textSize = oldSize
+        menuTabTextPaint.textAlign = oldAlign
+    }
+
+    private fun vaultSave995() {
+        saveGear()
+        savePotions()
+        pbSave()
+    }
+
+    private fun vaultDeposit995(row: VaultRow995, want: Int) {
+        if (row.blocked.isNotEmpty()) {
+            vaultNote995 = row.title + " is " + row.blocked.lowercase() + " — unequip it first."
+            sound.play("error", 0.6f)
+            return
+        }
+        val space = Vault995.CAP - vault995.size
+        if (space <= 0) {
+            vaultNote995 = "The vault is full (" + Vault995.CAP + "/" + Vault995.CAP + ")."
+            sound.play("error", 0.6f)
+            return
+        }
+        var moved = 0
+        when (row.kind) {
+            Vault995.GEAR -> {
+                val g = giById(row.key.toIntOrNull()) ?: return
+                if (giIsEquipped(g)) return
+                if (g.isWeapon && offhand917?.name == g.itemName &&
+                    gearInst.count { it.isWeapon && it.itemName == g.itemName } <= 1) return
+                gearInst.remove(g)
+                vault995.add(Vault995.Entry(Vault995.GEAR, GearLootRules.encode(listOf(g))))
+                moved = 1
+            }
+            Vault995.RUNE -> {
+                val r = runes.firstOrNull { it.id.toString() == row.key } ?: return
+                if (isRuneEquipped(r)) return
+                runes.remove(r)
+                vault995.add(Vault995.Entry(Vault995.RUNE, r.serialize()))
+                moved = 1
+            }
+            Vault995.SCROLL -> {
+                val n = min(want, min(space, enchScrolls.count { it == row.key }))
+                repeat(n) { if (enchScrolls.remove(row.key)) moved++ }
+                repeat(moved) { vault995.add(Vault995.Entry(Vault995.SCROLL, row.key)) }
+            }
+            Vault995.SHARD -> {
+                val n = min(want, min(space, shardCount925(row.key)))
+                if (n > 0) {
+                    shardCounts925[row.key] = shardCount925(row.key) - n
+                    repeat(n) { vault995.add(Vault995.Entry(Vault995.SHARD, row.key)) }
+                    moved = n
+                }
+            }
+            Vault995.POTION -> {
+                val n = min(want, min(space, vaultPotionCount995(row.key)))
+                if (n > 0) {
+                    if (row.key == "lantern992") lanternDraught992 -= n else pbAdd(row.key, -n)
+                    repeat(n) { vault995.add(Vault995.Entry(Vault995.POTION, row.key)) }
+                    moved = n
+                }
+            }
+        }
+        if (moved <= 0) { sound.play("error", 0.6f); return }
+        vaultNote995 = "Stored " + (if (moved > 1) moved.toString() + "× " else "") + row.title +
+            " — vault " + vault995.size + "/" + Vault995.CAP + "."
+        sound.play("click")
+        vaultSave995()
+    }
+
+    private fun vaultWithdraw995(row: VaultRow995, want: Int) {
+        if (row.blocked.isNotEmpty()) {
+            vaultNote995 = "Your bag is full — make room before withdrawing " + row.title + "."
+            sound.play("error", 0.6f)
+            return
+        }
+        var moved = 0
+        when (row.kind) {
+            Vault995.GEAR -> {
+                val e = vault995.firstOrNull { it.kind == Vault995.GEAR && it.payload == row.payload } ?: return
+                val g = vaultGear995(e.payload) ?: return
+                if (giBagFull(g.isWeapon)) {
+                    vaultNote995 = "Your " + (if (g.isWeapon) "weapon" else "armor") + " bag is full."
+                    sound.play("error", 0.6f)
+                    return
+                }
+                vault995.remove(e)
+                if (gearInst.any { it.id == g.id }) {
+                    val copy = GearInstance(gearNextId, g.isWeapon, g.itemName, g.rarity,
+                        g.affixes.toMutableList(), g.level, g.enchants.toMutableList(), g.setId, g.shopCost)
+                    gearInst.add(copy)
+                } else {
+                    gearInst.add(g)
+                }
+                gearNextId = max(gearNextId, (gearInst.maxOfOrNull { it.id } ?: 0) + 1)
+                if (g.isWeapon) ownedWeapons.add(g.itemName) else ownedArmor.add(g.itemName)
+                moved = 1
+            }
+            Vault995.RUNE -> {
+                val e = vault995.firstOrNull { it.kind == Vault995.RUNE && it.payload == row.payload } ?: return
+                val r = Rune.parse(e.payload) ?: return
+                if (runes.size >= RuneRules.BAG_MAX) {
+                    vaultNote995 = "Your rune bag is full (" + runes.size + "/" + RuneRules.BAG_MAX + ")."
+                    sound.play("error", 0.6f)
+                    return
+                }
+                vault995.remove(e)
+                if (runes.any { it.id == r.id }) {
+                    val vaultIds = vault995.filter { it.kind == Vault995.RUNE }
+                        .mapNotNull { Rune.parse(it.payload)?.id }
+                    val fresh = max((runes.maxOfOrNull { it.id } ?: 0L),
+                        vaultIds.maxOrNull() ?: 0L) + 1L
+                    runes.add(r.copy(id = fresh))
+                } else {
+                    runes.add(r)
+                }
+                moved = 1
+            }
+            Vault995.SCROLL -> {
+                val room = EnchantRules.SCROLL_BAG_MAX - enchScrolls.size
+                val n = min(want, min(room, vault995.count { it.kind == Vault995.SCROLL && it.payload == row.payload }))
+                repeat(n) {
+                    val e = vault995.firstOrNull { it.kind == Vault995.SCROLL && it.payload == row.payload }
+                    if (e != null && vault995.remove(e)) { enchScrolls.add(row.payload); moved++ }
+                }
+            }
+            Vault995.SHARD -> {
+                val n = min(want, vault995.count { it.kind == Vault995.SHARD && it.payload == row.payload })
+                repeat(n) {
+                    val e = vault995.firstOrNull { it.kind == Vault995.SHARD && it.payload == row.payload }
+                    if (e != null && vault995.remove(e)) moved++
+                }
+                if (moved > 0) shardCounts925[row.payload] = shardCount925(row.payload) + moved
+            }
+            Vault995.POTION -> {
+                val room = potionCapacity() - totalPotions()
+                val n = min(want, min(room, vault995.count { it.kind == Vault995.POTION && it.payload == row.payload }))
+                repeat(n) {
+                    val e = vault995.firstOrNull { it.kind == Vault995.POTION && it.payload == row.payload }
+                    if (e != null && vault995.remove(e)) moved++
+                }
+                if (moved > 0) {
+                    if (row.payload == "lantern992") lanternDraught992 += moved
+                    else pbAdd(row.payload, moved)
+                }
+            }
+        }
+        if (moved <= 0) { sound.play("error", 0.6f); return }
+        vaultNote995 = "Withdrew " + (if (moved > 1) moved.toString() + "× " else "") + row.title +
+            " — vault " + vault995.size + "/" + Vault995.CAP + "."
+        sound.play("click")
+        vaultSave995()
+    }
+
+    private fun vaultTap995(x: Float, y: Float) {
+        for (i in 0..1) {
+            if (vaultModeRect995(i).contains(x, y)) {
+                if (vaultMode995 != i) {
+                    vaultMode995 = i
+                    vaultScrollY995 = 0f
+                    vaultNote995 = ""
+                    sound.play("click")
+                }
+                return
+            }
+        }
+        for (i in 0..5) {
+            if (vaultFilterRect995(i).contains(x, y)) {
+                if (vaultFilter995 != i) {
+                    vaultFilter995 = i
+                    vaultScrollY995 = 0f
+                    sound.play("click")
+                }
+                return
+            }
+        }
+        if (y < vaultListTop995() || y > armoryListBottom()) return
+        val rows = vaultRows995()
+        for (i in rows.indices) {
+            val r = vaultRowRect995(i)
+            if (!r.contains(x, y)) continue
+            val row = rows[i]
+            val grouped = row.count > 1
+            val bulk = grouped && x >= r.right - 16f - 200f - 12f - 104f && x < r.right - 16f - 200f - 12f
+            val want = if (bulk) 10 else 1
+            if (vaultMode995 == 0) vaultDeposit995(row, want) else vaultWithdraw995(row, want)
+            vaultScrollY995 = vaultScrollY995.coerceIn(0f, vaultMaxScroll995(vaultRows995().size))
+            return
+        }
     }
 
     /** HUD: a corruption pill under the quest tracker (only once it matters). */
@@ -35508,7 +36031,7 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
         // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
-        for (tab in 0..11) {   // v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT, v9.93: + TRADER
+        for (tab in 0..12) {
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             if ((tab == 6 && !voteActive) || tab == 7) {
@@ -35529,7 +36052,8 @@ class GameView(context: Context) : View(context) {
                 8 -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
                 9 -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
                 10 -> "CORRUPT·" + corruption992
-                else -> "TRADER"
+                11 -> "TRADER"
+                else -> "VAULT·" + vault995.size + "/" + Vault995.CAP
             }
             canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 8f), r.centerX(), r.centerY() + 9f, menuTabTextPaint)   // v9.93: 12 tabs
         }
@@ -35795,6 +36319,8 @@ class GameView(context: Context) : View(context) {
             drawCorruptionTab992(canvas)   // v9.92 corruption + cleansing
         } else if (menuTab == 11) {
             drawTraderTab993(canvas)   // v9.93 shard trader
+        } else if (menuTab == 12) {
+            drawVaultTab995(canvas)
         }
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
@@ -38397,7 +38923,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 32f
         val gap = 6f
-        val tabW = (total - gap * 11f) / 12f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS, v9.92: + CORRUPT, v9.93: + TRADER
+        val tabW = (total - gap * 12f) / 13f
         val left = p.left + 16f + tab * (tabW + gap)
         return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
     }
@@ -41894,6 +42420,12 @@ class GameView(context: Context) : View(context) {
                             traderArm993 = -1
                             return true
                         }
+                        if (menuTabRect(12).contains(x, y) && menuTab != 12) {
+                            menuTab = 12
+                            vaultScrollY995 = 0f
+                            vaultNote995 = ""
+                            return true
+                        }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {
@@ -42053,6 +42585,15 @@ class GameView(context: Context) : View(context) {
                             petDownY988 = y
                             petLastY988 = y
                             petMoved988 = false
+                        } else if (menuTab == 12) {
+                            if (continueRect().contains(x, y)) {
+                                menuOpen = false
+                                return true
+                            }
+                            vaultPointer995 = pid
+                            vaultDownY995 = y
+                            vaultLastY995 = y
+                            vaultMoved995 = false
                         }
                     } else if (action == MotionEvent.ACTION_MOVE) {
                         if (menuTab == 3 && pid == armoryPointer) {   // v8.01 shop scroll
@@ -42092,6 +42633,11 @@ class GameView(context: Context) : View(context) {
                             petLastY988 = y
                             petScrollY988 = (petScrollY988 - dy).coerceIn(0f, petMaxScroll988())
                             if (abs(y - petDownY988) > 24f) petMoved988 = true
+                        } else if (menuTab == 12 && pid == vaultPointer995) {
+                            val dy = y - vaultLastY995
+                            vaultLastY995 = y
+                            vaultScrollY995 = (vaultScrollY995 - dy).coerceIn(0f, vaultMaxScroll995(vaultRows995().size))
+                            if (abs(y - vaultDownY995) > 24f) vaultMoved995 = true
                         }
                     } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                         if (menuTab == 3 && pid == armoryPointer) {   // v8.01 shop tap
@@ -42187,6 +42733,9 @@ class GameView(context: Context) : View(context) {
                         } else if (menuTab == 9 && pid == petPointer988) {   // v9.88
                             if (!petMoved988 && action == MotionEvent.ACTION_UP) petTap988(x, y)
                             petPointer988 = -1
+                        } else if (menuTab == 12 && pid == vaultPointer995) {
+                            if (!vaultMoved995 && action == MotionEvent.ACTION_UP) vaultTap995(x, y)
+                            vaultPointer995 = -1
                         }
                     }
                     return true
@@ -42394,6 +42943,7 @@ class GameView(context: Context) : View(context) {
         // v8.20: refund spent ability points above the tier cap in older saves.
         clampSpentAbilitiesV820()
         giInit()   // v8.38 instanced gear: load or migrate
+        vaultCheck995()
     }
 
     // ---- v8.22 INVASION MODE WAVE ENGINE ----
