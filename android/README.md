@@ -1723,3 +1723,26 @@ your active quests with progress bars. Rewards claim themselves on
 completion — coins, XP, raw shards, Essence, Shard Dust and forced
 gear drops on the bigger contracts — scaled with hero level.
 Unfinished contracts expire when their day/week rolls over.
+
+## v9.88 — Pets
+26 pets, two themed to each PvM map (Bone Pup and Grave Bat in the
+Graveyard through Frost Dragon Whelp and Snow Owl in the Frost
+King's Tomb), each with painted art and a rarity (Common to
+Legendary). MENU > PETS lists them all: Common/Rare pets can be
+bought with coins, every pet can drop from monsters on its home map
+(0.5% regular, 10% boss, 30% world boss, bosses favour the rarer
+pet), and quest completions can award one (15% daily, 40% weekly).
+Duplicates convert to Essence and pet XP. The equipped pet follows
+you, earns XP from kills and levels to 20. Pet stats are 75% of
+yours — HP from your max HP, damage from your weapon/level/stats,
+defense from your AC — all scaling as you and the pet level; pets
+can be bitten, go down for 20s, and regenerate. Each pet has 5
+skills/spells auto-cast by an AI rotation (heals when you are hurt,
+area spells on packs, chains, stuns, executes, ultimates on
+bosses), unlocking at pet Lv1/5/10/15/20 with their own cooldowns.
+Other players see your pet online.
+Each pet also has its own stat profile by type — Tank, Bruiser,
+Fast, Caster, Healer, Sniper, Assassin or Guardian — trading HP,
+damage, defense, speed and cooldowns around that 75% baseline
+(tanks are tougher and weaker, snipers fragile and hard-hitting,
+fast pets cast more often), shown in MENU > PETS.

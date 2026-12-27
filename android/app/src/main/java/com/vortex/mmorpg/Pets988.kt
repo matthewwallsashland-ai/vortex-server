@@ -1,0 +1,271 @@
+package com.vortex.mmorpg
+
+import android.graphics.Color
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/**
+ * v9.88: PETS. Twenty-six companions, two themed to each PvM map.
+ * Common/rare pets can be bought in MENU > PETS; every pet can drop
+ * from monsters on its home map (bosses much more often), and quest
+ * completions can award one. The equipped pet follows, fights (or
+ * heals), earns XP from kills and levels to 20. Other players see it
+ * through the existing "ov" visual sync (key "pt").
+ */
+object Pets988 {
+    enum class Ability(val label: String, val desc: String) {
+        MELEE("Bite", "Dashes in and bites the nearest monster"),
+        RANGED("Bolt", "Fires a themed bolt from range"),
+        NOVA("Nova", "Pulses damage to every monster nearby"),
+        HEAL("Mend", "Heals you when you are hurt"),
+        SLOW("Chill", "Hits slow monsters down"),
+        BURN("Ember", "Hits set monsters burning")
+    }
+
+    data class Def(
+        val id: String,
+        val name: String,
+        val map: ArenaMap,
+        val rarity: Int,          // 0 common, 1 rare, 2 epic, 3 legendary
+        val price: Int,           // 0 = drop/quest only
+        val ability: Ability,
+        val color: Int,
+        val power: Double,
+        val speed: Float,
+        val scale: Float,
+        val desc: String
+    ) {
+        val rarityName: String get() = arrayOf("Common", "Rare", "Epic", "Legendary")[rarity]
+        val rarityColor: Int get() = arrayOf(
+            Color.rgb(0xC8, 0xD0, 0xDC), Color.rgb(0x4A, 0xC8, 0xFF),
+            Color.rgb(0xB0, 0x6B, 0xFF), Color.rgb(0xFF, 0xB0, 0x2A))[rarity]
+    }
+
+    val PETS: List<Def> = listOf(
+        Def("bone_pup", "Bone Pup", ArenaMap.GRAVEYARD, 0, 300, Ability.MELEE, Color.rgb(0xE8, 0xE4, 0xD0), 1.0, 300f, 0.92f, "A loyal undead puppy from the crypts."),
+        Def("grave_bat", "Grave Bat", ArenaMap.GRAVEYARD, 1, 900, Ability.RANGED, Color.rgb(0x9A, 0x6B, 0xFF), 1.05, 340f, 0.85f, "Carries a tiny lantern for the dead."),
+        Def("thorn_fox", "Thorn Fox", ArenaMap.DARK_FOREST, 0, 300, Ability.MELEE, Color.rgb(0x6A, 0xC8, 0x4A), 1.0, 330f, 0.92f, "Its tail is all thorns and attitude."),
+        Def("moss_owl", "Moss Owl", ArenaMap.DARK_FOREST, 1, 900, Ability.HEAL, Color.rgb(0x8A, 0xEE, 0xAA), 1.0, 290f, 0.9f, "Old forest magic mends your wounds."),
+        Def("ember_salamander", "Ember Salamander", ArenaMap.ASHEN_WASTES, 0, 350, Ability.BURN, Color.rgb(0xFF, 0x7A, 0x2A), 1.0, 290f, 0.9f, "Spits little coals that keep burning."),
+        Def("ash_jackal", "Ash Jackal", ArenaMap.ASHEN_WASTES, 1, 950, Ability.MELEE, Color.rgb(0xC8, 0xB8, 0xA8), 1.1, 350f, 0.95f, "Runs the ash fields hunting sparks."),
+        Def("frost_wolf_pup", "Frost Wolf Pup", ArenaMap.FROZEN_HOLLOW, 0, 350, Ability.SLOW, Color.rgb(0x9A, 0xE6, 0xFF), 1.0, 330f, 0.92f, "Every bite leaves frost on the wound."),
+        Def("rime_lynx", "Rime Lynx", ArenaMap.FROZEN_HOLLOW, 2, 0, Ability.RANGED, Color.rgb(0xB8, 0xEC, 0xFF), 1.2, 360f, 0.95f, "Ice crystals sing when it pounces."),
+        Def("tide_crab", "Tide Crab", ArenaMap.SUNKEN_RUINS, 0, 300, Ability.NOVA, Color.rgb(0x2A, 0xC8, 0xB8), 1.0, 260f, 0.95f, "Snaps a ring of sea-spray around itself."),
+        Def("coral_seahorse", "Coral Seahorse", ArenaMap.SUNKEN_RUINS, 1, 900, Ability.HEAL, Color.rgb(0xFF, 0x9A, 0xB8), 1.0, 280f, 0.88f, "Drowned-ruin tides knit you back together."),
+        Def("haunted_cat", "Haunted Cat", ArenaMap.HAUNTED_MANOR, 1, 950, Ability.MELEE, Color.rgb(0x8A, 0xFF, 0xC8), 1.1, 350f, 0.9f, "Nine lives, all of them spooky."),
+        Def("manor_raven", "Manor Raven", ArenaMap.HAUNTED_MANOR, 2, 0, Ability.RANGED, Color.rgb(0xB8, 0x8A, 0xFF), 1.2, 370f, 0.9f, "It stole the brass key. It keeps it."),
+        Def("shard_wolf", "Shard Wolf", ArenaMap.THE_SCAR, 2, 0, Ability.MELEE, Color.rgb(0xB0, 0x6B, 0xFF), 1.3, 360f, 1.0f, "Crystal shards grow along its spine."),
+        Def("void_kitten", "Void Kitten", ArenaMap.THE_SCAR, 3, 0, Ability.NOVA, Color.rgb(0x7A, 0x4A, 0xFF), 1.45, 340f, 0.88f, "A kitten-shaped hole in the world."),
+        Def("hull_parrot", "Hull Parrot", ArenaMap.THE_HULL, 0, 300, Ability.RANGED, Color.rgb(0xFF, 0xC8, 0x6A), 1.0, 340f, 0.88f, "Ship's parrot. Knows every swear aboard."),
+        Def("brass_beetle", "Brass Beetle", ArenaMap.THE_HULL, 1, 900, Ability.NOVA, Color.rgb(0xF2, 0xCC, 0x33), 1.1, 270f, 0.92f, "Clockwork heart, star-iron shell."),
+        Def("crystal_fox", "Crystal Fox", ArenaMap.CRYSTAL_CAVERNS, 2, 0, Ability.RANGED, Color.rgb(0xC8, 0x9A, 0xFF), 1.25, 360f, 0.95f, "Refracts cavern light into bolts."),
+        Def("geode_turtle", "Geode Turtle", ArenaMap.CRYSTAL_CAVERNS, 1, 950, Ability.HEAL, Color.rgb(0x9A, 0x7A, 0xFF), 1.05, 240f, 0.98f, "Amethyst shell, patient healing."),
+        Def("mire_frog", "Mire Frog", ArenaMap.BLOOD_MIRE, 0, 300, Ability.SLOW, Color.rgb(0x9A, 0xE6, 0x6A), 1.0, 300f, 0.9f, "Its croak makes monsters sluggish."),
+        Def("blood_bat", "Blood Bat", ArenaMap.BLOOD_MIRE, 2, 0, Ability.BURN, Color.rgb(0xFF, 0x4A, 0x5A), 1.25, 370f, 0.9f, "Crimson wings over red pools."),
+        Def("sky_griffin", "Sky Griffin Chick", ArenaMap.SKY_RUINS, 2, 0, Ability.MELEE, Color.rgb(0xFF, 0xE0, 0x8A), 1.3, 360f, 0.95f, "Half eagle, half lion, all brave."),
+        Def("cloud_serpent", "Cloud Serpent", ArenaMap.SKY_RUINS, 3, 0, Ability.RANGED, Color.rgb(0xFF, 0xF0, 0xB8), 1.45, 380f, 0.95f, "It swims through storm clouds."),
+        Def("magma_pup", "Magma Pup", ArenaMap.EMBER_DEPTHS, 1, 1000, Ability.BURN, Color.rgb(0xFF, 0x5A, 0x1A), 1.15, 310f, 0.92f, "Rock puppy with lava in its veins."),
+        Def("ember_phoenix", "Ember Phoenix Chick", ArenaMap.EMBER_DEPTHS, 3, 0, Ability.NOVA, Color.rgb(0xFF, 0x8A, 0x3A), 1.5, 350f, 0.95f, "Born again every time it sneezes."),
+        Def("frost_dragon", "Frost Dragon Whelp", ArenaMap.FROST_KINGS_TOMB, 3, 0, Ability.SLOW, Color.rgb(0xA8, 0xE4, 0xFF), 1.5, 350f, 0.98f, "The Frost King's smallest subject."),
+        Def("snow_owl", "Snow Owl", ArenaMap.FROST_KINGS_TOMB, 2, 0, Ability.HEAL, Color.rgb(0xD8, 0xF2, 0xFF), 1.2, 320f, 0.92f, "Wears a tiny crown of ice.")
+    )
+
+    fun byId(id: String): Def? = PETS.firstOrNull { it.id == id }
+    fun indexOf(id: String): Int = PETS.indexOfFirst { it.id == id }
+    fun forMap(map: ArenaMap): List<Def> = PETS.filter { it.map == map }
+
+    const val MAX_LEVEL = 20
+    fun xpNeed(level: Int): Int = 40 * max(1, level)
+
+    /** One hit from a pet: grows with hero level and pet level, rarity power on top. */
+    fun damage(def: Def, heroLevel: Int, petLevel: Int): Int =
+        max(1, ((6.0 + heroLevel * 2.2) * (1.0 + (petLevel - 1) * 0.09) * def.power).roundToInt())
+
+    fun heal(def: Def, heroLevel: Int, petLevel: Int, heroMaxHp: Int): Int =
+        max(2, (heroMaxHp * 0.04 * (1.0 + (petLevel - 1) * 0.05) * def.power).roundToInt() + heroLevel / 2)
+
+    fun cooldown(def: Def): Float = when (def.ability) {
+        Ability.MELEE -> 1.1f
+        Ability.RANGED -> 1.6f
+        Ability.NOVA -> 3.2f
+        Ability.HEAL -> 4.0f
+        Ability.SLOW -> 1.5f
+        Ability.BURN -> 1.8f
+    }
+
+    fun range(def: Def): Float = when (def.ability) {
+        Ability.MELEE, Ability.BURN -> 120f
+        Ability.NOVA -> 190f
+        Ability.HEAL -> 0f
+        else -> 380f
+    }
+
+    /** Drop roll on a kill: home-map pets, weighted toward the rarer one on bosses. */
+    fun rollDrop(map: ArenaMap, boss: Boolean, worldBoss: Boolean, rnd: Random): Def? {
+        val pool = forMap(map)
+        if (pool.isEmpty()) return null
+        val chance = when {
+            worldBoss -> 0.30f
+            boss -> 0.10f
+            else -> 0.005f
+        }
+        if (rnd.nextFloat() >= chance) return null
+        // Bosses/world bosses favour the rarer of the map's two pets.
+        return if ((boss || worldBoss) && rnd.nextFloat() < 0.65f) pool.maxByOrNull { it.rarity } else pool[rnd.nextInt(pool.size)]
+    }
+
+    /** Quest reward roll: any pet, weighted by rarity (legendaries stay rare). */
+    fun rollQuest(weekly: Boolean, rnd: Random): Def? {
+        if (rnd.nextFloat() >= if (weekly) 0.40f else 0.15f) return null
+        val weights = PETS.map { when (it.rarity) { 0 -> 40; 1 -> 24; 2 -> 10; else -> 4 } }
+        var roll = rnd.nextInt(weights.sum())
+        for (i in PETS.indices) {
+            roll -= weights[i]
+            if (roll < 0) return PETS[i]
+        }
+        return PETS[0]
+    }
+
+
+
+    // ---- stat profile by monster type: trade-offs around the 75% baseline ----
+    enum class Profile(val label: String, val hp: Double, val dmg: Double, val def: Double,
+                       val speed: Double, val cooldown: Double, val heal: Double) {
+        TANK("Tank", 1.35, 0.75, 1.25, 0.85, 1.10, 1.0),
+        BRUISER("Bruiser", 1.15, 1.05, 1.00, 0.95, 1.0, 1.0),
+        FAST("Fast", 0.80, 0.90, 0.85, 1.30, 0.78, 1.0),
+        CASTER("Caster", 0.75, 1.32, 0.80, 1.0, 0.95, 1.05),
+        HEALER("Healer", 0.90, 0.70, 0.95, 1.0, 0.90, 1.35),
+        SNIPER("Sniper", 0.70, 1.48, 0.75, 1.05, 1.28, 1.0),
+        ASSASSIN("Assassin", 0.75, 1.36, 0.82, 1.18, 0.88, 1.0),
+        GUARDIAN("Guardian", 1.25, 0.85, 1.38, 0.88, 1.05, 1.15)
+    }
+
+    private val PROFILES: Map<String, Profile> = mapOf(
+        "bone_pup" to Profile.BRUISER, "grave_bat" to Profile.CASTER,
+        "thorn_fox" to Profile.FAST, "moss_owl" to Profile.HEALER,
+        "ember_salamander" to Profile.CASTER, "ash_jackal" to Profile.FAST,
+        "frost_wolf_pup" to Profile.BRUISER, "rime_lynx" to Profile.ASSASSIN,
+        "tide_crab" to Profile.TANK, "coral_seahorse" to Profile.HEALER,
+        "haunted_cat" to Profile.ASSASSIN, "manor_raven" to Profile.SNIPER,
+        "shard_wolf" to Profile.BRUISER, "void_kitten" to Profile.CASTER,
+        "hull_parrot" to Profile.SNIPER, "brass_beetle" to Profile.TANK,
+        "crystal_fox" to Profile.CASTER, "geode_turtle" to Profile.GUARDIAN,
+        "mire_frog" to Profile.GUARDIAN, "blood_bat" to Profile.ASSASSIN,
+        "sky_griffin" to Profile.BRUISER, "cloud_serpent" to Profile.SNIPER,
+        "magma_pup" to Profile.TANK, "ember_phoenix" to Profile.CASTER,
+        "frost_dragon" to Profile.CASTER, "snow_owl" to Profile.HEALER
+    )
+
+    fun profile(def: Def): Profile = PROFILES[def.id] ?: Profile.BRUISER
+
+    // ---- stats: ~75% of the owner (Matthew), scaling with owner level/stats ----
+    const val OWNER_SHARE = 0.75
+
+    fun maxHp(def: Def, ownerMaxHp: Int, petLevel: Int): Int =
+        max(5, (ownerMaxHp * OWNER_SHARE * profile(def).hp * (1.0 + (petLevel - 1) * 0.02 + def.rarity * 0.03)).roundToInt())
+
+    /** Pet AC: 75% of the owner's AC, plus a little for pet level/rarity. */
+    fun defense(def: Def, ownerAc: Float, petLevel: Int): Float =
+        ((ownerAc * OWNER_SHARE * profile(def).def).toFloat() + petLevel * 0.15f + def.rarity * 0.5f)
+
+    /** Pet hit: 75% of the owner's estimated hit, pet level/rarity on top. */
+    fun hitDamage(def: Def, ownerPower: Int, petLevel: Int): Int =
+        max(1, (ownerPower * OWNER_SHARE * profile(def).dmg * (1.0 + (petLevel - 1) * 0.03) * def.power).roundToInt())
+
+    // ---- skills & spells: 5 per pet, auto-cast AI rotation ----
+    enum class SpellKind { BASIC, BOLT, CHAIN, NOVA, HEAL, SHIELD, SLOW, BURN, STUN, EXECUTE, ULT_NOVA, ULT_HEAL }
+
+    data class Spell(
+        val name: String,
+        val kind: SpellKind,
+        val unlockLevel: Int,
+        val cooldown: Float,
+        val power: Double
+    )
+
+    private val KIT_NAMES: Map<String, List<String>> = mapOf(
+        "bone_pup" to listOf("Bone Bite", "Grave Lunge", "Rattle Nova", "Soul Fetch", "Crypt Howl"),
+        "grave_bat" to listOf("Lantern Bolt", "Echo Screech", "Wing Gust", "Soul Drain", "Midnight Swarm"),
+        "thorn_fox" to listOf("Thorn Bite", "Bramble Dash", "Petal Storm", "Root Snare", "Forest Wrath"),
+        "moss_owl" to listOf("Moss Mend", "Spore Bolt", "Bark Ward", "Moonlit Renewal", "Elder Grove"),
+        "ember_salamander" to listOf("Coal Spit", "Ember Trail", "Ash Burst", "Magma Tongue", "Cinder Eruption"),
+        "ash_jackal" to listOf("Ash Bite", "Dust Pounce", "Ember Howl", "Charred Rend", "Ashen Hunt"),
+        "frost_wolf_pup" to listOf("Frost Bite", "Snow Dash", "Rime Howl", "Deep Freeze", "Blizzard Pack"),
+        "rime_lynx" to listOf("Ice Shard", "Crystal Pounce", "Frost Nova", "Glacier Fang", "Winter's Edge"),
+        "tide_crab" to listOf("Spray Nova", "Pearl Shot", "Tide Slam", "Coral Guard", "Maelstrom Snap"),
+        "coral_seahorse" to listOf("Tide Mend", "Bubble Bolt", "Reef Ward", "Pearl Renewal", "Ocean's Blessing"),
+        "haunted_cat" to listOf("Ghost Claw", "Phase Pounce", "Wail Nova", "Nine Lives Rend", "Manor Haunting"),
+        "manor_raven" to listOf("Shadow Peck", "Key Thief Strike", "Murder of Crows", "Omen Bolt", "Ravenstorm"),
+        "shard_wolf" to listOf("Shard Bite", "Crystal Lunge", "Shard Nova", "Void Rend", "Scar Alpha"),
+        "void_kitten" to listOf("Void Nova", "Star Pounce", "Gravity Well", "Event Horizon", "Kitten Singularity"),
+        "hull_parrot" to listOf("Squawk Bolt", "Cracker Barrage", "Rigging Dive", "Captain's Orders", "Broadside Squawk"),
+        "brass_beetle" to listOf("Steam Nova", "Rivet Shot", "Gear Grind", "Overpressure", "Engine Overdrive"),
+        "crystal_fox" to listOf("Prism Bolt", "Refraction Dash", "Crystal Nova", "Shatter Fang", "Geode Storm"),
+        "geode_turtle" to listOf("Amethyst Mend", "Crystal Bolt", "Geode Ward", "Slow Renewal", "Mountain's Patience"),
+        "mire_frog" to listOf("Bog Croak", "Mud Spit", "Swamp Nova", "Tongue Lash", "Mire Chorus"),
+        "blood_bat" to listOf("Blood Bite", "Crimson Dive", "Sanguine Nova", "Vein Rend", "Blood Moon"),
+        "sky_griffin" to listOf("Talon Strike", "Sky Dive", "Wing Buffet", "Storm Screech", "Heaven's Talons"),
+        "cloud_serpent" to listOf("Storm Bolt", "Cloud Coil", "Lightning Chain", "Tempest Bite", "Sky Leviathan"),
+        "magma_pup" to listOf("Lava Bite", "Rock Toss", "Magma Nova", "Eruption Fetch", "Volcano Pup"),
+        "ember_phoenix" to listOf("Flame Nova", "Ember Wing", "Rebirth Flare", "Solar Dive", "Phoenix Ascendant"),
+        "frost_dragon" to listOf("Frost Breath", "Ice Tail", "Glacier Nova", "Absolute Zero", "Frost King's Wrath"),
+        "snow_owl" to listOf("Snow Mend", "Frost Feather", "Ice Ward", "Aurora Renewal", "Crown of Winter")
+    )
+
+    /** Five auto-cast skills/spells; unlocks at pet Lv1/5/10/15/20. */
+    fun kit(def: Def): List<Spell> {
+        val names = KIT_NAMES[def.id] ?: listOf("Bite", "Dash", "Nova", "Rend", "Ultimate")
+        val kinds = when (def.ability) {
+            Ability.MELEE -> listOf(SpellKind.BASIC, SpellKind.CHAIN, SpellKind.NOVA, SpellKind.EXECUTE, SpellKind.ULT_NOVA)
+            Ability.RANGED -> listOf(SpellKind.BOLT, SpellKind.CHAIN, SpellKind.NOVA, SpellKind.EXECUTE, SpellKind.ULT_NOVA)
+            Ability.NOVA -> listOf(SpellKind.NOVA, SpellKind.BOLT, SpellKind.CHAIN, SpellKind.STUN, SpellKind.ULT_NOVA)
+            Ability.HEAL -> listOf(SpellKind.HEAL, SpellKind.BOLT, SpellKind.SHIELD, SpellKind.HEAL, SpellKind.ULT_HEAL)
+            Ability.SLOW -> listOf(SpellKind.SLOW, SpellKind.BOLT, SpellKind.STUN, SpellKind.NOVA, SpellKind.ULT_NOVA)
+            Ability.BURN -> listOf(SpellKind.BURN, SpellKind.BOLT, SpellKind.NOVA, SpellKind.EXECUTE, SpellKind.ULT_NOVA)
+        }
+        val unlocks = listOf(1, 5, 10, 15, 20)
+        val cds = listOf(cooldown(def), 6f, 10f, 14f, 30f)
+        val powers = listOf(1.0, 1.35, 1.6, 1.9, 3.0)
+        return names.indices.map { i -> Spell(names[i], kinds[i], unlocks[i], cds[i], powers[i]) }
+    }
+
+    fun kitText(def: Def, petLevel: Int): String =
+        kit(def).joinToString(" · ") { s ->
+            if (petLevel >= s.unlockLevel) s.name else s.name + " (Lv" + s.unlockLevel + ")"
+        }
+
+    // ---- persistence: owned "id:level:xp;..." plus equipped id ----
+    data class Owned(var level: Int = 1, var xp: Int = 0)
+
+    fun encode(owned: Map<String, Owned>): String =
+        owned.entries.joinToString(";") { it.key + ":" + it.value.level + ":" + it.value.xp }
+
+    fun decode(s: String?): MutableMap<String, Owned> {
+        val out = LinkedHashMap<String, Owned>()
+        if (s.isNullOrEmpty()) return out
+        for (e in s.split(";")) {
+            val f = e.split(":")
+            if (f.size < 3 || byId(f[0]) == null) continue
+            out[f[0]] = Owned(
+                (f[1].toIntOrNull() ?: 1).coerceIn(1, MAX_LEVEL),
+                (f[2].toIntOrNull() ?: 0).coerceAtLeast(0))
+        }
+        return out
+    }
+
+    /** Add XP; returns levels gained. */
+    fun addXp(o: Owned, amount: Int): Int {
+        if (o.level >= MAX_LEVEL) { o.xp = 0; return 0 }
+        o.xp += amount
+        var gained = 0
+        while (o.level < MAX_LEVEL && o.xp >= xpNeed(o.level)) {
+            o.xp -= xpNeed(o.level)
+            o.level++
+            gained++
+        }
+        if (o.level >= MAX_LEVEL) o.xp = 0
+        return gained
+    }
+}

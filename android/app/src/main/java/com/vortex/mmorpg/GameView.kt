@@ -3080,6 +3080,13 @@ class GameView(context: Context) : View(context) {
     private val questDone987: MutableSet<String> =
         (prefs.getString("quests_done987", null) ?: "").split(",").filter { Quests987.defById(it) != null }.toMutableSet()
     private var questCheckT987 = 0f
+    // v9.88 pets: owned (id -> level/xp) + equipped companion
+    private val petsOwned988: MutableMap<String, Pets988.Owned> = Pets988.decode(prefs.getString("pets988", null))
+    private var petEquipped988: String = prefs.getString("pet_equipped988", "") ?: ""
+    private var petX988 = 0f; private var petY988 = 0f; private var petFace988 = 1f
+    private var petHp988 = 1f; private var petDownT988 = 0f; private var petBiteCd988 = 0f
+    private val petCds988 = FloatArray(5)
+    private var petPlaced988 = false; private var petMoving988 = 0f
     private fun artifactWeaponObj970(): Shards925.Affinity? =
         if (Artifacts970.key(artifactWeapon970, false) in artifactsOwned970) Shards925.byName(artifactWeapon970) else null
     private fun artifactArmorObj970(): Shards925.Affinity? =
@@ -3771,6 +3778,11 @@ class GameView(context: Context) : View(context) {
     private var questLastY987 = 0f
     private var questMoved987 = false
     private var questAbandonArm987 = ""   // tap ABANDON twice to confirm
+    private var petScrollY988 = 0f   // v9.88 PETS tab
+    private var petPointer988 = -1
+    private var petDownY988 = 0f
+    private var petLastY988 = 0f
+    private var petMoved988 = false
     private var backpackPointer = -1
     private var backpackDownY = 0f
     private var backpackLastY = 0f
@@ -4705,6 +4717,8 @@ class GameView(context: Context) : View(context) {
             .putInt("essence976", essence976)
             .putString("quests987", Quests987.encode(questActive987))   // v9.87
             .putString("quests_done987", questDone987.joinToString(","))
+            .putString("pets988", Pets988.encode(petsOwned988))   // v9.88
+            .putString("pet_equipped988", petEquipped988)
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -14026,6 +14040,7 @@ class GameView(context: Context) : View(context) {
         spawnRing(hx, hz, def.color, 300f, 1f)
         saveGear()
         questEvent987(Quests987.Kind.WORLD_BOSS, 1)   // v9.87 Kingslayer contract
+        Pets988.rollDrop(def.map, boss = true, worldBoss = true, Random)?.let { petGrant988(it, "world boss drop") }   // v9.88
     }
 
     // ==================== v9.87 QUESTS ====================
@@ -14122,6 +14137,7 @@ class GameView(context: Context) : View(context) {
             spawnBurst(hx, hz, def.color, 30, 340f, 7f, 0.9f)
             spawnRing(hx, hz, def.color, 260f, 1f)
         }
+        Pets988.rollQuest(def.period == Quests987.Period.WEEKLY, Random)?.let { petGrant988(it, "quest reward") }   // v9.88
         sound.play("levelup", 0.9f)
         saveGear()
     }
@@ -14285,6 +14301,447 @@ class GameView(context: Context) : View(context) {
         }
         menuTabTextPaint.textSize = oldSize
         menuTabTextPaint.textAlign = oldAlign
+    }
+
+    // ==================== v9.88 PETS ====================
+    private fun petDef988(): Pets988.Def? =
+        Pets988.byId(petEquipped988)?.takeIf { it.id in petsOwned988 }
+
+    private fun petSave988() {
+        prefs.edit()
+            .putString("pets988", Pets988.encode(petsOwned988))
+            .putString("pet_equipped988", petEquipped988)
+            .apply()
+    }
+
+    /** Give a pet (drop / quest / shop). Duplicates become Essence + pet XP. */
+    private fun petGrant988(def: Pets988.Def, source: String) {
+        val owned = petsOwned988[def.id]
+        if (owned == null) {
+            petsOwned988[def.id] = Pets988.Owned()
+            if (petEquipped988.isEmpty() || petDef988() == null) {
+                petEquipped988 = def.id
+                petPlaced988 = false
+            }
+            addChat("🐾 NEW PET — " + def.name + " (" + def.rarityName + ", " + def.map.label + ", " +
+                def.ability.label + ") from " + source + "! Equip it in MENU > PETS.", def.rarityColor)
+            if (state == GameState.ARENA) {
+                floatTexts.add(FloatText(hx, hz - 150f, "🐾 " + def.name.uppercase() + "!", 2.6f, def.rarityColor, true))
+                spawnBurst(hx, hz, def.color, 30, 340f, 7f, 0.9f)
+                spawnRing(hx, hz, def.color, 240f, 1f)
+            }
+            sound.play("levelup", 0.9f)
+        } else {
+            val essence = 1 + def.rarity
+            essence976 += essence
+            val gained = Pets988.addXp(owned, 30 + def.rarity * 20)
+            addChat("🐾 Duplicate " + def.name + " — converted to +" + essence + " Essence and pet XP" +
+                (if (gained > 0) " (now Lv" + owned.level + "!)" else "") + ".", def.color)
+        }
+        petSave988()
+    }
+
+    /** Kill credit: equipped pet XP + home-map drop roll (host and guest both). */
+    private fun petKill988(c: Crawler) {
+        if (gameMode != GameMode.PVM && gameMode != GameMode.INVASION) return
+        if (c.wb978 > 0) return   // world bosses roll in wbGrant978
+        petDef988()?.let { def ->
+            val owned = petsOwned988[def.id] ?: return@let
+            val boss = isAnyBoss(c.type.name) || isBoss765(c.type)
+            val gained = Pets988.addXp(owned, if (boss) 12 else 2)
+            if (gained > 0) {
+                addChat("🐾 " + def.name + " reached Lv" + owned.level + "!", def.color)
+                Pets988.kit(def).filter { it.unlockLevel in (owned.level - gained + 1)..owned.level }
+                    .forEach { addChat("🐾 " + def.name + " learned " + it.name + " (auto-cast)!", def.color) }
+                if (state == GameState.ARENA) spawnRing(petX988, petY988, def.color, 130f, 0.8f)
+                petSave988()
+            }
+        }
+        val boss = isAnyBoss(c.type.name) || isBoss765(c.type) || isSetBoss(c.type)
+        Pets988.rollDrop(currentMap, boss, false, Random)?.let { petGrant988(it, if (boss) "boss drop" else "monster drop") }
+    }
+
+    /** Owner's estimated hit, from weapon, level and best stats; pet hits are 75% of it. */
+    private fun petOwnerPower988(): Int {
+        val w = heldWeapon()
+        val bestMod = max(max(statModR(statStr), statModR(statDex)), max(statModR(statInt), statModR(statCha)))
+        return gearDmg(w, w.dmg + max(0, bestMod)) + level * 3 + max(0, bestMod) * 3 + 4
+    }
+
+    private fun petMaxHp988(def: Pets988.Def): Int =
+        Pets988.maxHp(def, maxHp(), petsOwned988[def.id]?.level ?: 1)
+
+    private fun petTick988(dt: Float) {
+        val def = petDef988() ?: return
+        if (state != GameState.ARENA || dead || menuOpen) return
+        val owned = petsOwned988[def.id] ?: return
+        if (!petPlaced988) {
+            petX988 = hx - 70f; petY988 = hz + 40f; petPlaced988 = true
+            petHp988 = petMaxHp988(def).toFloat()
+        }
+        // Downed pet: rests, then returns at full HP beside the hero.
+        if (petDownT988 > 0f) {
+            petDownT988 -= dt
+            if (petDownT988 <= 0f) {
+                petHp988 = petMaxHp988(def).toFloat()
+                petX988 = hx - 70f; petY988 = hz + 40f
+                addChat("🐾 " + def.name + " is back on its feet!", def.color)
+                spawnRing(petX988, petY988, def.color, 140f, 0.8f)
+            }
+            return
+        }
+        petHp988 = min(petMaxHp988(def).toFloat(), petHp988 + petMaxHp988(def) * 0.015f * dt)   // slow regen
+        for (i in petCds988.indices) petCds988[i] -= dt
+        petBiteCd988 -= dt
+        // Target: nearest living monster near the hero (not in PvP/FFA).
+        var target: Crawler? = null
+        var bestD = 560f * 560f
+        var nearby = 0
+        if (gameMode == GameMode.PVM || gameMode == GameMode.INVASION) {
+            for (c in crawlers.toList()) {
+                if (c.hp <= 0 || c.hiddenT > 0f) continue
+                val d = dist2(c.x, c.y, hx, hz)
+                if (d < 300f * 300f) nearby++
+                if (d < bestD) { bestD = d; target = c }
+            }
+        }
+        val healMode = def.ability == Pets988.Ability.HEAL
+        var gx = hx - cos(facing) * 78f - sin(facing) * 46f
+        var gy = hz - sin(facing) * 78f + cos(facing) * 46f
+        if (target != null && !healMode) {
+            val want = if (def.ability == Pets988.Ability.RANGED || def.ability == Pets988.Ability.SLOW) 300f
+                else if (def.ability == Pets988.Ability.NOVA) 90f else 78f
+            val dx = petX988 - target.x; val dy = petY988 - target.y
+            val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            gx = target.x + dx / d * want
+            gy = target.y + dy / d * want
+        }
+        val dx = gx - petX988; val dy = gy - petY988
+        val dist = sqrt(dx * dx + dy * dy)
+        petMoving988 = 0f
+        if (dist > 900f) {
+            petX988 = gx; petY988 = gy
+        } else if (dist > 14f) {
+            val step = min(dist, (def.speed * Pets988.profile(def).speed).toFloat() * dt * if (dist > 320f) 1.7f else 1f)
+            petX988 += dx / dist * step
+            petY988 += dy / dist * step
+            petMoving988 = (step / max(1f, def.speed * dt)).coerceIn(0f, 1f)
+            if (abs(dx) > 4f) petFace988 = if (dx < 0f) -1f else 1f
+        }
+        val (wx, wy) = pushOutWalls(petX988, petY988, 24f)
+        petX988 = wx; petY988 = wy
+        // Monsters beside the pet sometimes bite it: roll vs pet defense (75% of owner AC).
+        if (petBiteCd988 <= 0f && target != null && dist2(target.x, target.y, petX988, petY988) < 110f * 110f) {
+            petBiteCd988 = 1.4f
+            val roll = 1 + Random.nextInt(20) + target.type.attackBonus + lvOf(target) / 5
+            if (roll >= Pets988.defense(def, armorClass(), owned.level)) {
+                val bite = max(1, mdmg(target) * 3 / 4)
+                petHp988 -= bite
+                floatTexts.add(FloatText(petX988, petY988 - 90f, "-" + bite, 0.8f, Color.rgb(0xFF, 0x6B, 0x6B), false))
+                if (petHp988 <= 0f) {
+                    petHp988 = 0f
+                    petDownT988 = 20f
+                    addChat("🐾 " + def.name + " is down! It will recover in 20s.", Color.rgb(0xFF, 0x6B, 0x6B))
+                    spawnBurst(petX988, petY988, def.color, 20, 260f, 6f, 0.8f)
+                    return
+                }
+            }
+        }
+        // ---- AI rotation: pick the best ready auto-cast skill/spell ----
+        val kit = Pets988.kit(def)
+        val heroFrac = heroHp.toFloat() / max(1, maxHp())
+        val bossTarget = target != null && (target.wb978 > 0 || isAnyBoss(target.type.name) || isBoss765(target.type))
+        fun ready(i: Int) = owned.level >= kit[i].unlockLevel && petCds988[i] <= 0f
+        var pick = -1
+        // 1) Save the hero: strongest ready heal/shield when hurt.
+        if (heroFrac < 0.60f) {
+            for (i in kit.indices.reversed()) {
+                if (ready(i) && (kit[i].kind == Pets988.SpellKind.HEAL || kit[i].kind == Pets988.SpellKind.SHIELD ||
+                        kit[i].kind == Pets988.SpellKind.ULT_HEAL)) { pick = i; break }
+            }
+        }
+        // 2) Ultimate on a boss, a pack, or a nearly-dead target.
+        if (pick < 0 && target != null && kit.size > 4 && ready(4) &&
+            (bossTarget || nearby >= 4 || target.hp < mhp(target) / 3)) pick = 4
+        // 3) Area / chain / stun when they pay off.
+        if (pick < 0 && target != null) {
+            for (i in kit.indices.reversed()) {
+                if (!ready(i)) continue
+                val good = when (kit[i].kind) {
+                    Pets988.SpellKind.NOVA -> nearby >= 3
+                    Pets988.SpellKind.CHAIN -> nearby >= 2
+                    Pets988.SpellKind.STUN -> bossTarget || nearby >= 2
+                    Pets988.SpellKind.EXECUTE -> target.hp < mhp(target) * 2 / 5
+                    else -> false
+                }
+                if (good) { pick = i; break }
+            }
+        }
+        // 4) Highest unlocked ready damaging spell, else the basic attack.
+        if (pick < 0 && target != null) {
+            for (i in kit.indices.reversed()) {
+                if (!ready(i)) continue
+                if (kit[i].kind == Pets988.SpellKind.HEAL || kit[i].kind == Pets988.SpellKind.SHIELD ||
+                    kit[i].kind == Pets988.SpellKind.ULT_HEAL) continue
+                pick = i; break
+            }
+        }
+        // 5) Heal pets top the hero up between fights.
+        if (pick < 0 && heroFrac < 0.92f) {
+            for (i in kit.indices) {
+                if (ready(i) && kit[i].kind == Pets988.SpellKind.HEAL) { pick = i; break }
+            }
+        }
+        if (pick < 0) return
+        val spell = kit[pick]
+        val isHeal = spell.kind == Pets988.SpellKind.HEAL || spell.kind == Pets988.SpellKind.SHIELD ||
+            spell.kind == Pets988.SpellKind.ULT_HEAL
+        if (!isHeal) {
+            val t = target ?: return
+            val td = sqrt(dist2(t.x, t.y, petX988, petY988))
+            val reach = when (spell.kind) {
+                Pets988.SpellKind.BASIC -> if (def.ability == Pets988.Ability.MELEE) 150f else 420f
+                Pets988.SpellKind.NOVA, Pets988.SpellKind.ULT_NOVA -> 300f
+                else -> 440f
+            }
+            if (td > reach) return
+            if (td > 130f && !hasLineOfSight(petX988, petY988, t.x, t.y)) return
+            petFace988 = if (t.x < petX988) -1f else 1f
+        }
+        petCds988[pick] = (spell.cooldown * Pets988.profile(def).cooldown).toFloat()
+        petCast988(def, owned, spell, target)
+    }
+
+    private fun petCast988(def: Pets988.Def, owned: Pets988.Owned, spell: Pets988.Spell, target: Crawler?) {
+        val base = Pets988.hitDamage(def, petOwnerPower988(), owned.level)
+        val dmg = max(1, (base * spell.power).toInt())
+        if (spell.unlockLevel >= 5) {
+            floatTexts.add(FloatText(petX988, petY988 - 118f, spell.name, 1.2f, def.color, true))
+        }
+        when (spell.kind) {
+            Pets988.SpellKind.HEAL, Pets988.SpellKind.SHIELD, Pets988.SpellKind.ULT_HEAL -> {
+                val frac = if (spell.kind == Pets988.SpellKind.ULT_HEAL) 0.28
+                    else if (spell.kind == Pets988.SpellKind.SHIELD) 0.12 else 0.08 * spell.power
+                val amount = min(max(2, (maxHp() * frac * Pets988.OWNER_SHARE * Pets988.profile(def).heal * def.power).toInt()), maxHp() - heroHp)
+                if (amount > 0) {
+                    wbRecordHeal978(amount, false)
+                    heroHp += amount
+                    spawnBurst(hx, hz - 30f, def.color, 14, 200f, 5f, 0.8f)
+                    spawnRing(hx, hz, def.color, if (spell.kind == Pets988.SpellKind.ULT_HEAL) 220f else 130f, 0.8f)
+                    floatTexts.add(FloatText(hx, hz - 100f, "+" + amount + " 🐾", 1.1f, def.color, false))
+                    sound.play("heal", 0.5f)
+                }
+                // Shield also mends the pet itself.
+                if (spell.kind == Pets988.SpellKind.SHIELD)
+                    petHp988 = min(petMaxHp988(def).toFloat(), petHp988 + petMaxHp988(def) * 0.25f)
+            }
+            Pets988.SpellKind.NOVA, Pets988.SpellKind.ULT_NOVA -> {
+                val radius = if (spell.kind == Pets988.SpellKind.ULT_NOVA) 290f else 200f
+                spawnRing(petX988, petY988, def.color, radius, 0.8f)
+                spawnBurst(petX988, petY988, def.color, 24, 340f, 6f, 0.8f)
+                for (c in crawlers.toList()) {
+                    if (c.hp > 0 && dist2(c.x, c.y, petX988, petY988) < radius * radius) {
+                        if (def.ability == Pets988.Ability.SLOW) c.slowT = max(c.slowT, 2f)
+                        if (def.ability == Pets988.Ability.BURN) petBurn988(c, dmg)
+                        damageCrawler(c, dmg, false, petX988, petY988, knockMult = 0.5f, area = true, ally = true)
+                    }
+                }
+            }
+            Pets988.SpellKind.CHAIN -> {
+                val t = target ?: return
+                val hits = crawlers.toList()
+                    .filter { it.hp > 0 && dist2(it.x, it.y, t.x, t.y) < 320f * 320f }
+                    .sortedBy { dist2(it.x, it.y, t.x, t.y) }.take(3)
+                for ((j, c) in hits.withIndex()) {
+                    spawnBurst(c.x, c.y - 24f, def.color, 10, 240f, 5f, 0.5f)
+                    damageCrawler(c, max(1, dmg * (100 - j * 25) / 100), false, petX988, petY988, knockMult = 0.3f, ally = true)
+                }
+            }
+            Pets988.SpellKind.STUN -> {
+                val t = target ?: return
+                t.stunT = max(t.stunT, 1.6f)
+                spawnRing(t.x, t.y, def.color, 110f, 0.7f)
+                damageCrawler(t, dmg, false, petX988, petY988, knockMult = 0.3f, ally = true)
+            }
+            Pets988.SpellKind.EXECUTE -> {
+                val t = target ?: return
+                val mult = if (t.hp < mhp(t) * 2 / 5) 1.6 else 1.0
+                spawnBurst(t.x, t.y - 20f, def.color, 16, 300f, 6f, 0.6f)
+                damageCrawler(t, max(1, (dmg * mult).toInt()), true, petX988, petY988, knockMult = 0.5f, ally = true)
+            }
+            Pets988.SpellKind.SLOW -> {
+                val t = target ?: return
+                t.slowT = max(t.slowT, 2.4f)
+                spawnBurst(t.x, t.y - 20f, def.color, 10, 200f, 5f, 0.6f)
+                damageCrawler(t, dmg, false, petX988, petY988, knockMult = 0.3f, ally = true)
+            }
+            Pets988.SpellKind.BURN -> {
+                val t = target ?: return
+                petBurn988(t, dmg)
+                spawnBurst(t.x, t.y - 20f, def.color, 12, 220f, 6f, 0.7f)
+                damageCrawler(t, dmg, false, petX988, petY988, knockMult = 0.3f, ally = true)
+            }
+            else -> {   // BASIC / BOLT
+                val t = target ?: return
+                spawnBurst(t.x, t.y - 20f, def.color, 9, 220f, 5f, 0.5f)
+                if (def.ability == Pets988.Ability.SLOW) t.slowT = max(t.slowT, 1.6f)
+                if (def.ability == Pets988.Ability.BURN) petBurn988(t, dmg)
+                damageCrawler(t, dmg, false, petX988, petY988, knockMult = 0.4f, ally = true)
+            }
+        }
+        sound.play("hit", 0.35f)
+    }
+
+    private fun petBurn988(t: Crawler, dmg: Int) {
+        if (t.hp <= 0) return
+        val fresh = t.poisonT <= 0f
+        t.poisonT = max(t.poisonT, 3f)
+        t.poisonDmg = max(if (fresh) 0 else t.poisonDmg, max(1, dmg / 4))
+        if (fresh) t.poisonTickT = 1f
+    }
+
+    private fun drawPetSprite988(canvas: Canvas, def: Pets988.Def, x: Float, y: Float, face: Float, moving: Float) {
+        // Ground shadow, then the painted sprite (drawn fallback if missing).
+        paint.shader = null; paint.style = Paint.Style.FILL
+        paint.color = Color.argb(90, 0, 0, 0)
+        canvas.drawOval(RectF(x - 30f, y + 16f, x + 30f, y + 34f), paint)
+        val bob = sin(time * 6f + x * 0.01f) * (2f + moving * 5f)
+        val drawn = PetSprites988.draw(canvas, def.id, x, y + bob, time, context.resources, face, def.scale, moving)
+        if (!drawn) {
+            paint.color = def.color
+            canvas.drawCircle(x, y - 18f + bob, 30f * def.scale, paint)
+            paint.color = Color.WHITE
+            canvas.drawCircle(x + face * 10f, y - 26f + bob, 6f, paint)
+            paint.color = Color.rgb(0x14, 0x12, 0x10)
+            canvas.drawCircle(x + face * 12f, y - 26f + bob, 3f, paint)
+        }
+        paint.alpha = 255
+    }
+
+    private fun drawOwnPet988(canvas: Canvas) {
+        val def = petDef988() ?: return
+        if (state != GameState.ARENA || dead || !petPlaced988 || petDownT988 > 0f) return
+        drawPetSprite988(canvas, def, petX988, petY988, petFace988, petMoving988)
+        // Pet HP bar (75% of owner HP).
+        val hpFrac988 = (petHp988 / max(1, petMaxHp988(def))).coerceIn(0f, 1f)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(170, 0x1A, 0x1A, 0x1A)
+        canvas.drawRect(petX988 - 30f, petY988 - 76f, petX988 + 30f, petY988 - 70f, paint)
+        paint.color = if (hpFrac988 > 0.33f) Color.rgb(0x4C, 0xAF, 0x50) else Color.rgb(0xE0, 0x40, 0x40)
+        canvas.drawRect(petX988 - 30f, petY988 - 76f, petX988 - 30f + 60f * hpFrac988, petY988 - 70f, paint)
+        val owned = petsOwned988[def.id] ?: return
+        val tag = def.name + " Lv" + owned.level
+        val tw = tagPaint.measureText(tag)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(130, 0, 0, 0)
+        canvas.drawRoundRect(RectF(petX988 - tw / 2f - 8f, petY988 - 104f, petX988 + tw / 2f + 8f, petY988 - 78f), 10f, 10f, paint)
+        tagPaint.color = def.rarityColor
+        canvas.drawText(tag, petX988, petY988 - 85f, tagPaint)
+    }
+
+    private fun petRowRect988(i: Int): RectF {
+        val p = statsPanelRect()
+        val top = armoryListTop() + 44f + i * armoryRowH() - petScrollY988
+        return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
+    }
+
+    private fun petMaxScroll988(): Float {
+        val contentH = Pets988.PETS.size * armoryRowH() + 44f
+        return max(0f, contentH - (armoryListBottom() - armoryListTop()) + 20f)
+    }
+
+    private fun drawPetTab988(canvas: Canvas) {
+        val w = width.toFloat()
+        val p = statsPanelRect()
+        val eq = petDef988()
+        canvas.drawText("$coins coins · Pets " + petsOwned988.size + "/" + Pets988.PETS.size +
+            (if (eq != null) " · Equipped: " + eq.name + " Lv" + (petsOwned988[eq.id]?.level ?: 1) else " · No pet equipped") +
+            " · drops on home maps, quest rewards, buy Common/Rare",
+            w / 2f, p.top + 92f, subPaint)
+        for (i in Pets988.PETS.indices) {
+            val def = Pets988.PETS[i]
+            val r = petRowRect988(i)
+            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+            val owned = petsOwned988[def.id]
+            val equipped = eq?.id == def.id
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = def.rarityColor, highlighted = equipped)
+            // Portrait (painted sprite, dimmed silhouette box if unowned).
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(if (owned != null) 70 else 35, Color.red(def.color), Color.green(def.color), Color.blue(def.color))
+            canvas.drawRoundRect(RectF(r.left + 14f, r.top + 10f, r.left + 104f, r.bottom - 10f), 14f, 14f, paint)
+            if (!PetSprites988.draw(canvas, def.id, r.left + 59f, r.bottom - 26f, time, context.resources, 1f, 0.62f, 0f, alpha = if (owned != null) 255 else 110)) {
+                paint.color = def.color
+                paint.alpha = if (owned != null) 255 else 110
+                canvas.drawCircle(r.left + 59f, r.centerY() - 4f, 26f, paint)
+                paint.alpha = 255
+            }
+            val tx = r.left + 122f
+            val btnW = 220f
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = if (owned != null) Color.WHITE else Color.argb(170, 220, 226, 240)
+            val lvText = if (owned != null) " Lv" + owned.level +
+                (if (owned.level < Pets988.MAX_LEVEL) " (" + owned.xp + "/" + Pets988.xpNeed(owned.level) + " XP)" else " MAX") else ""
+            canvas.drawText(ellipsize(shopNamePaint, def.name + lvText + "  ·  " + def.rarityName, r.width() - 122f - btnW - 24f), tx, r.top + 40f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(220, 205, 214, 232)
+            canvas.drawText(ellipsize(shopDescPaint, def.map.label + " · " + Pets988.profile(def).label + " · " + def.ability.label + ": " + def.ability.desc, r.width() - 122f - btnW - 24f), tx, r.top + 72f, shopDescPaint)
+            shopDescPaint.color = def.color
+            val petLv988 = owned?.level ?: 1
+            val statsText = "HP " + Pets988.maxHp(def, maxHp(), petLv988) +
+                " · DMG " + Pets988.hitDamage(def, petOwnerPower988(), petLv988) +
+                " · DEF " + Pets988.defense(def, armorClass(), petLv988).toInt() +
+                " (75% of you) · " + Pets988.kitText(def, petLv988)
+            canvas.drawText(ellipsize(shopDescPaint, statsText, r.width() - 122f - btnW - 24f), tx, r.top + 100f, shopDescPaint)
+            val br = RectF(r.right - btnW - 16f, r.centerY() - 30f, r.right - 16f, r.centerY() + 30f)
+            val label = when {
+                equipped -> "EQUIPPED ✓"
+                owned != null -> "EQUIP"
+                def.price > 0 -> "BUY " + def.price + "c"
+                else -> "DROP / QUEST"
+            }
+            val canBuy = owned == null && def.price > 0 && coins >= def.price
+            MenuUiArt.drawButton(canvas, br, 18f,
+                if (equipped) Color.rgb(0x2A, 0x3A, 0x2E) else if (owned != null || canBuy) MenuUiArt.GOLD_BRIGHT else Color.rgb(0x33, 0x33, 0x40),
+                if (equipped) MenuUiArt.EMERALD else if (owned != null || canBuy) Color.rgb(0xFF, 0xEE, 0xB4) else Color.argb(160, 200, 205, 220),
+                enabled = !equipped, primary = owned != null && !equipped)
+            menuTabTextPaint.color = if (owned != null && !equipped || canBuy) Color.rgb(0x14, 0x12, 0x10) else Color.WHITE
+            canvas.drawText(label, br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+        }
+    }
+
+    private fun petTap988(x: Float, y: Float) {
+        if (y < armoryListTop() || y > armoryListBottom()) return
+        for (i in Pets988.PETS.indices) {
+            val r = petRowRect988(i)
+            if (!r.contains(x, y)) continue
+            val def = Pets988.PETS[i]
+            if (def.id in petsOwned988) {
+                if (petEquipped988 != def.id) {
+                    petEquipped988 = def.id
+                    petPlaced988 = false
+                    petCds988.fill(0f); petDownT988 = 0f
+                    sound.play("click")
+                    addChat("🐾 " + def.name + " is now following you.", def.color)
+                    petSave988()
+                }
+            } else if (def.price > 0) {
+                if (coins >= def.price) {
+                    coins -= def.price
+                    petGrant988(def, "the pet shop")
+                    petEquipped988 = def.id
+                    petPlaced988 = false
+                    petSave988()
+                    saveGear()
+                } else {
+                    sound.play("error", 0.6f)
+                    addChat("🐾 " + def.name + " costs " + def.price + " coins — you have " + coins + ".", Color.rgb(0xE0, 0x60, 0x40))
+                }
+            } else {
+                sound.play("click")
+                addChat("🐾 " + def.name + " drops on " + def.map.label + " (bosses best) or from quest rewards.", def.color)
+            }
+            return
+        }
     }
 
     private fun drawWb978(canvas: Canvas, w: Float, h: Float) {
@@ -28200,7 +28657,7 @@ class GameView(context: Context) : View(context) {
             // v7.47: a corpse, Plague spreads, Soul Harvest.
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
-            if (state == GameState.ARENA) questKill987(c)   // v9.87
+            if (state == GameState.ARENA) { questKill987(c); petKill988(c) }   // v9.87, v9.88
             if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(spreeKills927) }   // v9.39: arena-only, same eligibility as guests
             sound.play("death", 0.8f)
             if (weaponKill918 && state == GameState.ARENA) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only; v9.39 arena only
@@ -29217,6 +29674,7 @@ class GameView(context: Context) : View(context) {
         bossAnnounceTick()   // v7.83 the boss shout-out and pointer, on every phone
         wbTick978(dt)   // v9.78 world boss timer / alert / kit
         questTick987(dt)   // v9.87 quest expiry + explore tracking
+        petTick988(dt)   // v9.88 companion follow / fight / heal
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
@@ -33918,6 +34376,7 @@ class GameView(context: Context) : View(context) {
         drawV747Air(canvas)
         // v7.49: friends in the same room.
         drawRemotePlayers(canvas)
+        drawOwnPet988(canvas)   // v9.88 companion
         // v7.39: lifted while leaping.
         val lift = leapLift()
         if (lift > 0f) {
@@ -34222,9 +34681,9 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
         // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
-        for (tab in 0..8) {   // v9.87: + QUESTS
+        for (tab in 0..9) {   // v9.87: + QUESTS, v9.88: + PETS
             val r = menuTabRect(tab)
-            val active = (tab < 6 || tab == 8) && menuTab == tab
+            val active = (tab < 6 || tab >= 8) && menuTab == tab
             if ((tab == 6 && !voteActive) || tab == 7) {
                 MenuUiArt.drawButton(canvas, r, 18f, Color.rgb(0x24, 0x3B, 0x5A), MenuUiArt.CYAN_ARCANE, enabled = true, primary = false)
             } else {
@@ -34240,7 +34699,8 @@ class GameView(context: Context) : View(context) {
                 5 -> "TECHNIQUES"
                 6 -> if (voteActive) "COUNCIL!" else "COUNCIL"
                 7 -> if (tradePendingFrom.isNotEmpty()) "BARTER!" else "BARTER"
-                else -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
+                8 -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
+                else -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
             }
             canvas.drawText(label, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
@@ -34500,6 +34960,8 @@ class GameView(context: Context) : View(context) {
             }
         } else if (menuTab == 8) {
             drawQuestTab987(canvas)   // v9.87 contract board
+        } else if (menuTab == 9) {
+            drawPetTab988(canvas)   // v9.88 companions
         }
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
@@ -37069,7 +37531,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 32f
         val gap = 6f
-        val tabW = (total - gap * 8f) / 9f   // v9.21: + TRADE, v9.87: + QUESTS
+        val tabW = (total - gap * 9f) / 10f   // v9.21: + TRADE, v9.87: + QUESTS, v9.88: + PETS
         val left = p.left + 16f + tab * (tabW + gap)
         return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
     }
@@ -37947,6 +38409,12 @@ class GameView(context: Context) : View(context) {
                 paint.style = Paint.Style.FILL
             }
             if (faded) canvas.saveLayerAlpha(r.dx - 220f, r.dy - 260f, r.dx + 220f, r.dy + 160f, 80, Canvas.ALL_SAVE_FLAG)
+            netOvs[r.id]?.let { ov988 ->   // v9.88 their pet, behind them
+                if (ov988.petIdx988 in Pets988.PETS.indices) {
+                    val pd988 = Pets988.PETS[ov988.petIdx988]
+                    drawPetSprite988(canvas, pd988, ov988.petX988, ov988.petY988, ov988.petFace988, 0f)
+                }
+            }
             netDrawRemoteHero(canvas, r)
             if (faded) canvas.restore()
             paint.shader = null
@@ -38542,6 +39010,10 @@ class GameView(context: Context) : View(context) {
         var mythic = false   // v7.69
         var form962 = 0      // v9.62 transformation form code (0 = human)
         var formT962 = 0f    // v9.62 seconds left (0 = kit toggle, until absent)
+        var petIdx988 = -1   // v9.88 their pet (Pets988 index, -1 = none)
+        var petLv988 = 1
+        var petX988 = 0f; var petY988 = 0f; var petFace988 = 1f
+        var petTx988 = 0f; var petTy988 = 0f
     }
     private val netOvs = HashMap<String, NetOv>()
     private var netGlowW = 0
@@ -38573,6 +39045,11 @@ class GameView(context: Context) : View(context) {
             if (fc != 0) o.put("fm", ja(fc, if (formT961 > 0f) kotlin.math.ceil(formT961).toInt() else 0))
         }
         if (state != GameState.ARENA || dead) return o
+        // v9.88: our pet [index, x, y, face, level]; older phones ignore "pt".
+        petDef988()?.let { d ->
+            o.put("pt", ja(Pets988.indexOf(d.id), petX988.toInt(), petY988.toInt(),
+                if (petFace988 < 0f) -1 else 1, petsOwned988[d.id]?.level ?: 1))
+        }
         val hj = netHvJson() ?: JSONObject()
         // v7.54: gear glow levels; v7.53 phones read keys 0-49 only and skip these.
         weaponLevel(weapon).let { if (it > 0) hj.put("50", it) }
@@ -38635,6 +39112,17 @@ class GameView(context: Context) : View(context) {
             v.form962 = (fm?.optInt(0, 0) ?: 0).coerceIn(0, 6)
             v.formT962 = (fm?.optDouble(1, 0.0) ?: 0.0).toFloat().coerceIn(0f, 60f)
             if (v.form962 == 0) v.formT962 = 0f
+        }
+        val pt988 = o.optJSONArray("pt")   // v9.88 their pet; absent = none
+        run {
+            val pt = pt988
+            v.petIdx988 = (pt?.optInt(0, -1) ?: -1).coerceIn(-1, Pets988.PETS.size - 1)
+            if (v.petIdx988 >= 0 && pt != null) {
+                v.petTx988 = pt.optInt(1).toFloat(); v.petTy988 = pt.optInt(2).toFloat()
+                v.petFace988 = if (pt.optInt(3, 1) < 0) -1f else 1f
+                v.petLv988 = pt.optInt(4, 1).coerceIn(1, Pets988.MAX_LEVEL)
+                if (v.petX988 == 0f && v.petY988 == 0f) { v.petX988 = v.petTx988; v.petY988 = v.petTy988 }
+            }
         }
         netHvRead(o.optJSONObject("h"), v.hv)
         o.optJSONObject("h").let { h ->
@@ -38714,6 +39202,11 @@ class GameView(context: Context) : View(context) {
         val show = state == GameState.ARENA
         for ((id, v) in netOvs) {
             if (v.formT962 > 0f) v.formT962 = max(0f, v.formT962 - dt)   // v9.62
+            if (v.petIdx988 >= 0) {   // v9.88 smooth their pet between ov updates
+                val k988 = min(1f, dt * 10f)
+                v.petX988 += (v.petTx988 - v.petX988) * k988
+                v.petY988 += (v.petTy988 - v.petY988) * k988
+            }
             netHvStep(v.hv, dt)
             netOvStepLists(v, dt)
             kitOvStep(v, dt)   // v7.68
@@ -40153,6 +40646,7 @@ class GameView(context: Context) : View(context) {
         sound.play("death", 0.8f)
         onV747Kill(c)
         questKill987(c)   // v9.87: guests count shared PvM kills too
+        petKill988(c)   // v9.88: guests' pets earn XP and roll drops too
         kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); if (effSp939 > 0 && effSp939 % 5 == 0) addChat("🔥 Killing spree x" + effSp939 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(effSp939)   // v9.39 host spree
         val killerMine938 = e.optString(3) == online.myId
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || killerMine938) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
@@ -40512,6 +41006,11 @@ class GameView(context: Context) : View(context) {
                             questPrune987()
                             return true
                         }
+                        if (menuTabRect(9).contains(x, y) && menuTab != 9) {   // v9.88 PETS
+                            menuTab = 9
+                            petScrollY988 = 0f
+                            return true
+                        }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {
@@ -40649,6 +41148,15 @@ class GameView(context: Context) : View(context) {
                             questDownY987 = y
                             questLastY987 = y
                             questMoved987 = false
+                        } else if (menuTab == 9) {   // v9.88 PETS
+                            if (continueRect().contains(x, y)) {
+                                menuOpen = false
+                                return true
+                            }
+                            petPointer988 = pid
+                            petDownY988 = y
+                            petLastY988 = y
+                            petMoved988 = false
                         }
                     } else if (action == MotionEvent.ACTION_MOVE) {
                         if (menuTab == 3 && pid == armoryPointer) {   // v8.01 shop scroll
@@ -40683,6 +41191,11 @@ class GameView(context: Context) : View(context) {
                             questLastY987 = y
                             questScrollY987 = (questScrollY987 - dy).coerceIn(0f, questMaxScroll987())
                             if (abs(y - questDownY987) > 24f) questMoved987 = true
+                        } else if (menuTab == 9 && pid == petPointer988) {   // v9.88
+                            val dy = y - petLastY988
+                            petLastY988 = y
+                            petScrollY988 = (petScrollY988 - dy).coerceIn(0f, petMaxScroll988())
+                            if (abs(y - petDownY988) > 24f) petMoved988 = true
                         }
                     } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                         if (menuTab == 3 && pid == armoryPointer) {   // v8.01 shop tap
@@ -40775,6 +41288,9 @@ class GameView(context: Context) : View(context) {
                         } else if (menuTab == 8 && pid == questPointer987) {   // v9.87
                             if (!questMoved987 && action == MotionEvent.ACTION_UP) questTap987(x, y)
                             questPointer987 = -1
+                        } else if (menuTab == 9 && pid == petPointer988) {   // v9.88
+                            if (!petMoved988 && action == MotionEvent.ACTION_UP) petTap988(x, y)
+                            petPointer988 = -1
                         }
                     }
                     return true
