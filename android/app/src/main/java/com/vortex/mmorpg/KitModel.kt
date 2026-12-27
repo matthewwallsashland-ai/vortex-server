@@ -37,7 +37,7 @@ object KitModel {
     fun hit(L: Int, die: Double) = (die + sm(L) + CasterModel.W_ENCH_FLAT * e(L)) * weaponMult(L)
     fun swingCd(L: Int, wcd: Double, gloveWeight: Int, atkPm: Double): Double =
         ArmorRules.attackCooldown(wcd.toFloat(), (CasterModel.W_SWIFT * e(L) + ArmorRules.glovesHaste(gloveWeight, g(L))).toFloat()).toDouble() / (1.0 + atkPm / 1000.0)
-    fun spellMult(L: Int, school: String, cls: String) = CasterRules.SPELL_DMG_BOOST * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) *   // v7.92
+    fun spellMult(L: Int, school: String, cls: String) = CasterRules.spellBoost985(L) * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) *   // v7.92
         ClassPowerRules.mult(ClassPowerRules.spellPm(cls, school))
     fun magicOver(L: Int, extraPool: Int, regenWeight: Int) =
         CasterModel.magicOver((min(20, 10 + L) + 10 + 10) / 3 + extraPool + (e(L) * (ArmorRules.cloakMagic(1, g(L)) + EnchantRules.manaWell(3))).toInt(),

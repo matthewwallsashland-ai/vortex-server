@@ -108,7 +108,7 @@ object HeroKit {
     fun mageCast(L: Int) = (3 + mmLv(L) / 4) * (2 + sm(L) + mmLv(L) / 4).toDouble()
     fun mageDps(L: Int): Double {
         val casts = min(CasterModel.FIGHT / mageCd(L), mageMagic(L) / CasterModel.MM_COST)
-        return casts * mageCast(L) * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) / CasterModel.FIGHT * CasterRules.SPELL_DMG_BOOST   // v7.92
+        return casts * mageCast(L) * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) / CasterModel.FIGHT * CasterRules.spellBoost985(L)   // v7.92
     }
 
     // Cleric heal
@@ -136,7 +136,7 @@ object HeroKit {
         val bolts = min(CasterModel.FIGHT / CasterModel.SB_CD, max(0.0, necroMagic(L) - CasterModel.RESUMMONS * CasterModel.SUMMON_COST) / CasterModel.SB_COST)
         val hit = 5.0 + nl(L) / 2 + sm(L)
         val rot = 24.0 * (1.0 + nl(L) / 6.0) / (1.0 + 20 / 6.0)
-        return bolts * (hit + rot) * CasterRules.SPELL_DMG_BOOST * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) *   // v7.92
+        return bolts * (hit + rot) * CasterRules.spellBoost985(L) * CasterRules.focusMult(g(L)) * CasterModel.heroic(L) * CasterModel.mastery(L) *   // v7.92
             ClassPowerRules.mult(ClassPowerRules.spellPm(ClassPowerRules.NECRO, "Necrotic")) / CasterModel.FIGHT
     }
 }

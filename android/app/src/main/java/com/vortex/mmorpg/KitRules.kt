@@ -535,7 +535,9 @@ object KitRules {
     // ---- level text for the menus ----
     private fun f1(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(v)
     /** v7.92: same as CasterRules.SPELL_DMG_BOOST / spellCardDmg (kept here so KitRules stays free of other files). */
-    const val SPELL_CARD_BOOST = 1.0   // v8.41: matches CasterRules.SPELL_DMG_BOOST (was 1.3)
+    // v9.85: kit cards show the Lv20 reference boost (live damage ramps by hero
+    // level in CasterRules.spellBoost985: x1.32 at Lv1 to x2.20 at Lv70+).
+    const val SPELL_CARD_BOOST = 1.70
     fun spellCardDmg(d: Int): Int = if (d <= 0) d else max(1, Math.round(d * SPELL_CARD_BOOST).toInt())
     /** v7.93: a healing spell's card number. */
     fun healCard(d: Int): Int = if (d <= 0) d else max(1, Math.round(d * HEAL_CARD_BOOST).toInt())

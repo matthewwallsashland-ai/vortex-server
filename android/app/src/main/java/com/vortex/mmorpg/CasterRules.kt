@@ -30,11 +30,24 @@ import kotlin.math.min
 object CasterRules {
     /** v7.92: damaging spells deal this much more, so casters keep up with weapon attacks after the AC drops of v7.90-7.91. */
     /** v7.92: a spell's card number, boosted like the damage it deals. */
-    fun spellCardDmg(d: Int): Int = if (d <= 0) d else max(1, Math.round(d * SPELL_DMG_BOOST).toInt())
+    fun spellCardDmg(d: Int): Int = spellCardDmg985(20, d)
     fun spellCardDmg(d: Double): Int = spellCardDmg(Math.round(d).toInt())
-    const val SPELL_DMG_BOOST = 1.0   // v8.41: was 1.3
+    /** v9.85: card number at the hero's actual level, matching dealt damage. */
+    fun spellCardDmg985(heroLv: Int, d: Int): Int = if (d <= 0) d else max(1, Math.round(d * spellBoost985(heroLv)).toInt())
+    /**
+     * v9.85 magic damage up: weapons gained mastery/combos/elemental/dual-wield/
+     * infusion/artifact systems while SPELL_DMG_BOOST sat at 1.0 (cut from 1.3 in
+     * v8.41), so spells fell way behind. Level-ramped boost instead of flat:
+     * Lv1 x1.32, Lv5 x1.40, Lv10 x1.50, Lv20 x1.70, Lv40 x1.90, cap x2.20 at Lv70+.
+     * Early game stays sane; late casters close the weapon gap.
+     */
+    fun spellBoost985(heroLv: Int): Double {
+        val l = max(1, heroLv)
+        return min(2.20, 1.30 + 0.02 * min(l, 20) + 0.01 * max(0, l - 20))
+    }
+    const val SPELL_DMG_BOOST = 1.70   // v9.85: Lv20 reference value; live damage uses spellBoost985(level)
     /** v7.93: skeletons and summons deal this much more, so the Necromancer is back near its v7.89 damage. */
-    const val SUMMON_DMG_BOOST = 1.12
+    const val SUMMON_DMG_BOOST = 1.30   // v9.85: summons are magic too
     /** v7.93: spell shields and barriers soak 30% more, like spell damage. */
     const val SHIELD_BOOST = 1.3
     /** v7.93: healing spells heal 30% more. */
@@ -176,7 +189,7 @@ object CasterModel {
     fun mageRegenPm(L: Int) = CasterRules.regenPm(List(6) { Triple(1, it == 5, g(L)) }, false)
     fun mageMagic(L: Int) = magePool(L) + FIGHT / CasterRules.regenInterval(AF20_INTERVAL.toFloat(), mageRegenPm(L))
     fun mageCasts(L: Int) = min(FIGHT / MM_CD, mageMagic(L) / MM_COST)
-    fun mageDps(L: Int) = mageCasts(L) * MM_CAST * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) / FIGHT * CasterRules.SPELL_DMG_BOOST   // v7.92
+    fun mageDps(L: Int) = mageCasts(L) * MM_CAST * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) / FIGHT * CasterRules.spellBoost985(L)   // v7.92
 
     // ---- v7.62 Cleric and Necromancer (their own kits, ClassPowerRules) ----
     /** Magic over the fight: pool + regen (no Arcane Flow off-class). */
@@ -193,7 +206,7 @@ object CasterModel {
     fun clericMeleeHit(L: Int) = (HeroLevelRules.MODEL_WEAPON + HeroLevelRules.modelStatMod(L) + W_ENCH_FLAT) *
         (1.0 + 0.05 * g(L)) * heroic(L) * mastery(L)
     fun clericMelee(L: Int) = weaponHitChance(L) * clericMeleeHit(L) / warriorCd(L)
-    fun clericCons(L: Int) = 2.0 * CONS_TICK_DMG * CONS_UPTIME * CasterRules.SPELL_DMG_BOOST * CasterRules.focusMult(g(L)) *   // v7.92
+    fun clericCons(L: Int) = 2.0 * CONS_TICK_DMG * CONS_UPTIME * CasterRules.spellBoost985(L) * CasterRules.focusMult(g(L)) *   // v7.92
         ClassPowerRules.mult(ClassPowerRules.spellPm(ClassPowerRules.CLERIC, "Radiant")) * heroic(L) * mastery(L)
     fun clericDps(L: Int) = clericMelee(L) + clericCons(L)
     fun clericPool(L: Int) = (10 + 10 + 20) / 3 + ArmorRules.cloakMagic(3, g(L)) + EnchantRules.manaWell(3)
@@ -227,7 +240,7 @@ object CasterModel {
     fun necroPool(L: Int) = (20 + 10 + 10) / 3 + 2 + ArmorRules.cloakMagic(1, g(L)) + EnchantRules.manaWell(3)
     fun necroMagic(L: Int) = magicOver(necroPool(L), mageRegenPm(L))
     fun necroBolts(L: Int) = min(FIGHT / SB_CD, max(0.0, necroMagic(L) - RESUMMONS * SUMMON_COST) / SB_COST)
-    fun necroSpell(L: Int) = necroBolts(L) * (SB_HIT + SB_ROT) * CasterRules.SPELL_DMG_BOOST * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) *   // v7.92
+    fun necroSpell(L: Int) = necroBolts(L) * (SB_HIT + SB_ROT) * CasterRules.spellBoost985(L) * CasterRules.focusMult(g(L)) * heroic(L) * mastery(L) *   // v7.92
         ClassPowerRules.mult(ClassPowerRules.spellPm(ClassPowerRules.NECRO, "Necrotic")) / FIGHT
     fun necroDps(L: Int) = necroSkel(L) + necroSpell(L)
 

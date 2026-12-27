@@ -127,9 +127,10 @@ object WorldBoss978 {
 
     fun def(id: Int): Def? = DEFS.firstOrNull { it.id == id }
 
-    /** Huge HP: base by median hero level, +85% per extra player in the room. */
+    /** Huge HP: base by median hero level, +85% per extra player in the room.
+     *  v9.85: world boss HP x1.5 (regular monsters x3, bosses x2). */
     fun maxHp(medianLv: Int, players: Int): Int {
-        val base = 14000.0 + max(1, medianLv) * 2600.0
+        val base = (14000.0 + max(1, medianLv) * 2600.0) * 1.5
         val scaled = base * (1.0 + 0.85 * max(0, players - 1))
         return scaled.toInt().coerceIn(10000, 2_000_000_000)
     }

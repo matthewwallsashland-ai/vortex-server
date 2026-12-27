@@ -6251,7 +6251,7 @@ class GameView(context: Context) : View(context) {
         d = HeroLevelRules.heroicDmg(d, level)
         d = CasterRules.scale(d, castSchool?.let { schoolMult(it) * ClassPowerRules.mult(ClassPowerRules.spellPm(heroClass?.name, it)) } ?: spellPower())
         if (setT().spellDmgPct > 0f) d = max(1, Math.round(d * (100f + setT().spellDmgPct) / 100f))   // v8.45
-        d = max(1, CasterRules.scale(d, CasterRules.SPELL_DMG_BOOST))
+        d = max(1, CasterRules.scale(d, CasterRules.spellBoost985(level)))   // v9.85
         val sw = EnchantRules.spellweavePct(ench("SPELLWEAVE"))
         if (sw > 0) d = max(1, Math.round(d * (100 + sw) / 100f))
         pvpHitPlayer(r, d, crit, HIT_SPELL, fromX, fromY, slowT = slowT, heldT = heldT, knockMult = knockMult)
@@ -8388,7 +8388,9 @@ class GameView(context: Context) : View(context) {
     private fun signedHalf(v: Float) = (if (v >= 0f) "+" else "") + fmtHalf(v)
     /** Luck crit chance: 5% + 1.5% per Luck above 10 (10 = 5% ... 20 = 20%). v8.41 */
     /** v8.41: higher of INT/CHA mod + half the lower one (was INT + CHA). */
-    private fun spellStatBonus(i: Int, c: Int): Int = max(i, c) + Math.floorDiv(min(i, c), 2)
+    // v9.85: INT/CHA count harder for magic (was max + half min, cap +7):
+    // now max + half max + half min, cap +9 at 5/5, unchanged at 0-1 early.
+    private fun spellStatBonus(i: Int, c: Int): Int = max(i, c) + Math.floorDiv(max(i, c), 2) + Math.floorDiv(min(i, c), 2)
     private fun healStatBonus942(): Int = spellStatBonus(statModR(statWis), statModR(statCha))   // v9.42 healing scales WIS + CHA
     private fun luckCritChance() = 0.05f + 0.015f * (statLuck - STAT_BASE).coerceAtLeast(0)   // v8.41: was 2.5% per point
 
@@ -8641,9 +8643,12 @@ class GameView(context: Context) : View(context) {
     /** v9.20: bosses +25% HP/damage once heroes reach Lv15, so maxed mastery still has a fight. */
     private fun bossScale920(c: Crawler): Float =
         if ((isBoss765(c.type) || isAnyBoss(c.type.name)) && highestHeroLevel() >= 15) 1.25f else 1f
+    /** v9.85: monster HP up — regular x3, bosses x2 (world bosses x1.5 in WorldBoss978). */
+    private fun hpMult985(c: Crawler): Float =
+        if (isBoss765(c.type) || isAnyBoss(c.type.name)) 2f else 3f
     private fun applyMonLevel(c: Crawler, lv: Int) {
         c.lvl = lv
-        c.hpMax = max(1, (MonsterLevelRules.hp(c.type.maxHp, c.type.level, lv) * bossScale920(c)).toInt())
+        c.hpMax = max(1, (MonsterLevelRules.hp(c.type.maxHp, c.type.level, lv) * bossScale920(c) * hpMult985(c)).toInt())
         c.hp = c.hpMax
     }
     /** Levels for undeadSpawnQ, one per entry. */
@@ -9999,7 +10004,7 @@ class GameView(context: Context) : View(context) {
         if (gameMode != GameMode.PVM) return   // v8.13
         lichKills = 0
         val c = spawnCrawler(MonsterType.LICH, lvl = MonsterLevelRules.lichLevel(highestHeroLevel()))
-        c.hpMax = BossCommon.hp(BossTier.hp(BossSpawnRules.LICH, MonsterType.LICH.maxHp, MonsterType.LICH.level, c.lvl), if (netHost()) netGuestsInArena() else 0)   // v7.66 tiers
+        c.hpMax = 2 * BossCommon.hp(BossTier.hp(BossSpawnRules.LICH, MonsterType.LICH.maxHp, MonsterType.LICH.level, c.lvl), if (netHost()) netGuestsInArena() else 0)   // v7.66 tiers
         c.hp = c.hpMax
         c.aggroed = true
         c.raiseCd = 4f
@@ -10237,7 +10242,7 @@ class GameView(context: Context) : View(context) {
         val sp = SetBoss.spawnPoint(id)
         val c = spawnCrawler(setBossType(id), sp[0], sp[1], SetBoss.level(highestHeroLevel()))
         c.x = sp[0]; c.y = sp[1]; c.spawnX = sp[0]; c.spawnY = sp[1]; c.wanderX = sp[0]; c.wanderY = sp[1]
-        c.hpMax = SetBoss.hp(id, c.lvl, if (netHost()) netGuestsInArena() else 0); c.hp = c.hpMax
+        c.hpMax = 2 * SetBoss.hp(id, c.lvl, if (netHost()) netGuestsInArena() else 0); c.hp = c.hpMax
         c.aggroed = true
         c.abilCd = 2f; c.abil2Cd = 5f; c.spell1Cd = 7f; c.spell2Cd = 3f; c.skill1Cd = 2f; c.raiseCd = 6f
         if (id == SetBoss.SERPENT) c.b79Spot = 2
@@ -11444,7 +11449,7 @@ class GameView(context: Context) : View(context) {
         }
         val c = if (gx > 0f) spawnCrawler(MonsterType.THORNMAW, gx, gy, lv) else spawnCrawler(MonsterType.THORNMAW, lvl = lv)
         if (gx > 0f) { c.x = gx; c.y = gy; c.spawnX = gx; c.spawnY = gy; c.wanderX = gx; c.wanderY = gy }
-        c.hpMax = BossCommon.hp(BossTier.hp(BossSpawnRules.THORNMAW, MonsterType.THORNMAW.maxHp, MonsterType.THORNMAW.level, c.lvl), if (netHost()) netGuestsInArena() else 0)   // v7.66 tiers
+        c.hpMax = 2 * BossCommon.hp(BossTier.hp(BossSpawnRules.THORNMAW, MonsterType.THORNMAW.maxHp, MonsterType.THORNMAW.level, c.lvl), if (netHost()) netGuestsInArena() else 0)   // v7.66 tiers
         c.hp = c.hpMax
         c.aggroed = true
         c.abilCd = 1.5f; c.abil2Cd = 3f; c.spell1Cd = 2f; c.spell2Cd = 6f; c.raiseCd = 5f
@@ -12591,7 +12596,7 @@ class GameView(context: Context) : View(context) {
         if (floatTexts.size < 60) floatTexts.add(FloatText(c.x, c.y - 120f, txt, 2f, col, true))
     }
 
-    private fun bossHpFor(c: Crawler) = max(1, (BossCommon.hp(BossTier.hp(bossTuneId(c.type.name), c.type.maxHp, c.type.level, c.lvl), if (netHost()) netGuestsInArena() else 0) * bossScale920(c)).toInt())   // v7.66 tiers; v9.20 late boss scale
+    private fun bossHpFor(c: Crawler) = max(1, (2 * BossCommon.hp(BossTier.hp(bossTuneId(c.type.name), c.type.maxHp, c.type.level, c.lvl), if (netHost()) netGuestsInArena() else 0) * bossScale920(c)).toInt())   // v7.66 tiers; v9.20 late boss scale
 
     private fun spawnColossus() {
         if (gameMode != GameMode.PVM) return   // v8.13
@@ -12652,7 +12657,7 @@ class GameView(context: Context) : View(context) {
         val c = if (px > 0f) spawnCrawler(MonsterType.SHADOW_TWIN, px, py, R.level(lv)) else spawnCrawler(MonsterType.SHADOW_TWIN, lvl = R.level(lv))
         if (px > 0f) { c.x = px; c.y = py; c.spawnX = px; c.spawnY = py; c.wanderX = px; c.wanderY = py }
         c.b65Cls = ci
-        c.hpMax = R.hpFor(ci, c.lvl, if (netHost()) netGuestsInArena() else 0); c.hp = c.hpMax   // v7.66: through BossTier.hp
+        c.hpMax = 2 * R.hpFor(ci, c.lvl, if (netHost()) netGuestsInArena() else 0); c.hp = c.hpMax   // v7.66: through BossTier.hp
         c.aggroed = true
         c.abilCd = 1.5f; c.spell1Cd = 1f; c.spell2Cd = 3f; c.skill1Cd = 5f
         spawnBurst(c.x, c.y, SHADOW_C, 30, 340f); spawnRing(c.x, c.y, SHADOW_C, 200f, 1.2f)
@@ -16640,14 +16645,14 @@ class GameView(context: Context) : View(context) {
         return when (s) {
             SpellType.MAGIC_MISSILE -> {
                 val darts = 3 + lv / 4
-                "Lv$lv: $darts darts, each " + CasterRules.spellCardDmg(2 + spellStatBonus(intMod, chaMod) + lv / 4) + " (2+INT/CHA bonus)."
+                "Lv$lv: $darts darts, each " + CasterRules.spellCardDmg985(level, 2 + spellStatBonus(intMod, chaMod) + lv / 4) + " (2+INT/CHA bonus)."
             }
             SpellType.RADIANT_MEND -> if (text.isEmpty() && lv > 0) "Lv$lv: heals " + favor(8 + 2 * lv + healStatBonus942()) + " (8+2 per level+WIS/CHA)." else text   // v7.93
-            SpellType.LIFE_DRAIN -> "Lv$lv: " + CasterRules.spellCardDmg(CasterRules.boostInt(necro(6 + spellStatBonus(intMod, chaMod) + lv / 2), CasterRules.LIFE_DRAIN_BOOST)) + " (6+INT/CHA bonus, +15%), heal half."
-            SpellType.FIREBALL -> "Lv$lv: " + CasterRules.spellCardDmg(attune(4 + spellStatBonus(intMod, chaMod) + lv, s)) + " (4+INT/CHA bonus), radius " + (200f + 5f * lv).toInt() + "."
-            SpellType.FROST_NOVA -> "Lv$lv: " + CasterRules.spellCardDmg(attune(3 + intMod + lv / 2, s)) + " (3+INT)."
-            SpellType.CHAIN_LIGHTNING -> "Lv$lv: " + CasterRules.spellCardDmg(attune(4 + spellStatBonus(intMod, chaMod) + lv / 4, s)) + " (4+INT/CHA bonus), up to " + (2 + lv / 4) + " monsters."
-            SpellType.FORCE_WALL -> if (text.isEmpty()) "Lv$lv: " + CasterRules.spellCardDmg(ForceWallRules.burn(lv)) + "/s to monsters touching it, HP " + CasterRules.shieldBoost(ForceWallRules.hp(lv)) + "." else text
+            SpellType.LIFE_DRAIN -> "Lv$lv: " + CasterRules.spellCardDmg985(level, CasterRules.boostInt(necro(6 + spellStatBonus(intMod, chaMod) + lv / 2), CasterRules.LIFE_DRAIN_BOOST)) + " (6+INT/CHA bonus, +15%), heal half."
+            SpellType.FIREBALL -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(4 + spellStatBonus(intMod, chaMod) + lv, s)) + " (4+INT/CHA bonus), radius " + (200f + 5f * lv).toInt() + "."
+            SpellType.FROST_NOVA -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(3 + intMod + lv / 2, s)) + " (3+INT)."
+            SpellType.CHAIN_LIGHTNING -> "Lv$lv: " + CasterRules.spellCardDmg985(level, attune(4 + spellStatBonus(intMod, chaMod) + lv / 4, s)) + " (4+INT/CHA bonus), up to " + (2 + lv / 4) + " monsters."
+            SpellType.FORCE_WALL -> if (text.isEmpty()) "Lv$lv: " + CasterRules.spellCardDmg985(level, ForceWallRules.burn(lv)) + "/s to monsters touching it, HP " + CasterRules.shieldBoost(ForceWallRules.hp(lv)) + "." else text
             else -> text
         }
     }
@@ -20417,15 +20422,15 @@ class GameView(context: Context) : View(context) {
 
     /** One line of what an active v7.38 spell does at a level, for the menu. */
     private fun spellLevelText(s: SpellType, lv: Int): String = when (s) {
-        SpellType.METEOR -> "Lv$lv: ${CasterRules.spellCardDmg(MeteorRules.damage(lv))}+INT/CHA bonus, radius ${MeteorRules.radius(lv).toInt()}."
-        SpellType.BLIZZARD -> "Lv$lv: ${CasterRules.spellCardDmg(BlizzardRules.tickDmg(lv))}/s and slow, ${"%.1f".format(BlizzardRules.duration(lv))}s."
-        SpellType.THUNDERSTRIKE -> "Lv$lv: ${CasterRules.spellCardDmg(ThunderRules.damage(lv))}+INT/CHA bonus, stun ${"%.1f".format(ThunderRules.stun(lv))}s."
-        SpellType.POISON_CLOUD -> "Lv$lv: ${CasterRules.spellCardDmg(PoisonCloudRules.tickDmg(lv))}/s for ${"%.1f".format(PoisonCloudRules.duration(lv))}s."
+        SpellType.METEOR -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MeteorRules.damage(lv))}+INT/CHA bonus, radius ${MeteorRules.radius(lv).toInt()}."
+        SpellType.BLIZZARD -> "Lv$lv: ${CasterRules.spellCardDmg985(level, BlizzardRules.tickDmg(lv))}/s and slow, ${"%.1f".format(BlizzardRules.duration(lv))}s."
+        SpellType.THUNDERSTRIKE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ThunderRules.damage(lv))}+INT/CHA bonus, stun ${"%.1f".format(ThunderRules.stun(lv))}s."
+        SpellType.POISON_CLOUD -> "Lv$lv: ${CasterRules.spellCardDmg985(level, PoisonCloudRules.tickDmg(lv))}/s for ${"%.1f".format(PoisonCloudRules.duration(lv))}s."
         SpellType.BLINK -> "Lv$lv: ${BlinkRules.distance(lv).toInt()} far."
         SpellType.MANA_SHIELD -> "Lv$lv: ${(min(0.95f, ManaShieldRules.absorb(lv) * CasterRules.SHIELD_BOOST.toFloat()) * 100).roundToInt()}% to Magic, ${ManaShieldRules.duration(lv).toInt()}s."
         SpellType.HASTE -> "Lv$lv: +${((HasteRules.speed(lv) - 1f) * 100).roundToInt()}% speed, ${"%.1f".format(HasteRules.duration(lv))}s."
-        SpellType.EARTHQUAKE -> "Lv$lv: ${CasterRules.spellCardDmg(EarthquakeRules.damage(lv))}+INT, down ${"%.1f".format(EarthquakeRules.stun(lv))}s."
-        SpellType.HOLY_SMITE -> "Lv$lv: ${CasterRules.spellCardDmg(SmiteRules.damage(lv))}+INT/CHA bonus, x2 vs undead."
+        SpellType.EARTHQUAKE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, EarthquakeRules.damage(lv))}+INT, down ${"%.1f".format(EarthquakeRules.stun(lv))}s."
+        SpellType.HOLY_SMITE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, SmiteRules.damage(lv))}+INT/CHA bonus, x2 vs undead."
         else -> if (s.ordinal >= SpellType.BONE_SPEAR.ordinal) v747SpellText(s, lv) else mysticSpellText(s, lv)
     }
 
@@ -24003,14 +24008,14 @@ class GameView(context: Context) : View(context) {
 
     /** One line of what a v7.43 spell does at a level, for the menu. */
     private fun mysticSpellText(s: SpellType, lv: Int): String = when (s) {
-        SpellType.BLACK_HOLE -> "Lv$lv: pull ${MysticRules.holePull(lv).toInt()}, ${CasterRules.spellCardDmg(MysticRules.holeTick(lv) * 2)}/s, implode ${CasterRules.spellCardDmg(MysticRules.holeImplode(lv))}+INT/CHA bonus, ${"%.1f".format(MysticRules.holeTime(lv))}s."
-        SpellType.ICE_LANCE -> "Lv$lv: ${CasterRules.spellCardDmg(MysticRules.lanceDmg(lv))}+INT through ${MysticRules.lancePierce(lv)}, slow ${"%.1f".format(MysticRules.lanceSlow(lv))}s."
+        SpellType.BLACK_HOLE -> "Lv$lv: pull ${MysticRules.holePull(lv).toInt()}, ${CasterRules.spellCardDmg985(level, MysticRules.holeTick(lv) * 2)}/s, implode ${CasterRules.spellCardDmg985(level, MysticRules.holeImplode(lv))}+INT/CHA bonus, ${"%.1f".format(MysticRules.holeTime(lv))}s."
+        SpellType.ICE_LANCE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MysticRules.lanceDmg(lv))}+INT through ${MysticRules.lancePierce(lv)}, slow ${"%.1f".format(MysticRules.lanceSlow(lv))}s."
         SpellType.POLYMORPH -> "Lv$lv: ${"%.1f".format(MysticRules.polyTime(lv))}s (tough ones x0.6)."
         SpellType.CHARM -> "Lv$lv: ${"%.1f".format(MysticRules.charmTime(lv))}s, +${MysticRules.charmAtk(lv)} hit, +${MysticRules.charmDmg(lv)} dmg."
         SpellType.TIME_WARP -> "Lv$lv: -${(MysticRules.warpSlow(lv) * 100).roundToInt()}% speed, radius ${MysticRules.warpRadius(lv).toInt()}, ${"%.1f".format(MysticRules.warpTime(lv))}s."
         SpellType.MIRROR_IMAGE -> "Lv$lv: ${MysticRules.imageCount(lv)} images, ${MysticRules.imageHits(lv)} hit(s) each, ${"%.1f".format(MysticRules.imageTime(lv))}s."
-        SpellType.SHADOW_BOLT -> "Lv$lv: ${CasterRules.spellCardDmg(MysticRules.shadowDmg(lv))}+INT/CHA bonus, then ${CasterRules.spellCardDmg(MysticRules.shadowRot(lv))}/s for ${"%.1f".format(MysticRules.shadowTime(lv))}s."
-        SpellType.BALL_LIGHTNING -> "Lv$lv: ${CasterRules.spellCardDmg(MysticRules.ballZap(lv) * 3)}/s near it, ${"%.1f".format(MysticRules.ballTime(lv))}s."
+        SpellType.SHADOW_BOLT -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MysticRules.shadowDmg(lv))}+INT/CHA bonus, then ${CasterRules.spellCardDmg985(level, MysticRules.shadowRot(lv))}/s for ${"%.1f".format(MysticRules.shadowTime(lv))}s."
+        SpellType.BALL_LIGHTNING -> "Lv$lv: ${CasterRules.spellCardDmg985(level, MysticRules.ballZap(lv) * 3)}/s near it, ${"%.1f".format(MysticRules.ballTime(lv))}s."
         SpellType.SPIRIT_WOLVES -> "Lv$lv: ${MysticRules.wolfCount(lv)} wolves, HP ${MysticRules.wolfHp(lv)}, AC ${MysticRules.wolfAc(lv)}, ${MysticRules.wolfDmgAt(level, lv, wolfStatBonus())} dmg, ${"%.1f".format(MysticRules.wolfTime(lv))}s."
         SpellType.ELEMENTAL_ATTUNEMENT -> "Lv$lv: +${(PassiveRules.attuneBonus(lv) * 100).roundToInt()}% Ember, Frost and Storm damage."
         else -> defenseSpellText(s, lv)
@@ -25276,30 +25281,30 @@ class GameView(context: Context) : View(context) {
 
     /** One line of what a v7.47 spell does at a level, for the menu. */
     private fun v747SpellText(s: SpellType, lv: Int): String = when (s) {
-        SpellType.BONE_SPEAR -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.spearDmg(lv))}+INT through ${NecroRules.spearPierce(lv)}."
-        SpellType.CORPSE_EXPLOSION -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.corpseDmg(lv))}+INT +${(NecroRules.corpseFrac(lv) * 100).roundToInt()}% of its max HP, radius ${NecroRules.corpseRadius(lv).toInt()}."
-        SpellType.BONE_ARMOR -> "Lv$lv: ${CasterRules.shieldBoost(NecroRules.boneShards(lv))} bones, ${CasterRules.spellCardDmg(NecroRules.shardDmg(lv))}+INT back, ${NecroRules.boneTime(lv).toInt()}s."
+        SpellType.BONE_SPEAR -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.spearDmg(lv))}+INT through ${NecroRules.spearPierce(lv)}."
+        SpellType.CORPSE_EXPLOSION -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.corpseDmg(lv))}+INT +${(NecroRules.corpseFrac(lv) * 100).roundToInt()}% of its max HP, radius ${NecroRules.corpseRadius(lv).toInt()}."
+        SpellType.BONE_ARMOR -> "Lv$lv: ${CasterRules.shieldBoost(NecroRules.boneShards(lv))} bones, ${CasterRules.spellCardDmg985(level, NecroRules.shardDmg(lv))}+INT back, ${NecroRules.boneTime(lv).toInt()}s."
         SpellType.CURSE_OF_WEAKNESS -> "Lv$lv: -${(NecroRules.weakCut(lv) * 100).roundToInt()}% damage, ${"%.1f".format(NecroRules.weakTime(lv))}s, radius ${NecroRules.weakRadius(lv).toInt()}."
         SpellType.TERROR -> "Lv$lv: flee ${"%.1f".format(NecroRules.terrorTime(lv))}s, radius ${NecroRules.terrorRadius(lv).toInt()}."
-        SpellType.DECAY_AURA -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.decayDmg(lv))}/s, radius ${NecroRules.decayRadius(lv).toInt()}, ${"%.1f".format(NecroRules.decayTime(lv))}s."
+        SpellType.DECAY_AURA -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.decayDmg(lv))}/s, radius ${NecroRules.decayRadius(lv).toInt()}, ${"%.1f".format(NecroRules.decayTime(lv))}s."
         SpellType.SOUL_HARVEST -> "Lv$lv: ${(NecroRules.harvestChance(lv) * 100).roundToInt()}% +1 Magic per kill" + (if (NecroRules.harvestHeal(lv) > 0) ", +${CasterRules.healBoost(NecroRules.harvestHeal(lv))} HP." else ".")
         SpellType.UNHOLY_FRENZY -> "Lv$lv: skeletons heal ${(NecroRules.frenzyHeal(lv) * 100).roundToInt()}%, +${NecroRules.frenzyDmg(lv)} dmg, ${"%.1f".format(NecroRules.frenzyTime(lv))}s."
-        SpellType.BONE_PRISON -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.prisonDmg(lv))}+INT, hold ${"%.1f".format(NecroRules.prisonRoot(lv))}s."
-        SpellType.DEATH_COIL -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.coilDmg(lv))}+INT, heal half."
-        SpellType.PLAGUE -> "Lv$lv: ${CasterRules.spellCardDmg(NecroRules.plagueDmg(lv))}/s for ${"%.1f".format(NecroRules.plagueTime(lv))}s, spreads to ${NecroRules.plagueSpread(lv)}."
+        SpellType.BONE_PRISON -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.prisonDmg(lv))}+INT, hold ${"%.1f".format(NecroRules.prisonRoot(lv))}s."
+        SpellType.DEATH_COIL -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.coilDmg(lv))}+INT, heal half."
+        SpellType.PLAGUE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, NecroRules.plagueDmg(lv))}/s for ${"%.1f".format(NecroRules.plagueTime(lv))}s, spreads to ${NecroRules.plagueSpread(lv)}."
         SpellType.WITHER -> "Lv$lv: +${(NecroRules.witherPct(lv) * 100).roundToInt()}% damage taken, ${"%.1f".format(NecroRules.witherTime(lv))}s."
         SpellType.DARK_MASTERY -> "Lv$lv: +${(NecroRules.masteryBonus(lv) * 100).roundToInt()}% Necrotic damage."
         SpellType.RENEW -> "Lv$lv: ${CasterRules.healBoost(ClericRules.renewTotal(lv))}+CHA over ${ClericRules.RENEW_TIME.toInt()}s."
-        SpellType.CONSECRATE -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.consDmg(lv) * 2)}/s (x2 undead), radius ${ClericRules.consRadius(lv).toInt()}, ${"%.1f".format(ClericRules.consTime(lv))}s."
+        SpellType.CONSECRATE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.consDmg(lv) * 2)}/s (x2 undead), radius ${ClericRules.consRadius(lv).toInt()}, ${"%.1f".format(ClericRules.consTime(lv))}s."
         SpellType.DIVINE_SHIELD -> "Lv$lv: no damage for ${"%.1f".format(ClericRules.divineTime(lv))}s."
         SpellType.GUARDIAN_ANGEL -> "Lv$lv: ${ClericRules.angelTime(lv).toInt()}s, a killing blow leaves ${(ClericRules.angelRestore(lv) * 100).roundToInt()}% HP."
-        SpellType.HOLY_NOVA -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.novaDmg(lv))}+CHA (x2 undead), heal ${CasterRules.healBoost(ClericRules.novaHeal(lv))}+, radius ${ClericRules.novaRadius(lv).toInt()}."
-        SpellType.SUNBEAM -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.sunDmg(lv) * 2)}/s and slow, ${"%.1f".format(ClericRules.sunTime(lv))}s."
-        SpellType.HOLY_AURA -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.auraDmg(lv))} every ${ClericRules.AURA_TICK.toInt()}s (x2 undead), radius ${ClericRules.auraRadius(lv).toInt()}."
+        SpellType.HOLY_NOVA -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.novaDmg(lv))}+CHA (x2 undead), heal ${CasterRules.healBoost(ClericRules.novaHeal(lv))}+, radius ${ClericRules.novaRadius(lv).toInt()}."
+        SpellType.SUNBEAM -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.sunDmg(lv) * 2)}/s and slow, ${"%.1f".format(ClericRules.sunTime(lv))}s."
+        SpellType.HOLY_AURA -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.auraDmg(lv))} every ${ClericRules.AURA_TICK.toInt()}s (x2 undead), radius ${ClericRules.auraRadius(lv).toInt()}."
         SpellType.DIVINE_FAVOR -> "Lv$lv: +${(ClericRules.favorBonus(lv) * 100).roundToInt()}% healing."
-        SpellType.TURN_UNDEAD -> "Lv$lv: undead flee ${"%.1f".format(ClericRules.turnTime(lv))}s, take ${CasterRules.spellCardDmg(ClericRules.turnDmg(lv))}+CHA."
-        SpellType.HAMMER_OF_JUSTICE -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.hammerDmg(lv))}+CHA, stun ${"%.1f".format(ClericRules.hammerStun(lv))}s."
-        SpellType.HALO -> "Lv$lv: ${CasterRules.spellCardDmg(ClericRules.haloDmg(lv))}+CHA (x2 undead), +${CasterRules.healBoost(ClericRules.haloHealPer(lv))} HP per hit, reach ${ClericRules.haloRange(lv).toInt()}."
+        SpellType.TURN_UNDEAD -> "Lv$lv: undead flee ${"%.1f".format(ClericRules.turnTime(lv))}s, take ${CasterRules.spellCardDmg985(level, ClericRules.turnDmg(lv))}+CHA."
+        SpellType.HAMMER_OF_JUSTICE -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.hammerDmg(lv))}+CHA, stun ${"%.1f".format(ClericRules.hammerStun(lv))}s."
+        SpellType.HALO -> "Lv$lv: ${CasterRules.spellCardDmg985(level, ClericRules.haloDmg(lv))}+CHA (x2 undead), +${CasterRules.healBoost(ClericRules.haloHealPer(lv))} HP per hit, reach ${ClericRules.haloRange(lv).toInt()}."
         SpellType.VENOM_BOLT -> "Lv$lv: " + PoisonRules.hit(lv) + "+INT now, then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
         SpellType.NOXIOUS_CLOUD -> "Lv$lv: poison " + PoisonRules.tick(lv) + " to monsters within " + PoisonRules.cloudRadius(lv).toInt() + ", then poison " + PoisonRules.tick(lv) + "/s for " + PoisonRules.TIME.toInt() + "s."
         else -> KitRules.levelText(s.name, lv)   // v7.67 new classes
@@ -27788,7 +27793,7 @@ class GameView(context: Context) : View(context) {
         if (!ally && castSchool == null && totalDmg > 0 && weapon?.ranged != true && setT().meleeDmgPct > 0f) totalDmg = max(1, Math.round(totalDmg * (100f + setT().meleeDmgPct) / 100f))   // v8.45 Vanguard melee
         // v7.61: spells take spell power (focus x school Mastery); weapon hits and skills take Martial Mastery.
         if (!ally) totalDmg = CasterRules.scale(totalDmg, castSchool?.let { schoolMult(it) * ClassPowerRules.mult(ClassPowerRules.spellPm(heroClass?.name, it)) } ?: martialMult())   // v7.62 class power
-        if (!ally && castSchool != null && totalDmg > 0) totalDmg = max(1, CasterRules.scale(totalDmg, CasterRules.SPELL_DMG_BOOST))   // v7.92: damaging spells
+        if (!ally && castSchool != null && totalDmg > 0) totalDmg = max(1, CasterRules.scale(totalDmg, CasterRules.spellBoost985(level)))   // v9.85: damaging spells, level-ramped
         if (!ally && castSchool != null && totalDmg > 0 && setT().spellDmgPct > 0f) totalDmg = max(1, Math.round(totalDmg * (100f + setT().spellDmgPct) / 100f))   // v8.45 Arcane
         if (!ally && castSchool != null && totalDmg > 0) {   // v8.10 focus enchantments
             val sw = EnchantRules.spellweavePct(ench("SPELLWEAVE"))
@@ -34359,7 +34364,7 @@ class GameView(context: Context) : View(context) {
     private fun passiveSpellText(s: SpellType, lv: Int): String = when (s) {
         SpellType.ARCANE_FLOW -> "Lv$lv: +${(PassiveRules.flowBonus(lv) * 100).roundToInt()}% Magic regen."
         SpellType.SPELL_MASTERY -> "Lv$lv: ${(PassiveRules.masteryChance(lv) * 100).roundToInt()}% spell crit."
-        SpellType.EMBER_SOUL -> "Lv$lv: ${CasterRules.spellCardDmg(PassiveRules.emberDamage(lv))} dmg/s, ${"%.1f".format(PassiveRules.emberDuration(lv))}s."
+        SpellType.EMBER_SOUL -> "Lv$lv: ${CasterRules.spellCardDmg985(level, PassiveRules.emberDamage(lv))} dmg/s, ${"%.1f".format(PassiveRules.emberDuration(lv))}s."
         SpellType.REGENERATION -> "Lv$lv: ${PassiveRules.regenHeal(level)} HP every ${"%.1f".format(PassiveRules.regenInterval(lv))}s."
         SpellType.SPIRIT_WARD -> defenseSpellText(s, lv)
         SpellType.ELEMENTAL_ATTUNEMENT -> mysticSpellText(s, lv)

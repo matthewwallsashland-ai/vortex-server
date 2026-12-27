@@ -1664,3 +1664,13 @@ replaces them. Everything runs through the existing capped pools
 (48 effects, 360 pooled sparks), signatures ride the normal visual
 sync so other players see them, and older clients simply skip the
 new effect type.
+
+
+## v9.85 — Magic damage up
+Weapons had pulled way ahead of spells (mastery, combos, elemental, dual wield,
+infusion, artifacts) while the spell damage boost sat at x1.0 since v8.41.
+Damaging spells now use a level-ramped boost: x1.32 at Lv1, x1.40 Lv5, x1.50
+Lv10, x1.70 Lv20, x1.90 Lv40, capped x2.20 at Lv70+. INT/CHA scaling is
+stronger too (spell stat bonus cap +7 -> +9 at 5/5, unchanged early), and
+summons deal x1.30 (was x1.12). Spell cards show damage at your hero level.
+Monster HP is up too: regular monsters x3, bosses x2, world bosses x1.5.
