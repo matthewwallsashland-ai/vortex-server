@@ -1877,3 +1877,20 @@ tomb beetle's roll, Great Witch/Necromancer/Lich King/Shadow Twin
 kiting, Storm Wyrm and Sky Tyrant orbits, and the polymorph chicken.
 Rooted/stationary bosses (Thornmaw, Spectral Serpent, Void Horror)
 stay rooted. Player and pet speed are unchanged.
+
+## v9.98 — UI overhaul: two-row menu, quest/corruption/vault tabs
+The quest tracker bubble and corruption pill are gone from the HUD
+(quests and Corruption live in the menu now; the corruption aura on
+the hero stays). The 13 menu tabs move into two roomy rows (7 + 6)
+with full labels, per-tab accent colours, glyphs and accent
+underlines, and all menu content shifts down to fit. The QUESTS tab
+is now a gilded quest board: banner, three big contract cards with
+kind medallions (kill / shard / coin / explore / boss / world boss),
+reward lines, glossy progress bars with counts and reroll buttons.
+The CORRUPT tab is a violet shrine: banner with stage and balances,
+a 20-segment corruption meter with threshold notches, stat chips
+(damage / healing / prices / speed / lifesteal / the hunt), the four
+warping traits as 2x2 cards showing ACTIVE or how far to go, and the
+four cleansing actions in one row. The VAULT tab gets a gilded
+banner with a capacity bar, big DEPOSIT / WITHDRAW pills, accented
+kind filters, kind medallions on every row and a proper empty state.

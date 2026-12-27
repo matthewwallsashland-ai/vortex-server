@@ -6868,7 +6868,7 @@ class GameView(context: Context) : View(context) {
     private var pb847Cat = PotionAlchemyRules.ALL
     private var pb847MixMode = false
     private val pb847MixSel = ArrayList<String>()
-    private fun pb847BeltTop() = statsPanelRect().top + 160f
+    private fun pb847BeltTop() = statsPanelRect().top + 210f
     private fun pb847BeltH() = 104f
     private fun pb847ActTop() = pb847BeltTop() + pb847BeltH() + 6f
     private fun pb847ActH() = 46f
@@ -7144,7 +7144,7 @@ class GameView(context: Context) : View(context) {
     private fun enchSay851(m: String) { enchNote851 = m; enchNoteT851 = 3f }
     private fun enchGroups851() = EnchantTabRules.groups(enchScrolls, enchFilter851, enchSort851)
 
-    private fun enchActTop851() = statsPanelRect().top + 160f
+    private fun enchActTop851() = statsPanelRect().top + 210f
     private fun enchActH851() = 48f
     private fun enchFilTop851() = enchActTop851() + enchActH851() + 6f
     private fun enchFilH851() = 40f
@@ -7560,7 +7560,7 @@ class GameView(context: Context) : View(context) {
         drawRuneStone(canvas, cx, cy, size, r.kind.color, r.tier.ordinal, r.kind.ordinal, r.tier.color)
 
     // layout
-    private fun runeSockTop852() = statsPanelRect().top + 158f
+    private fun runeSockTop852() = statsPanelRect().top + 208f
     private fun runeSockH852() = 118f
     private fun runeActTop852() = runeSockTop852() + runeSockH852() + 6f
     private fun runeActH852() = 44f
@@ -14565,71 +14565,169 @@ class GameView(context: Context) : View(context) {
         questSave987()
     }
 
+
+    // ==================== v9.98 UI overhaul helpers ====================
+    /** Themed banner at the top of an overhauled tab: medallion glyph,
+     *  big title, subtitle, accent rim and drifting sparkles. */
+    private fun ui998Header(canvas: Canvas, title: String, sub: String, accent: Int, glyph: String) {
+        val p = statsPanelRect()
+        val r = RectF(p.left + 24f, p.top + 128f, p.right - 24f, p.top + 196f)
+        MenuUiArt.drawPanel(canvas, r, 20f, borderColor = accent, ornate = false)
+        paint.style = Paint.Style.FILL
+        paint.color = accent
+        paint.alpha = 46
+        canvas.drawRoundRect(RectF(r.left, r.top, r.left + r.width() * 0.42f, r.bottom), 20f, 20f, paint)
+        paint.alpha = 255
+        // Sparkles (deterministic drift).
+        for (i in 0 until 14) {
+            val fx = r.left + 30f + ((i * 173.3f + time * (14f + i % 4 * 6f)) % max(60f, r.width() - 60f))
+            val fy = r.top + 12f + (i * 29.7f) % (r.height() - 24f)
+            paint.color = accent
+            paint.alpha = 90 + (i * 37) % 120
+            canvas.drawCircle(fx, fy, if (i % 4 == 0) 3.2f else 2f, paint)
+        }
+        paint.alpha = 255
+        // Medallion.
+        val cx = r.left + 52f; val cy = r.centerY()
+        paint.color = Color.argb(70, Color.red(accent), Color.green(accent), Color.blue(accent))
+        canvas.drawCircle(cx, cy, 34f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = accent
+        canvas.drawCircle(cx, cy, 30f, paint)
+        paint.style = Paint.Style.FILL
+        val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 34f; menuTabTextPaint.color = Color.WHITE
+        canvas.drawText(glyph, cx, cy + 12f, menuTabTextPaint)
+        menuTabTextPaint.textAlign = Paint.Align.LEFT
+        menuTabTextPaint.textSize = 36f; menuTabTextPaint.color = Color.WHITE
+        canvas.drawText(ellipsize(menuTabTextPaint, title, r.width() - 130f), r.left + 104f, r.top + 42f, menuTabTextPaint)
+        menuTabTextPaint.textSize = 22f
+        menuTabTextPaint.color = Color.argb(220, 214, 222, 240)
+        canvas.drawText(ellipsize(menuTabTextPaint, sub, r.width() - 130f), r.left + 104f, r.top + 72f, menuTabTextPaint)
+        menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
+    }
+
+    /** Small stat chip: tiny label over a bold value, accent rim. */
+    private fun ui998Chip(canvas: Canvas, r: RectF, label: String, value: String, accent: Int) {
+        MenuUiArt.drawButton(canvas, r, 14f, Color.rgb(0x18, 0x1E, 0x32), accent, enabled = true, primary = false)
+        val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 17f
+        menuTabTextPaint.color = Color.argb(200, 200, 210, 232)
+        canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 16f), r.centerX(), r.top + 22f, menuTabTextPaint)
+        menuTabTextPaint.textSize = 26f; menuTabTextPaint.color = Color.WHITE
+        canvas.drawText(ellipsize(menuTabTextPaint, value, r.width() - 16f), r.centerX(), r.top + 52f, menuTabTextPaint)
+        menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
+    }
+
+    /** Glossy progress bar with end cap glow. */
+    private fun ui998Bar(canvas: Canvas, r: RectF, frac: Float, color: Int) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(190, 0x08, 0x0A, 0x14)
+        canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, paint)
+        val f = frac.coerceIn(0f, 1f)
+        if (f > 0f) {
+            val fw = max(r.height(), r.width() * f)
+            paint.color = color
+            canvas.drawRoundRect(RectF(r.left, r.top, r.left + fw, r.bottom), r.height() / 2f, r.height() / 2f, paint)
+            paint.color = Color.argb(110, 255, 255, 255)
+            canvas.drawRoundRect(RectF(r.left + 3f, r.top + 2f, r.left + fw - 3f, r.top + r.height() * 0.42f),
+                r.height() / 4f, r.height() / 4f, paint)
+            paint.color = Color.argb(160, 255, 255, 255)
+            canvas.drawCircle(r.left + fw - r.height() / 2f, r.centerY(), r.height() * 0.30f, paint)
+        }
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.6f
+        paint.color = Color.argb(150, Color.red(color), Color.green(color), Color.blue(color))
+        canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, paint)
+        paint.style = Paint.Style.FILL
+    }
+
     private fun questRowRect987(i: Int): RectF {
         val p = statsPanelRect()
-        val top = armoryListTop() + 44f + i * armoryRowH() - questScrollY987
-        return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
+        val top = p.top + 208f + i * 158f - questScrollY987
+        return RectF(p.left + 24f, top, p.right - 24f, top + 146f)
     }
 
     private fun questMaxScroll987(): Float {
-        val contentH = Quests987.SLOTS * armoryRowH() + 44f
-        return max(0f, contentH - (armoryListBottom() - armoryListTop()) + 20f)
+        val contentH = 208f + Quests987.SLOTS * 158f
+        return max(0f, contentH - (armoryListBottom() - statsPanelRect().top) + 20f)
     }
 
+    /** v9.98 quest board: gilded banner, three big contract cards with
+     *  kind medallions, reward lines and glossy progress. */
     private fun drawQuestTab987(canvas: Canvas) {
         questPrune987()
-        val w = width.toFloat()
         val p = statsPanelRect()
-        canvas.drawText("3 endless quest slots · finish or abandon one and a new random quest takes its place",
-            w / 2f, p.top + 92f, subPaint)
+        ui998Header(canvas, "QUEST BOARD",
+            "Three endless contracts — finish or abandon one and a new random quest takes its place",
+            Color.rgb(0xFF, 0xD7, 0x6A), "📜")
         val slots = questActive987.mapNotNull { a -> Quests987.defById(a.id)?.let { it to a } }
         for (i in slots.indices) {
             val (def, active) = slots[i]
             val r = questRowRect987(i)
-            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
-            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = def.color, highlighted = true)
-            // scroll glyph
+            if (r.bottom < p.top + 200f || r.top > armoryListBottom()) continue
+            MenuUiArt.drawRowCard(canvas, r, 20f, accentColor = def.color, highlighted = true)
+            // Warm parchment wash + kind medallion.
             paint.style = Paint.Style.FILL
-            paint.color = def.color
+            paint.color = def.color; paint.alpha = 30
+            canvas.drawRoundRect(RectF(r.left, r.top, r.left + r.width() * 0.5f, r.bottom), 20f, 20f, paint)
             paint.alpha = 255
-            canvas.drawRoundRect(RectF(r.left + 26f, r.top + 24f, r.left + 66f, r.bottom - 24f), 8f, 8f, paint)
-            paint.color = Color.argb(200, 0x14, 0x12, 0x10)
-            canvas.drawRect(r.left + 34f, r.top + 40f, r.left + 58f, r.top + 46f, paint)
-            canvas.drawRect(r.left + 34f, r.top + 56f, r.left + 58f, r.top + 62f, paint)
-            canvas.drawRect(r.left + 34f, r.top + 72f, r.left + 50f, r.top + 78f, paint)
-            paint.alpha = 255
-            val tx = r.left + 88f
-            val btnW = 210f
+            val glyph = when (def.kind) {
+                Quests987.Kind.KILL -> "⚔"
+                Quests987.Kind.COLLECT_SHARD -> "◆"
+                Quests987.Kind.COLLECT_COIN -> "●"
+                Quests987.Kind.EXPLORE -> "🧭"
+                Quests987.Kind.BOSS -> "👑"
+                Quests987.Kind.WORLD_BOSS -> "☠"
+            }
+            val cx = r.left + 58f; val cy = r.centerY() - 8f
+            paint.color = Color.argb(80, Color.red(def.color), Color.green(def.color), Color.blue(def.color))
+            canvas.drawCircle(cx, cy, 42f, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = def.color
+            canvas.drawCircle(cx, cy, 38f, paint)
+            paint.style = Paint.Style.FILL
+            val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
+            menuTabTextPaint.textAlign = Paint.Align.CENTER
+            menuTabTextPaint.textSize = 38f; menuTabTextPaint.color = Color.WHITE
+            canvas.drawText(glyph, cx, cy + 13f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 18f; menuTabTextPaint.color = def.color
+            canvas.drawText("SLOT " + (i + 1), cx, r.bottom - 14f, menuTabTextPaint)
+            menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
+            val tx = r.left + 124f
+            val btnW = 220f
+            val textW = r.width() - 124f - btnW - 36f
             shopNamePaint.textAlign = Paint.Align.LEFT
             shopNamePaint.color = Color.WHITE
-            val tag = "SLOT " + (i + 1) + if (def.period == Quests987.Period.RANDOM) " · RANDOM" else " · " + def.period.name
-            canvas.drawText(ellipsize(shopNamePaint, def.title + "  ·  " + tag, r.width() - 88f - btnW - 24f), tx, r.top + 40f, shopNamePaint)
+            val tag = if (def.big) " · ★ BIG CONTRACT" else if (def.period == Quests987.Period.RANDOM) " · RANDOM" else " · " + def.period.name
+            canvas.drawText(ellipsize(shopNamePaint, def.title + tag, textW), tx, r.top + 44f, shopNamePaint)
             shopDescPaint.textAlign = Paint.Align.LEFT
-            shopDescPaint.color = Color.argb(220, 205, 214, 232)
-            val prog = "  (" + active.progress + "/" + def.target + ")"
-            canvas.drawText(ellipsize(shopDescPaint, def.objective + prog, r.width() - 88f - btnW - 24f), tx, r.top + 72f, shopDescPaint)
+            shopDescPaint.color = Color.argb(230, 214, 222, 240)
+            canvas.drawText(ellipsize(shopDescPaint, def.objective, textW), tx, r.top + 80f, shopDescPaint)
             shopDescPaint.color = Color.rgb(0xF2, 0xCC, 0x33)
-            canvas.drawText(ellipsize(shopDescPaint, "Reward: " + Quests987.rewardText(def, level), r.width() - 88f - btnW - 24f), tx, r.top + 100f, shopDescPaint)
-            // progress bar (every slot is always tracked)
-            val bw = r.width() - 88f - btnW - 40f
-            paint.color = Color.argb(160, 0x10, 0x0A, 0x18)
-            canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw, r.bottom - 5f), 3f, 3f, paint)
-            paint.color = def.color
+            canvas.drawText(ellipsize(shopDescPaint, "🎁 " + Quests987.rewardText(def, level), textW), tx, r.top + 112f, shopDescPaint)
+            // Progress bar + count.
             val frac = (active.progress.toFloat() / def.target.coerceAtLeast(1)).coerceIn(0f, 1f)
-            if (frac > 0f) canvas.drawRoundRect(RectF(tx, r.bottom - 12f, tx + bw * frac, r.bottom - 5f), 3f, 3f, paint)
-            // abandon = reroll this slot (tap twice to confirm)
-            val br = RectF(r.right - btnW - 16f, r.centerY() - 30f, r.right - 16f, r.centerY() + 30f)
-            val label = if (questAbandonArm987 == def.id) "SURE?" else "ABANDON"
+            ui998Bar(canvas, RectF(tx, r.bottom - 24f, tx + textW - 130f, r.bottom - 10f), frac, def.color)
+            menuTabTextPaint.textAlign = Paint.Align.RIGHT
+            menuTabTextPaint.textSize = 22f; menuTabTextPaint.color = def.color
+            canvas.drawText(active.progress.toString() + " / " + def.target, tx + textW, r.bottom - 8f, menuTabTextPaint)
+            menuTabTextPaint.textAlign = Paint.Align.CENTER
+            menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
+            // Abandon = reroll (tap twice).
+            val br = RectF(r.right - btnW - 16f, r.centerY() - 34f, r.right - 16f, r.centerY() + 34f)
+            val armed = questAbandonArm987 == def.id
             MenuUiArt.drawButton(canvas, br, 18f,
-                Color.rgb(0x58, 0x2B, 0x2E), MenuUiArt.CRIMSON,
-                enabled = true, primary = false)
-            menuTabTextPaint.color = Color.WHITE
-            canvas.drawText(label, br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+                if (armed) Color.rgb(0x7A, 0x1E, 0x2A) else Color.rgb(0x58, 0x2B, 0x2E),
+                if (armed) Color.rgb(0xFF, 0x60, 0x80) else MenuUiArt.CRIMSON,
+                enabled = true, primary = armed)
+            menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = Color.WHITE
+            canvas.drawText(if (armed) "REROLL?" else "↻ ABANDON", br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+            menuTabTextPaint.textSize = oldSize
         }
     }
 
     private fun questTap987(x: Float, y: Float) {
-        if (y < armoryListTop() || y > armoryListBottom()) return
+        if (y < statsPanelRect().top + 200f || y > armoryListBottom()) return
         val slots = questActive987.mapNotNull { a -> Quests987.defById(a.id) }
         for (i in slots.indices) {
             val r = questRowRect987(i)
@@ -14637,47 +14735,6 @@ class GameView(context: Context) : View(context) {
             questAbandon987(slots[i])   // slots are always active; tap = abandon/reroll
             return
         }
-    }
-
-    /** HUD tracker: top-right under the vitals plate, all 3 quest slots. */
-    private fun drawQuestTracker987(canvas: Canvas, w: Float, h: Float) {
-        if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
-        val rows = questActive987
-        val bw = 330f
-        val left = w - bw - 24f
-        val top = 206f
-        val rowH = 30f
-        val bh = 34f + rows.size * rowH + 8f
-        paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(165, 0x10, 0x0A, 0x18)
-        canvas.drawRoundRect(RectF(left, top, left + bw, top + bh), 14f, 14f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = Color.argb(170, 0xF2, 0xCC, 0x33)
-        canvas.drawRoundRect(RectF(left, top, left + bw, top + bh), 14f, 14f, paint)
-        paint.style = Paint.Style.FILL
-        val oldSize = menuTabTextPaint.textSize
-        val oldAlign = menuTabTextPaint.textAlign
-        menuTabTextPaint.textSize = 19f
-        menuTabTextPaint.textAlign = Paint.Align.LEFT
-        menuTabTextPaint.color = Color.rgb(0xF2, 0xCC, 0x33)
-        canvas.drawText("📜 QUESTS", left + 14f, top + 24f, menuTabTextPaint)
-        var y = top + 34f
-        for (a in rows) {
-            val def = Quests987.defById(a.id) ?: continue
-            y += rowH
-            menuTabTextPaint.color = def.color
-            val txt = def.title + "  " + a.progress + "/" + def.target
-            canvas.drawText(ellipsize(menuTabTextPaint, txt, bw - 28f), left + 14f, y - 6f, menuTabTextPaint)
-            paint.color = Color.argb(160, 0x10, 0x0A, 0x18)
-            canvas.drawRoundRect(RectF(left + 14f, y - 2f, left + bw - 14f, y + 3f), 2f, 2f, paint)
-            paint.color = def.color
-            val frac = (a.progress.toFloat() / def.target.coerceAtLeast(1)).coerceIn(0f, 1f)
-            if (frac > 0f) canvas.drawRoundRect(RectF(left + 14f, y - 2f, left + 14f + (bw - 28f) * frac, y + 3f), 2f, 2f, paint)
-        }
-        menuTabTextPaint.textSize = oldSize
-        menuTabTextPaint.textAlign = oldAlign
     }
 
     // ==================== v9.88 PETS ====================
@@ -15091,106 +15148,139 @@ class GameView(context: Context) : View(context) {
 
 
     // ==================== v9.92 CORRUPTION menu / HUD / aura ====================
+    /** v9.98: four cleansing buttons in one row along the bottom. */
     private fun corruptBtnRect992(i: Int): RectF {
         val p = statsPanelRect()
-        val bw = (p.width() - 48f - 24f) / 2f
-        val left = p.left + 24f + (i % 2) * (bw + 24f)
-        val top = p.bottom - 300f + (i / 2) * 84f
-        return RectF(left, top, left + bw, top + 68f)
+        val gap = 14f
+        val bw = (p.width() - 48f - gap * 3f) / 4f
+        val left = p.left + 24f + i * (bw + gap)
+        return RectF(left, p.bottom - 162f, left + bw, p.bottom - 94f)
     }
 
     private fun corruptDestroyPick992(): Shards925.Affinity? =
         Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }.maxByOrNull { shardCount925(it.name) }
 
+    /** v9.98 corruption shrine: violet banner, 20-segment meter, stat
+     *  chips, warping-trait cards and a cleansing row. */
     private fun drawCorruptionTab992(canvas: Canvas) {
-        val w = width.toFloat()
         val p = statsPanelRect()
         val col = Corruption992.color(corruption992)
-        canvas.drawText("$coins coins · $essence976 Essence · raw shards carried " + corruptTotalShards992() +
-            " · Lantern Draughts x" + lanternDraught992, w / 2f, p.top + 92f, subPaint)
-        // Big meter.
-        val mx = p.left + 60f; val mw = p.width() - 120f; val my = p.top + 130f
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(200, 0x14, 0x0A, 0x20)
-        canvas.drawRoundRect(RectF(mx, my, mx + mw, my + 52f), 16f, 16f, paint)
-        paint.color = col
-        val frac = corruption992 / Corruption992.MAX.toFloat()
-        if (frac > 0f) canvas.drawRoundRect(RectF(mx, my, mx + mw * frac, my + 52f), 16f, 16f, paint)
-        paint.color = Color.argb(220, 255, 255, 255)
-        for (t in listOf(5, 10, 15)) {
-            val tx = mx + mw * t / 20f
-            canvas.drawRect(tx - 2f, my, tx + 2f, my + 52f, paint)
+        ui998Header(canvas,
+            "☠ CORRUPTION " + corruption992 + "/20 — " + Corruption992.stageName(corruption992).uppercase(),
+            "$coins coins · $essence976 Essence · raw shards carried " + corruptTotalShards992() +
+                " · Lantern Draughts x" + lanternDraught992 +
+                " · gathering shards raises it, hoarding 10+ whispers",
+            col, "☠")
+        // Segmented meter: 20 cells, threshold notches at 5/10/15.
+        val mx = p.left + 24f; val mw = p.width() - 48f; val my = p.top + 208f
+        val cellGap = 4f
+        val cellW = (mw - cellGap * 19f) / 20f
+        for (i in 0 until 20) {
+            val cx0 = mx + i * (cellW + cellGap)
+            val lit = i < corruption992
+            paint.style = Paint.Style.FILL
+            paint.color = if (lit) Corruption992.color(i + 1) else Color.argb(120, 0x2A, 0x24, 0x3E)
+            if (lit && i == corruption992 - 1) paint.alpha = 190 + (66 * (0.5f + 0.5f * sin(time * 4f))).toInt()
+            canvas.drawRoundRect(RectF(cx0, my, cx0 + cellW, my + 44f), 8f, 8f, paint)
+            paint.alpha = 255
+            if (lit) {
+                paint.color = Color.argb(90, 255, 255, 255)
+                canvas.drawRoundRect(RectF(cx0 + 3f, my + 3f, cx0 + cellW - 3f, my + 16f), 6f, 6f, paint)
+            }
+            if ((i + 1) % 5 == 0 && i < 19) {
+                paint.color = Color.argb(220, 255, 255, 255)
+                canvas.drawRect(cx0 + cellW + cellGap / 2f - 1.5f, my - 6f, cx0 + cellW + cellGap / 2f + 1.5f, my + 50f, paint)
+            }
         }
-        val oldSize = menuTabTextPaint.textSize
-        val oldAlign = menuTabTextPaint.textAlign
-        menuTabTextPaint.textAlign = Paint.Align.CENTER
-        menuTabTextPaint.textSize = 30f
-        menuTabTextPaint.color = Color.WHITE
-        canvas.drawText("☠ CORRUPTION " + corruption992 + "/20 — " + Corruption992.stageName(corruption992).uppercase(),
-            w / 2f, my + 37f, menuTabTextPaint)
-        // What it does now, and the traits.
-        var y = my + 96f
-        menuTabTextPaint.textAlign = Paint.Align.LEFT
-        menuTabTextPaint.textSize = 25f
-        menuTabTextPaint.color = Color.argb(230, 235, 230, 245)
-        val now = "Now: damage x" + Corruption992.dmgMult(corruption992) +
-            " · healing x" + Corruption992.healMult(corruption992) +
-            " · prices x" + Corruption992.priceMult(corruption992) +
-            (if (Corruption992.leechFrac(corruption992) > 0.0) " · lifesteal " + (Corruption992.leechFrac(corruption992) * 100).toInt() + "%" else "") +
-            (if (Corruption992.huntEvery(corruption992) > 0f) " · THE HOLLOW KING HUNTS YOU" else "")
-        canvas.drawText(ellipsize(menuTabTextPaint, now, p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
-        y += 36f
-        menuTabTextPaint.color = Color.argb(200, 205, 200, 225)
-        canvas.drawText(ellipsize(menuTabTextPaint,
-            "Gathering raw shards raises it (boss shards worse, hoarding 10+ whispers every minute). Infusing may nudge it; forging artifacts marks you.",
-            p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
-        y += 44f
-        for (tr in Corruption992.TRAITS) {
+        // Stat chips.
+        val chips = listOf(
+            "DAMAGE" to "x" + Corruption992.dmgMult(corruption992),
+            "HEALING" to "x" + Corruption992.healMult(corruption992),
+            "PRICES" to "x" + Corruption992.priceMult(corruption992),
+            "SPEED" to "x" + Corruption992.speedMult(corruption992),
+            "LIFESTEAL" to (Corruption992.leechFrac(corruption992) * 100).toInt().toString() + "%",
+            "THE HUNT" to if (Corruption992.huntEvery(corruption992) > 0f)
+                "every " + Corruption992.huntEvery(corruption992).toInt() + "s" else "—"
+        )
+        val chipGap = 12f
+        val chipW = (mw - chipGap * 5f) / 6f
+        for (i in chips.indices) {
+            val r = RectF(mx + i * (chipW + chipGap), p.top + 264f, mx + i * (chipW + chipGap) + chipW, p.top + 326f)
+            ui998Chip(canvas, r, chips[i].first, chips[i].second,
+                if (i == 5 && Corruption992.huntEvery(corruption992) > 0f) Color.rgb(0xFF, 0x30, 0x60) else col)
+        }
+        // Warping traits as 2x2 cards.
+        val traitsTop = p.top + 340f
+        val buttonsTop = corruptBtnRect992(0).top
+        val cardH = min(118f, max(76f, (buttonsTop - 44f - traitsTop - 12f) / 2f))
+        val cardW = (mw - 14f) / 2f
+        val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
+        for (i in Corruption992.TRAITS.indices) {
+            val tr = Corruption992.TRAITS[i]
             val on = corruption992 >= tr.at
-            menuTabTextPaint.color = if (on) col else Color.argb(150, 190, 190, 210)
+            val r = RectF(mx + (i % 2) * (cardW + 14f), traitsTop + (i / 2) * (cardH + 12f),
+                mx + (i % 2) * (cardW + 14f) + cardW, traitsTop + (i / 2) * (cardH + 12f) + cardH)
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = Corruption992.color(tr.at),
+                highlighted = on, locked = !on)
+            if (on) {
+                paint.style = Paint.Style.FILL
+                paint.color = Corruption992.color(tr.at); paint.alpha = 34
+                canvas.drawRoundRect(r, 18f, 18f, paint)
+                paint.alpha = 255
+            }
+            menuTabTextPaint.textAlign = Paint.Align.LEFT
             menuTabTextPaint.textSize = 27f
-            canvas.drawText((if (on) "☠ " else "· ") + tr.at + " " + tr.name + ": " + tr.benefit,
-                p.left + 40f, y, menuTabTextPaint)
-            y += 32f
-            menuTabTextPaint.textSize = 23f
-            menuTabTextPaint.color = if (on) Color.argb(220, 255, 190, 200) else Color.argb(130, 180, 180, 200)
-            canvas.drawText(ellipsize(menuTabTextPaint, "    Cost: " + tr.cost, p.width() - 80f), p.left + 40f, y, menuTabTextPaint)
-            y += 40f
+            menuTabTextPaint.color = if (on) Corruption992.color(tr.at) else Color.argb(160, 200, 200, 220)
+            canvas.drawText(ellipsize(menuTabTextPaint,
+                (if (on) "☠ " else "🔒 ") + tr.at + " — " + tr.name.uppercase() +
+                    if (on) "  ·  ACTIVE" else "  ·  " + (tr.at - corruption992) + " to go",
+                r.width() - 44f), r.left + 24f, r.top + 36f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.color = if (on) Color.argb(235, 240, 236, 252) else Color.argb(150, 205, 205, 225)
+            canvas.drawText(ellipsize(menuTabTextPaint, "✦ " + tr.benefit, r.width() - 44f), r.left + 24f, r.top + 66f, menuTabTextPaint)
+            if (cardH >= 92f) {
+                menuTabTextPaint.color = if (on) Color.argb(225, 255, 190, 200) else Color.argb(130, 190, 190, 210)
+                canvas.drawText(ellipsize(menuTabTextPaint, "Cost: " + tr.cost, r.width() - 44f), r.left + 24f, r.top + 94f, menuTabTextPaint)
+            }
         }
-        menuTabTextPaint.textSize = 24f
+        // Cleanse summary above the buttons.
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 23f
         menuTabTextPaint.color = Color.rgb(0xFF, 0xE8, 0x9A)
         canvas.drawText(ellipsize(menuTabTextPaint,
-            "Cleanse: Lanternbearer rite (-3) · destroy a raw shard (-1, or in ARMORY > SHARDS) · finish quests (-1) · slay a world boss (-2) · Lantern Draught (-2).",
-            p.width() - 80f), p.left + 40f, y + 4f, menuTabTextPaint)
-        // Buttons: rite / buy draught / drink / destroy.
+            "🕯 Cleanse: rite -3 · Lantern Draught -2 · destroy a raw shard -1 · finish quests -1 · slay a world boss -2",
+            p.width() - 80f), p.centerX(), buttonsTop - 16f, menuTabTextPaint)
+        // Cleansing buttons: title + sub-line.
         val pick = corruptDestroyPick992()
-        val labels = listOf(
-            (if (corruptArm992 == "rite") "SURE? RITE -3" else
-                "🕯 RITE -3 (" + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " ESS)"),
-            "BUY DRAUGHT " + corruptPrice992(Corruption992.DRAUGHT_PRICE) + "c",
-            "DRINK DRAUGHT x" + lanternDraught992 + " (-2)",
-            (if (corruptArm992 == "destroy") "SURE? DESTROY SHARD" else
-                "DESTROY " + (pick?.name?.uppercase() ?: "SHARD") + " (-1)")
-        )
+        val titles = listOf(
+            if (corruptArm992 == "rite") "SURE?" else "🕯 RITE",
+            "BUY DRAUGHT",
+            "DRINK DRAUGHT",
+            if (corruptArm992 == "destroy") "SURE?" else "DESTROY SHARD")
+        val subs = listOf(
+            "-3 · " + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " Ess",
+            corruptPrice992(Corruption992.DRAUGHT_PRICE).toString() + "c · drink for -2",
+            "x" + lanternDraught992 + " carried · -2",
+            (pick?.name ?: "none carried") + " · -1")
         val enabled = listOf(
             corruption992 > 0 && coins >= Corruption992.riteCoins(corruption992, level) && essence976 >= Corruption992.riteEssence(corruption992),
             coins >= corruptPrice992(Corruption992.DRAUGHT_PRICE),
             lanternDraught992 > 0 && corruption992 > 0,
-            pick != null
-        )
-        for (i in labels.indices) {
+            pick != null)
+        for (i in titles.indices) {
             val r = corruptBtnRect992(i)
-            MenuUiArt.drawButton(canvas, r, 20f,
+            MenuUiArt.drawButton(canvas, r, 18f,
                 if (enabled[i]) Color.rgb(0x3A, 0x2E, 0x10) else Color.rgb(0x2A, 0x2A, 0x34),
                 if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(140, 190, 190, 205),
-                enabled = enabled[i], primary = false)
-            menuTabTextPaint.textAlign = Paint.Align.CENTER
+                enabled = enabled[i], primary = enabled[i] && i == 0)
             menuTabTextPaint.textSize = 25f
             menuTabTextPaint.color = if (enabled[i]) Color.WHITE else Color.argb(150, 200, 200, 215)
-            canvas.drawText(ellipsize(menuTabTextPaint, labels[i], r.width() - 20f), r.centerX(), r.centerY() + 9f, menuTabTextPaint)
+            canvas.drawText(ellipsize(menuTabTextPaint, titles[i], r.width() - 20f), r.centerX(), r.top + 32f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 20f
+            menuTabTextPaint.color = if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(130, 200, 200, 215)
+            canvas.drawText(ellipsize(menuTabTextPaint, subs[i], r.width() - 20f), r.centerX(), r.top + 58f, menuTabTextPaint)
         }
-        menuTabTextPaint.textSize = oldSize
-        menuTabTextPaint.textAlign = oldAlign
+        menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
     }
 
     private fun corruptTap992(x: Float, y: Float) {
@@ -15216,7 +15306,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val gap = 18f
         val bw = (p.width() - 48f - gap) / 2f
-        val top = p.top + 198f
+        val top = p.top + 248f
         val bh = ((p.bottom - 96f) - top - gap * 3f) / 4f
         val left = p.left + 24f + (i % 2) * (bw + gap)
         val t = top + (i / 2) * (bh + gap)
@@ -15229,18 +15319,18 @@ class GameView(context: Context) : View(context) {
         val col = Corruption992.color(corruption992)
         canvas.drawText("Raw shards " + corruptTotalShards992() + " · $coins coins · $essence976 Essence · " +
             shardDust976 + " Dust · Draughts x" + lanternDraught992 + " · Corruption " + corruption992 + "/20",
-            w / 2f, p.top + 92f, subPaint)
+            w / 2f, p.top + 142f, subPaint)
         val oldSize = menuTabTextPaint.textSize
         val oldAlign = menuTabTextPaint.textAlign
         menuTabTextPaint.textAlign = Paint.Align.CENTER
         menuTabTextPaint.textSize = 32f
         menuTabTextPaint.color = col
-        canvas.drawText("◆ " + ShardTrader993.NAME.uppercase() + " ◆", w / 2f, p.top + 140f, menuTabTextPaint)
+        canvas.drawText("◆ " + ShardTrader993.NAME.uppercase() + " ◆", w / 2f, p.top + 190f, menuTabTextPaint)
         menuTabTextPaint.textSize = 23f
         menuTabTextPaint.color = Color.argb(220, 235, 220, 255)
         val line = ShardTrader993.LINES[(time / 9f).toInt().mod(ShardTrader993.LINES.size)]
         canvas.drawText(ellipsize(menuTabTextPaint, line + "  Every trade boosts Corruption. Tap twice to deal.",
-            p.width() - 80f), w / 2f, p.top + 176f, menuTabTextPaint)
+            p.width() - 80f), w / 2f, p.top + 226f, menuTabTextPaint)
         for (i in ShardTrader993.OFFERS.indices) {
             val offer = ShardTrader993.OFFERS[i]
             val r = traderRect993(i)
@@ -15543,13 +15633,13 @@ class GameView(context: Context) : View(context) {
         return out
     }
 
-    private fun vaultListTop995() = statsPanelRect().top + 208f
-    private fun vaultRowH995() = 84f
+    private fun vaultListTop995() = statsPanelRect().top + 322f
+    private fun vaultRowH995() = 94f
 
     private fun vaultRowRect995(i: Int): RectF {
         val p = statsPanelRect()
         val top = vaultListTop995() + i * vaultRowH995() - vaultScrollY995
-        return RectF(p.left + 24f, top, p.right - 24f, top + 76f)
+        return RectF(p.left + 24f, top, p.right - 24f, top + 86f)
     }
 
     private fun vaultMaxScroll995(count: Int): Float {
@@ -15561,89 +15651,128 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val bw = (p.width() - 48f - 14f) / 2f
         val left = p.left + 24f + i * (bw + 14f)
-        return RectF(left, p.top + 108f, left + bw, p.top + 150f)
+        return RectF(left, p.top + 208f, left + bw, p.top + 254f)
     }
 
     private fun vaultFilterRect995(i: Int): RectF {
         val p = statsPanelRect()
         val bw = (p.width() - 48f - 10f * 5f) / 6f
         val left = p.left + 24f + i * (bw + 10f)
-        return RectF(left, p.top + 158f, left + bw, p.top + 198f)
+        return RectF(left, p.top + 266f, left + bw, p.top + 310f)
     }
 
+    /** v9.98 vault: gilded banner with capacity bar, big mode pills,
+     *  kind medallions on every row. */
     private fun drawVaultTab995(canvas: Canvas) {
-        val w = width.toFloat()
         val p = statsPanelRect()
         val rows = vaultRows995()
         vaultScrollY995 = vaultScrollY995.coerceIn(0f, vaultMaxScroll995(rows.size))
-        canvas.drawText("Vault " + vault995.size + "/" + Vault995.CAP + " · " +
+        ui998Header(canvas, "🏛 THE VAULT",
             (if (vaultNote995.isNotEmpty()) vaultNote995
-             else if (vaultMode995 == 0) "tap an item to store it — every item takes one slot"
-             else "tap an item to take it back out"),
-            w / 2f, p.top + 92f, subPaint)
-        val oldSize = menuTabTextPaint.textSize
-        val oldAlign = menuTabTextPaint.textAlign
+             else if (vaultMode995 == 0) "Tap an item to store it — every item takes one slot"
+             else "Tap an item to take it back out") +
+                " · " + vault995.size + "/" + Vault995.CAP + " slots used",
+            Color.rgb(0x8A, 0xE0, 0xFF), "🏛")
+        // Capacity bar inside the banner's lower edge.
+        ui998Bar(canvas, RectF(p.left + 104f, p.top + 178f, p.right - 48f, p.top + 190f),
+            vault995.size.toFloat() / Vault995.CAP, Color.rgb(0x8A, 0xE0, 0xFF))
+        val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
         menuTabTextPaint.textAlign = Paint.Align.CENTER
         for (i in 0..1) {
             val r = vaultModeRect995(i)
             val active = vaultMode995 == i
-            MenuUiArt.drawTab(canvas, r, 16f, active)
-            menuTabTextPaint.textSize = 24f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 232, 238, 252)
-            canvas.drawText(if (i == 0) "DEPOSIT" else "WITHDRAW", r.centerX(), r.centerY() + 9f, menuTabTextPaint)
+            MenuUiArt.drawTab(canvas, r, 16f, active,
+                accentColor = if (i == 0) Color.rgb(0x8A, 0xE0, 0xFF) else MenuUiArt.GOLD_BRIGHT)
+            menuTabTextPaint.textSize = 25f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(225, 238, 242, 252)
+            canvas.drawText(if (i == 0) "⬇ DEPOSIT" else "⬆ WITHDRAW", r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
-        val filters = listOf("ALL", "GEAR", "RUNES", "SCROLLS", "SHARDS", "POTIONS")
+        val filters = listOf("✦ ALL", "⚔ GEAR", "◈ RUNES", "📜 SCROLLS", "◆ SHARDS", "🧪 POTIONS")
+        val filterAccents = intArrayOf(MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0x9A, 0x4A),
+            MenuUiArt.VIOLET_ARCANE, Color.rgb(0xFF, 0xD7, 0x6A), Color.rgb(0xC0, 0xF0, 0xFF),
+            Color.rgb(0x3E, 0xD6, 0x8C))
         for (i in filters.indices) {
             val r = vaultFilterRect995(i)
             val active = vaultFilter995 == i
-            MenuUiArt.drawTab(canvas, r, 14f, active)
-            menuTabTextPaint.textSize = 20f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 232, 238, 252)
-            canvas.drawText(ellipsize(menuTabTextPaint, filters[i], r.width() - 10f), r.centerX(), r.centerY() + 8f, menuTabTextPaint)
+            MenuUiArt.drawTab(canvas, r, 14f, active, accentColor = filterAccents[i])
+            if (!active) {
+                paint.style = Paint.Style.FILL; paint.color = filterAccents[i]; paint.alpha = 200
+                canvas.drawRoundRect(RectF(r.centerX() - 22f, r.bottom - 7f, r.centerX() + 22f, r.bottom - 3.5f), 2f, 2f, paint)
+                paint.alpha = 255
+            }
+            menuTabTextPaint.textSize = 21f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(225, 238, 242, 252)
+            canvas.drawText(ellipsize(menuTabTextPaint, filters[i], r.width() - 12f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
         }
         if (rows.isEmpty()) {
-            canvas.drawText(
-                if (vaultMode995 == 0) "Nothing to deposit here."
-                else "The vault holds nothing here yet — deposit gear, runes, scrolls, shards or potions.",
-                w / 2f, vaultListTop995() + 56f, subPaint)
+            val r = RectF(p.left + 24f, vaultListTop995() + 10f, p.right - 24f, vaultListTop995() + 130f)
+            MenuUiArt.drawPanel(canvas, r, 20f, borderColor = Color.rgb(0x8A, 0xE0, 0xFF), ornate = false)
+            menuTabTextPaint.textSize = 30f; menuTabTextPaint.color = Color.WHITE
+            canvas.drawText(if (vaultMode995 == 0) "Nothing to deposit here" else "The vault holds nothing here yet",
+                r.centerX(), r.top + 54f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.color = Color.argb(210, 214, 222, 240)
+            canvas.drawText(ellipsize(menuTabTextPaint,
+                if (vaultMode995 == 0) "Gear, runes, scrolls, shards and potions can all be stored — 100 slots."
+                else "Deposit gear, runes, scrolls, shards or potions and they will wait here safely.",
+                r.width() - 60f), r.centerX(), r.top + 92f, menuTabTextPaint)
         }
         for (i in rows.indices) {
             val row = rows[i]
             val r = vaultRowRect995(i)
             if (r.bottom < vaultListTop995() || r.top > armoryListBottom()) continue
             val blocked = row.blocked.isNotEmpty()
-            MenuUiArt.drawRowCard(canvas, r, 16f, accentColor = row.color, locked = blocked)
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = row.color, highlighted = !blocked, locked = blocked)
+            // Kind medallion.
+            val glyph = when (row.kind) {
+                Vault995.GEAR -> "⚔"
+                Vault995.RUNE -> "◈"
+                Vault995.SCROLL -> "📜"
+                Vault995.SHARD -> "◆"
+                else -> "🧪"
+            }
+            val cx = r.left + 50f; val cy = r.centerY()
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(if (blocked) 40 else 80, Color.red(row.color), Color.green(row.color), Color.blue(row.color))
+            canvas.drawCircle(cx, cy, 34f, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.6f; paint.color = row.color
+            if (blocked) paint.alpha = 130
+            canvas.drawCircle(cx, cy, 31f, paint)
+            paint.style = Paint.Style.FILL; paint.alpha = 255
+            menuTabTextPaint.textSize = 30f
+            menuTabTextPaint.color = if (blocked) Color.argb(170, 220, 226, 240) else Color.WHITE
+            canvas.drawText(glyph, cx, cy + 11f, menuTabTextPaint)
             val grouped = row.count > 1
-            val btnW = 200f
+            val btnW = 210f
             val bulkW = if (grouped) 104f else 0f
-            val textW = r.width() - 48f - btnW - bulkW - (if (grouped) 12f else 0f)
+            val tx = r.left + 104f
+            val textW = r.width() - 104f - 24f - btnW - bulkW - (if (grouped) 12f else 0f)
             shopNamePaint.textAlign = Paint.Align.LEFT
             shopNamePaint.color = if (blocked) Color.argb(170, 220, 226, 240) else Color.WHITE
             canvas.drawText(ellipsize(shopNamePaint,
                 row.title + (if (grouped) "  ×" + row.count else ""), textW),
-                r.left + 24f, r.top + 34f, shopNamePaint)
+                tx, r.top + 38f, shopNamePaint)
             shopDescPaint.textAlign = Paint.Align.LEFT
-            shopDescPaint.color = Color.argb(if (blocked) 150 else 220, 205, 214, 232)
-            canvas.drawText(ellipsize(shopDescPaint, row.desc, textW), r.left + 24f, r.top + 64f, shopDescPaint)
+            shopDescPaint.color = Color.argb(if (blocked) 150 else 225, 214, 222, 240)
+            canvas.drawText(ellipsize(shopDescPaint, row.desc, textW), tx, r.top + 70f, shopDescPaint)
             if (grouped) {
-                val br = RectF(r.right - 16f - btnW - 12f - bulkW, r.centerY() - 27f,
-                    r.right - 16f - btnW - 12f, r.centerY() + 27f)
+                val br = RectF(r.right - 16f - btnW - 12f - bulkW, r.centerY() - 28f,
+                    r.right - 16f - btnW - 12f, r.centerY() + 28f)
                 MenuUiArt.drawButton(canvas, br, 14f,
                     if (blocked) Color.rgb(0x33, 0x33, 0x40) else Color.rgb(0x2A, 0x3A, 0x4A),
                     if (blocked) Color.argb(160, 200, 205, 220) else MenuUiArt.CYAN_ARCANE,
                     enabled = !blocked, primary = false)
-                menuTabTextPaint.textSize = 22f
-                menuTabTextPaint.color = Color.WHITE
+                menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = Color.WHITE
                 canvas.drawText("×10", br.centerX(), br.centerY() + 8f, menuTabTextPaint)
             }
-            val br = RectF(r.right - 16f - btnW, r.centerY() - 27f, r.right - 16f, r.centerY() + 27f)
+            val br = RectF(r.right - 16f - btnW, r.centerY() - 28f, r.right - 16f, r.centerY() + 28f)
             MenuUiArt.drawButton(canvas, br, 14f,
                 if (blocked) Color.rgb(0x33, 0x33, 0x40) else MenuUiArt.GOLD_BRIGHT,
                 if (blocked) Color.argb(160, 200, 205, 220) else Color.rgb(0xFF, 0xEE, 0xB4),
                 enabled = !blocked, primary = !blocked)
-            menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.textSize = 23f
             menuTabTextPaint.color = if (blocked) Color.WHITE else Color.rgb(0x14, 0x12, 0x10)
-            canvas.drawText(if (blocked) row.blocked else if (vaultMode995 == 0) "DEPOSIT" else "WITHDRAW",
+            canvas.drawText(if (blocked) row.blocked else if (vaultMode995 == 0) "⬇ DEPOSIT" else "⬆ WITHDRAW",
                 br.centerX(), br.centerY() + 8f, menuTabTextPaint)
         }
         val maxScroll = vaultMaxScroll995(rows.size)
@@ -15654,14 +15783,9 @@ class GameView(context: Context) : View(context) {
             val contentH = rows.size * vaultRowH995()
             val thumbH = max(40f, trackH * trackH / contentH)
             val thumbTop = trackTop + (vaultScrollY995 / maxScroll) * (trackH - thumbH)
-            paint.style = Paint.Style.FILL
-            paint.color = Color.argb(60, 255, 255, 255)
-            canvas.drawRoundRect(RectF(p.right - 10f, trackTop, p.right - 4f, trackBottom), 3f, 3f, paint)
-            paint.color = Color.rgb(0xF2, 0xCC, 0x33)
-            canvas.drawRoundRect(RectF(p.right - 10f, thumbTop, p.right - 4f, thumbTop + thumbH), 3f, 3f, paint)
+            MenuUiArt.drawScrollbar(canvas, p.right - 7f, trackTop, trackBottom, thumbTop, thumbH, 7f)
         }
-        menuTabTextPaint.textSize = oldSize
-        menuTabTextPaint.textAlign = oldAlign
+        menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
     }
 
     private fun vaultSave995() {
@@ -15842,42 +15966,12 @@ class GameView(context: Context) : View(context) {
             if (!r.contains(x, y)) continue
             val row = rows[i]
             val grouped = row.count > 1
-            val bulk = grouped && x >= r.right - 16f - 200f - 12f - 104f && x < r.right - 16f - 200f - 12f
+            val bulk = grouped && x >= r.right - 16f - 210f - 12f - 104f && x < r.right - 16f - 210f - 12f
             val want = if (bulk) 10 else 1
             if (vaultMode995 == 0) vaultDeposit995(row, want) else vaultWithdraw995(row, want)
             vaultScrollY995 = vaultScrollY995.coerceIn(0f, vaultMaxScroll995(vaultRows995().size))
             return
         }
-    }
-
-    /** HUD: a corruption pill under the quest tracker (only once it matters). */
-    private fun drawCorruptionHud992(canvas: Canvas, w: Float, h: Float) {
-        if (corruption992 <= 0) return
-        val bw = 330f
-        val left = w - bw - 24f
-        val top = 206f + 34f + Quests987.SLOTS * 30f + 8f + 10f
-        val col = Corruption992.color(corruption992)
-        paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(165, 0x16, 0x06, 0x20)
-        canvas.drawRoundRect(RectF(left, top, left + bw, top + 40f), 14f, 14f, paint)
-        paint.color = col
-        val frac = corruption992 / Corruption992.MAX.toFloat()
-        canvas.drawRoundRect(RectF(left + 4f, top + 30f, left + 4f + (bw - 8f) * frac, top + 36f), 3f, 3f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = col
-        canvas.drawRoundRect(RectF(left, top, left + bw, top + 40f), 14f, 14f, paint)
-        paint.style = Paint.Style.FILL
-        val oldSize = menuTabTextPaint.textSize
-        val oldAlign = menuTabTextPaint.textAlign
-        menuTabTextPaint.textSize = 20f
-        menuTabTextPaint.textAlign = Paint.Align.LEFT
-        menuTabTextPaint.color = col
-        canvas.drawText("☠ CORRUPTION " + corruption992 + "/20 · " + Corruption992.stageName(corruption992),
-            left + 14f, top + 24f, menuTabTextPaint)
-        menuTabTextPaint.textSize = oldSize
-        menuTabTextPaint.textAlign = oldAlign
     }
 
     /** Violet aura + glowing eyes, stronger each stage (Marked and worse). */
@@ -15919,7 +16013,7 @@ class GameView(context: Context) : View(context) {
         canvas.drawText("$coins coins · Pets " + petsOwned988.size + "/" + Pets988.PETS.size +
             (if (eq != null) " · Equipped: " + eq.name + " Lv" + (petsOwned988[eq.id]?.level ?: 1) else " · No pet equipped") +
             " · drops on home maps, quest rewards, buy Common/Rare",
-            w / 2f, p.top + 92f, subPaint)
+            w / 2f, p.top + 142f, subPaint)
         for (i in Pets988.PETS.indices) {
             val def = Pets988.PETS[i]
             val r = petRowRect988(i)
@@ -35109,9 +35203,9 @@ class GameView(context: Context) : View(context) {
         val total = p.right - p.left - 48f
         val tabW = (total - 8f) / 2f
         val left = p.left + 24f + tab * (tabW + 8f)
-        return RectF(left, p.top + 104f, left + tabW, p.top + 152f)
+        return RectF(left, p.top + 154f, left + tabW, p.top + 202f)
     }
-    private fun runeShopTop() = statsPanelRect().top + 196f
+    private fun runeShopTop() = statsPanelRect().top + 246f
     private fun shopRuneRowRect(i: Int): RectF {
         val p = statsPanelRect()
         val top = runeShopTop() + i * SHOP_RUNE_ROW_H - shopRuneScrollY
@@ -36268,7 +36362,6 @@ class GameView(context: Context) : View(context) {
         drawModeHud(canvas)   // v8.13
         drawBossBanner(canvas, w, h)
         drawWb978(canvas, w, h)   // v9.78 world boss alert banner / event pill
-        if (!menuOpen) { drawQuestTracker987(canvas, w, h); drawCorruptionHud992(canvas, w, h) }   // v9.87, v9.92
         // Menu panel.
         if (menuOpen) drawMenuPanel(canvas)
     }
@@ -36279,34 +36372,53 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         MenuUiArt.drawPanel(canvas, p, 30f, borderColor = MenuUiArt.GOLD_RIM, ornate = true, dimBehind = true, sw = w, sh = h)
         paint.style = Paint.Style.FILL
-        // Tabs: STATS | ARMORY | BACKPACK | SHOP | SPELLS | SKILLS | VOTE (v8.13).
+        // v9.98: two rows of tabs (7 + 6), each with its own accent colour
+        // and glyph, active tab gilded with a glowing underline.
+        val tabAccents998 = intArrayOf(
+            MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0x9A, 0x4A), Color.rgb(0x3E, 0xD6, 0x8C),
+            Color.rgb(0xF2, 0xCC, 0x33), MenuUiArt.VIOLET_ARCANE, Color.rgb(0x56, 0xCC, 0xF2),
+            Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
+            Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
+            Color.rgb(0x8A, 0xE0, 0xFF))
         for (tab in 0..12) {
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
+            val accent = tabAccents998[tab]
             if ((tab == 6 && !voteActive) || tab == 7) {
-                MenuUiArt.drawButton(canvas, r, 18f, Color.rgb(0x24, 0x3B, 0x5A), MenuUiArt.CYAN_ARCANE, enabled = true, primary = false)
+                MenuUiArt.drawButton(canvas, r, 16f, Color.rgb(0x24, 0x3B, 0x5A), accent, enabled = true, primary = false)
             } else {
-                MenuUiArt.drawTab(canvas, r, 18f, active, alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
+                MenuUiArt.drawTab(canvas, r, 16f, active, accentColor = if (active) MenuUiArt.GOLD_BRIGHT else accent,
+                    alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
             }
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else if (tab >= 6) Color.WHITE else Color.argb(215, 232, 238, 252)
+            if (!active) {
+                // Accent underline so every tab reads at a glance.
+                paint.style = Paint.Style.FILL
+                paint.color = accent
+                paint.alpha = 200
+                canvas.drawRoundRect(RectF(r.centerX() - 26f, r.bottom - 7f, r.centerX() + 26f, r.bottom - 3.5f), 2f, 2f, paint)
+                paint.alpha = 255
+            }
+            menuTabTextPaint.textSize = 23f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(235, 238, 242, 252)
             val label = when (tab) {
-                0 -> "HERO"
-                1 -> "ARMORY"
-                2 -> "SATCHEL"
-                3 -> "BAZAAR"
-                4 -> "SPELLBOOK"
-                5 -> "TECHNIQUES"
-                6 -> if (voteActive) "COUNCIL!" else "COUNCIL"
-                7 -> if (tradePendingFrom.isNotEmpty()) "BARTER!" else "BARTER"
-                8 -> if (questActive987.isEmpty()) "QUESTS" else "QUESTS·" + questActive987.size
-                9 -> "PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
-                10 -> "CORRUPT·" + corruption992
-                11 -> "TRADER"
-                else -> "VAULT·" + vault995.size + "/" + Vault995.CAP
+                0 -> "✦ HERO"
+                1 -> "⚒ ARMORY"
+                2 -> "🎒 SATCHEL"
+                3 -> "✧ BAZAAR"
+                4 -> "📖 SPELLBOOK"
+                5 -> "⚔ TECHNIQUES"
+                6 -> if (voteActive) "⚖ COUNCIL!" else "⚖ COUNCIL"
+                7 -> if (tradePendingFrom.isNotEmpty()) "⇄ BARTER!" else "⇄ BARTER"
+                8 -> "📜 QUESTS·" + questActive987.size
+                9 -> "🐾 PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
+                10 -> "☠ CORRUPT·" + corruption992
+                11 -> "◆ TRADER"
+                else -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
             }
-            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 8f), r.centerX(), r.centerY() + 9f, menuTabTextPaint)   // v9.93: 12 tabs
+            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
         }
-        MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabRect(0).bottom + 7f, MenuUiArt.GOLD_RIM)
+        menuTabTextPaint.textSize = 20f
+        MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabsBottom998() + 7f, MenuUiArt.GOLD_RIM)
         if (menuTab == 0) {
             drawStatsTab853(canvas)   // v8.53 overhaul
         } else if (menuTab == 1) {
@@ -36324,7 +36436,7 @@ class GameView(context: Context) : View(context) {
                     armoryTab != 3 -> "$coins coins"
                     smithNote.isNotEmpty() -> "$coins coins · $smithNote"
                     else -> "$coins coins · Blacksmith: tap your gear to read it and upgrade it"
-                }, w / 2f, p.top + 92f, subPaint)
+                }, w / 2f, p.top + 142f, subPaint)
             for (tab in 0..6) {   // v9.70: + ARTIFACT, v9.76: + CRAFT
                 val r = armoryTabRect(tab)
                 val active = armoryTab == tab
@@ -36389,7 +36501,7 @@ class GameView(context: Context) : View(context) {
             // sub-tabs, then only what you own.
             canvas.drawText(
                 if (backpackTab == 4) "$coins coins · Runes ${runes.size}/${RuneRules.BAG_MAX} · by rarity · Dust $runeDust" + (if (runePowerPm() < RuneForgeRules.POWER_FULL) " · Power ${runePowerPm() / 10}%" else "") else if (backpackTab == 0) "$coins coins · WEAPONS " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · by rarity" else if (backpackTab == 1) "$coins coins · ARMOR " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · by rarity" else "$coins coins",
-                w / 2f, p.top + 92f, subPaint
+                w / 2f, p.top + 142f, subPaint
             )
             val bpLabels = backpackTabLabels()
             val bpSize = backpackTabTextSize(bpLabels)
@@ -36453,7 +36565,7 @@ class GameView(context: Context) : View(context) {
             // Magic shop: potions for sale. Tap one to
             // buy it — it goes into your backpack, and
             // you drink it from there.
-            canvas.drawText("$coins coins — ${totalPotions()}/${potionCapacity()} potions", w / 2f, p.top + 92f, subPaint)
+            canvas.drawText("$coins coins — ${totalPotions()}/${potionCapacity()} potions", w / 2f, p.top + 142f, subPaint)
             drawShopRuneSubTabs(canvas)   // v8.05: POTIONS | RUNES
             if (shopRuneTab == 1) drawMenuRuneShop(canvas)
             else {
@@ -36485,8 +36597,8 @@ class GameView(context: Context) : View(context) {
             // equip it (5 on the button bar); tap the
             // point cost to upgrade. Cast with Magic —
             // tap a button in the arena to cast it.
-            canvas.drawText("$abilityPoints ability points · Magic ${fmtPool(curMagic)}/${fmtPool(magicPool())} · ${LoadoutRules.count(loadout)}/${LoadoutRules.SLOTS} slots used", w / 2f, p.top + 92f, subPaint)
-            canvas.drawText("Tap a row to read it (learn / equip inside). Tap the point cost to upgrade.", w / 2f, p.top + 126f, subPaint)
+            canvas.drawText("$abilityPoints ability points · Magic ${fmtPool(curMagic)}/${fmtPool(magicPool())} · ${LoadoutRules.count(loadout)}/${LoadoutRules.SLOTS} slots used", w / 2f, p.top + 142f, subPaint)
+            canvas.drawText("Tap a row to read it (learn / equip inside). Tap the point cost to upgrade.", w / 2f, p.top + 176f, subPaint)
             val spells = kitSpellOrder()
             for (i in spells.indices) {
                 val r = spellRowRect(i)
@@ -36525,8 +36637,8 @@ class GameView(context: Context) : View(context) {
             // point cost to upgrade. Power skills spend
             // Power, the rest run on a cooldown. Use them
             // from the arena buttons.
-            canvas.drawText("$abilityPoints ability points · Power ${fmtPool(curPower)}/${fmtPool(powerPool())} · ${LoadoutRules.count(loadout)}/${LoadoutRules.SLOTS} slots used", w / 2f, p.top + 92f, subPaint)
-            canvas.drawText("Tap a row to read it (learn / equip inside). Tap the point cost to upgrade.", w / 2f, p.top + 126f, subPaint)
+            canvas.drawText("$abilityPoints ability points · Power ${fmtPool(curPower)}/${fmtPool(powerPool())} · ${LoadoutRules.count(loadout)}/${LoadoutRules.SLOTS} slots used", w / 2f, p.top + 142f, subPaint)
+            canvas.drawText("Tap a row to read it (learn / equip inside). Tap the point cost to upgrade.", w / 2f, p.top + 176f, subPaint)
             val skills = kitSkillOrder()
             val heldS = heldNow()
             for (i in skills.indices) {
@@ -39189,14 +39301,22 @@ class GameView(context: Context) : View(context) {
         return RectF(w * 0.02f, h * 0.05f, w * 0.98f, h * 0.95f)
     }
 
+    /** v9.98: the 13 menu tabs live in TWO roomy rows (7 + 6) instead of
+     *  one cramped strip — full labels, bigger touch targets. */
     private fun menuTabRect(tab: Int): RectF {
         val p = statsPanelRect()
+        val row = if (tab < 7) 0 else 1
+        val col = if (row == 0) tab else tab - 7
+        val cols = if (row == 0) 7 else 6
         val total = p.right - p.left - 32f
-        val gap = 6f
-        val tabW = (total - gap * 12f) / 13f
-        val left = p.left + 16f + tab * (tabW + gap)
-        return RectF(left, p.top + 16f, left + tabW, p.top + 64f)
+        val gap = 8f
+        val tabW = (total - gap * (cols - 1)) / cols
+        val left = p.left + 16f + col * (tabW + gap)
+        val top = p.top + 14f + row * 54f
+        return RectF(left, top, left + tabW, top + 46f)
     }
+
+    private fun menuTabsBottom998() = statsPanelRect().top + 114f
 
     private fun armoryTabRect(tab: Int): RectF {
         val p = statsPanelRect()
@@ -39204,10 +39324,10 @@ class GameView(context: Context) : View(context) {
         val gap = 8f
         val tabW = (total - gap * 6f) / 7f   // v9.25 SHARDS, v9.70 ARTIFACT, v9.76 CRAFT
         val left = p.left + 24f + tab * (tabW + gap)
-        return RectF(left, p.top + 108f, left + tabW, p.top + 152f)
+        return RectF(left, p.top + 158f, left + tabW, p.top + 202f)
     }
 
-    private fun armoryListTop() = statsPanelRect().top + 164f
+    private fun armoryListTop() = statsPanelRect().top + 214f
     private fun armoryListBottom() = statsPanelRect().bottom - 90f
     private fun armoryRowH() = 118f
 
@@ -39279,7 +39399,7 @@ class GameView(context: Context) : View(context) {
         val gap = 8f
         val tabW = (total - gap * 4f) / 5f   // v8.37: five sub-tabs
         val left = p.left + 24f + tab * (tabW + gap)
-        return RectF(left, p.top + 108f, left + tabW, p.top + 152f)
+        return RectF(left, p.top + 158f, left + tabW, p.top + 202f)
     }
 
     /** Rows in the current backpack sub-tab. RUNES has
@@ -39319,7 +39439,7 @@ class GameView(context: Context) : View(context) {
 
     private fun statsBanner853Rect(): RectF {
         val p = statsPanelRect()
-        val top = menuTabRect(0).bottom + 14f
+        val top = menuTabsBottom998() + 14f
         val h = if (stats853SetsLine().isNotEmpty()) 132f else 108f
         return RectF(p.left + 22f, top, p.right - 22f, top + h)
     }
