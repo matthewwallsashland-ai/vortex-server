@@ -6,16 +6,22 @@ import kotlin.math.roundToInt
 
 /**
  * v9.92: Corruption (Veyra rulebook demonic layer).
- *
- * Gathering raw shards raises Corruption 0..20. Thresholds at 5/10/15/20
- * (Whispers / Marked / Claimed / Lost) each grant a warping trait — real
- * power with a real cost. Cleansing is slow and deliberate: Lanternbearer
- * rites, destroying shards, quests, world bosses and Lantern Draughts.
+ * v10.04: rescaled 0..20 -> 0..100 (old saves migrate x5, every gain
+ * and cleanse amount x5, so the pace is unchanged) and inverted:
+ * Corruption only WEAKENS the hero now — no damage, speed or lifesteal
+ * buffs. Penalties scale smoothly with every point, and the named
+ * thresholds at 25/50/75/100 (Whispers / Marked / Claimed / Lost) mark
+ * how deep it has gone. Gathering raw shards raises it; cleansing is
+ * slow and deliberate: Lanternbearer rites, destroying shards, quests,
+ * world bosses and Lantern Draughts.
  */
 object Corruption992 {
-    const val MAX = 20
+    const val MAX = 100
 
-    /** Chance a gathered shard raises Corruption by 1. Hoarding and boss
+    /** One old-scale (0..20) point is worth this many new points. */
+    const val STEP = 5
+
+    /** Chance a gathered shard raises Corruption. Hoarding and boss
      *  shards are worse; a huge hoard makes every shard dangerous. */
     fun gatherChance(carriedTotal: Int, bossShard: Boolean, worldBossShard: Boolean = false): Float {
         var ch = 0.30f
@@ -25,22 +31,26 @@ object Corruption992 {
         if (carriedTotal >= 15) ch += 0.15f
         return ch.coerceIn(0f, 0.95f)
     }
+    const val GATHER_GAIN = STEP         // per successful gather roll
 
     /** Hoarding tick: carrying this many raw shards whispers at you. */
     const val HOARD_MIN = 10
     fun hoardChance(carriedTotal: Int): Float =
         if (carriedTotal < HOARD_MIN) 0f else (0.10f + 0.02f * (carriedTotal - HOARD_MIN)).coerceAtMost(0.50f)
+    const val HOARD_GAIN = STEP          // per successful hoarding tick
 
     const val INFUSE_CHANCE = 0.40f      // infusing a shard nudges Corruption
-    const val FORGE_GAIN = 1             // forging an artifact always marks you (+50% for a second)
+    const val INFUSE_GAIN = STEP
+    const val FORGE_GAIN = STEP          // forging an artifact always marks you (+50% for a second)
+    const val FORGE_SECOND_GAIN = STEP
     const val FORGE_SECOND_CHANCE = 0.50f
 
-    /** 0 = clean, 1 = Whispers (5), 2 = Marked (10), 3 = Claimed (15), 4 = Lost (20). */
+    /** 0 = clean, 1 = Whispers (25), 2 = Marked (50), 3 = Claimed (75), 4 = Lost (100). */
     fun stage(c: Int): Int = when {
-        c >= 20 -> 4
-        c >= 15 -> 3
-        c >= 10 -> 2
-        c >= 5 -> 1
+        c >= 100 -> 4
+        c >= 75 -> 3
+        c >= 50 -> 2
+        c >= 25 -> 1
         else -> 0
     }
 
@@ -60,29 +70,31 @@ object Corruption992 {
         else -> Color.rgb(0xAA, 0xDD, 0xFF)
     }
 
-    // ---- warping traits: benefit + cost at every threshold ----
+    // ---- weakening: every point of Corruption makes you frailer ----
+    // Penalties scale smoothly from the first point; at 100 they reach
+    // -100% to all stats (-1% per point), -30% damage dealt, -15% move
+    // speed, +20% damage taken, -50% healing received and +50% prices.
+    // Nothing here helps you.
+    /** All-stats debuff: -1% to every stat per Corruption point, so at
+     *  100 every stat is worth nothing. Effective stat = raw x this. */
+    fun statMult(c: Int): Float = (1f - 0.01f * c.coerceIn(0, MAX)).coerceIn(0f, 1f)
+    fun effStat(raw: Int, c: Int): Float = raw * statMult(c)
+
     /** Damage dealt multiplier (your hits, spells and skills; not allies/pets). */
-    fun dmgMult(c: Int): Double = when (stage(c)) {
-        1 -> 1.10; 2 -> 1.20; 3 -> 1.35; 4 -> 1.50; else -> 1.0
-    }
-    /** Move speed multiplier (Marked and worse move like something else). */
-    fun speedMult(c: Int): Float = when (stage(c)) {
-        2 -> 1.05f; 3 -> 1.08f; 4 -> 1.12f; else -> 1f
-    }
-    /** Lifesteal fraction of damage dealt, from Claimed on. */
-    fun leechFrac(c: Int): Double = when (stage(c)) {
-        3 -> 0.02; 4 -> 0.04; else -> 0.0
-    }
+    fun dmgMult(c: Int): Double = (1.0 - 0.003 * c.coerceIn(0, MAX)).coerceIn(0.70, 1.0)
+    /** Move speed multiplier — the mark drags at your heels. */
+    fun speedMult(c: Int): Float = (1f - 0.0015f * c.coerceIn(0, MAX)).coerceIn(0.85f, 1f)
+    /** Damage taken multiplier — corrupted flesh gives way easier. */
+    fun takenMult(c: Int): Double = (1.0 + 0.002 * c.coerceIn(0, MAX)).coerceIn(1.0, 1.20)
     /** Healing received multiplier — the light stops answering. */
-    fun healMult(c: Int): Double = when (stage(c)) {
-        1 -> 0.90; 2 -> 0.80; 3 -> 0.65; 4 -> 0.50; else -> 1.0
-    }
+    fun healMult(c: Int): Double = (1.0 - 0.005 * c.coerceIn(0, MAX)).coerceIn(0.50, 1.0)
     /** Shop/NPC price multiplier — nobody trusts the marked. */
-    fun priceMult(c: Int): Double = when (stage(c)) {
-        1 -> 1.05; 2 -> 1.15; 3 -> 1.30; 4 -> 1.50; else -> 1.0
-    }
+    fun priceMult(c: Int): Double = (1.0 + 0.005 * c.coerceIn(0, MAX)).coerceIn(1.0, 1.50)
     fun price(c: Int, base: Int): Int =
         if (base <= 0) base else max(base, (base * priceMult(c)).roundToInt())
+
+    /** "x0.93" style text for the stat chips (no long binary tails). */
+    fun multText(m: Double): String = "x" + ((m * 100).roundToInt() / 100.0)
 
     // v10.01: Hollow hunters (Wraith / Void Spawn) are much stronger than
     // plain monsters of their level — the King's servants, not strays.
@@ -102,37 +114,38 @@ object Corruption992 {
         3 -> 180f; 4 -> 90f; else -> 0f
     }
 
-    data class Trait(val at: Int, val name: String, val benefit: String, val cost: String)
+    data class Trait(val at: Int, val name: String, val penalty: String, val detail: String)
     val TRAITS = listOf(
-        Trait(5, "Whispers", "+10% damage dealt", "Healing received -10%, prices +5%. The whispers start."),
-        Trait(10, "Marked", "+20% damage, +5% move speed, violet aura and eyes",
-            "Healing received -20%, prices +15%."),
-        Trait(15, "Claimed", "+35% damage, +8% move speed, 2% lifesteal",
-            "Healing received -35%, prices +30%. The Hollow King hunts you."),
-        Trait(20, "Lost", "+50% damage, +12% move speed, 4% lifesteal — a vessel of the King",
-            "Healing received -50%, prices +50%. The hunt comes twice as often.")
+        Trait(25, "Whispers", "All stats -25% · damage -7.5% · taken +5%",
+            "Speed -3.75%, healing -12.5%, prices +12.5%. The whispers start."),
+        Trait(50, "Marked", "All stats -50% · damage -15% · taken +10%",
+            "Speed -7.5%, healing -25%, prices +25%. Violet aura and eyes."),
+        Trait(75, "Claimed", "All stats -75% · damage -22.5% · taken +15%",
+            "Speed -11.25%, healing -37.5%, prices +37.5%. The King hunts you."),
+        Trait(100, "Lost", "All stats -100% · damage -30% · taken +20%",
+            "Speed -15%, healing -50%, prices +50%. Hunt twice as often.")
     )
 
-    // ---- cleansing ----
+    // ---- cleansing (amounts x5 with the scale; pace unchanged) ----
     /** Lanternbearer rite: remove up to [RITE_REMOVE] Corruption. Cost grows
      *  with how deep you are; Essence is the slow, sure ingredient. */
-    const val RITE_REMOVE = 3
-    fun riteCoins(c: Int, heroLv: Int): Int = 150 + 40 * c + 10 * max(1, heroLv)
-    fun riteEssence(c: Int): Int = 1 + c / 5
+    const val RITE_REMOVE = 3 * STEP
+    fun riteCoins(c: Int, heroLv: Int): Int = 150 + 8 * c + 10 * max(1, heroLv)
+    fun riteEssence(c: Int): Int = 1 + c / 25
 
-    /** Lantern Draught: a cleansing item, -2 Corruption when drunk. */
-    const val DRAUGHT_REMOVE = 2
+    /** Lantern Draught: a cleansing item, -10 Corruption when drunk. */
+    const val DRAUGHT_REMOVE = 2 * STEP
     const val DRAUGHT_PRICE = 300
 
-    const val QUEST_CLEANSE = 1        // finishing a quest steadies you
-    const val WORLD_BOSS_CLEANSE = 2   // thwarting the King pushes it back
-    // Destroying a raw shard: -1 (in the shard card).
+    const val QUEST_CLEANSE = STEP        // finishing a quest steadies you
+    const val WORLD_BOSS_CLEANSE = 2 * STEP   // thwarting the King pushes it back
+    const val DESTROY_REMOVE = STEP       // destroying a raw shard (or stripping an infusion)
 
     val WHISPERS = listOf(
         "…gather more…",
         "…the King is patient…",
         "…you shine so brightly now…",
         "…one more shard, little vessel…",
-        "…we can make you strong…"
+        "…feel yourself weaken…"
     )
 }

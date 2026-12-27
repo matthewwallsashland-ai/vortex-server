@@ -2041,3 +2041,41 @@ contents: the two tab rows are slimmer, tab contents are
 clipped below the tab band (scrolled rows can never slide
 under or over the tabs), and the tabs draw last on an
 opaque band with the gold divider under them.
+
+## v10.04 — Corruption 0-100, and it only weakens you
+
+Corruption is now 0-100 instead of 0-20. Old saves migrate
+x5 (a hero at 12/20 wakes at 60/100), and every gain and
+cleanse amount is x5 too, so the pace is unchanged:
+gathering/hoarding/infusing/forging +5 per mark, Shard
+Trader trades +5/+10/+15, Lanternbearer rite -15, Lantern
+Draught -10, destroying a shard -5, finishing a quest -5,
+slaying a world boss -10. The thresholds move to
+25/50/75/100 (Whispers / Marked / Claimed / Lost), the
+Hollow hunt still starts at Claimed (3 hunters every 180s,
+4 stronger ones every 90s at Lost), and rite costs are the
+same coins/Essence as before at the same depth.
+
+Corruption no longer makes you stronger. The damage,
+speed and lifesteal buffs are gone; instead every point
+weakens you, scaling smoothly from the first point to
+100: damage dealt down to x0.70 (-30%), move speed down
+to x0.85 (-15%), damage taken up to x1.20 (+20%),
+healing received down to x0.50 (-50%) and prices up to
+x1.50 (+50%). At the thresholds that is -7.5%/-15%/
+-22.5%/-30% damage, with the violet aura and eyes from
+Marked on — a warning now, not a reward. The Corruption
+tab shows /100, the meter cells are 5 points each, and
+the LIFESTEAL chip is now TAKEN.
+
+On top of that, Corruption debuffs ALL stats by 1% per
+point: effective STR/DEX/CON/INT/WIS/CHA/Luck/Grace is
+raw x (1 - Corruption/100), so 25 Corruption is -25% to
+every stat, 50 is -50%, and at 100 every stat is worth
+nothing. That flows through stat modifiers, max HP,
+Power/Magic pools, regen, AC, crit, dodge, loot,
+spell/skill cooldowns and Magic cost. Gear requirements
+still check your raw stats, so corruption never strips
+your equipment — it just makes you frail in it. Stat
+cards show effective (raw) values while corrupted, and
+the Corruption tab's STATS chip shows the debuff.

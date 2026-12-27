@@ -3077,8 +3077,11 @@ class GameView(context: Context) : View(context) {
     // v9.76 salvage/craft materials
     private var shardDust976: Int = prefs.getInt("shard_dust976", 0).coerceAtLeast(0)
     private var essence976: Int = prefs.getInt("essence976", 0).coerceAtLeast(0)
-    // v9.92 corruption: 0..20, persisted; Lantern Draughts are the cleansing item
-    private var corruption992: Int = prefs.getInt("corruption992", 0).coerceIn(0, Corruption992.MAX)
+    // v9.92 corruption, v10.04 rescaled 0..100 and weakening-only;
+    // Lantern Draughts are the cleansing item. Old 0..20 saves migrate x5.
+    private var corruption992: Int = if (prefs.contains("corruption1004"))
+        prefs.getInt("corruption1004", 0).coerceIn(0, Corruption992.MAX)
+    else prefs.getInt("corruption992", 0).coerceIn(0, 20) * Corruption992.STEP
     private var lanternDraught992: Int = prefs.getInt("lantern_draught992", 0).coerceAtLeast(0)
     private var corruptHoardT992 = 60f
     private var corruptWhisperT992 = 50f
@@ -4784,7 +4787,8 @@ class GameView(context: Context) : View(context) {
             .putString("artifact_armor970", artifactArmor970)
             .putInt("shard_dust976", shardDust976)
             .putInt("essence976", essence976)
-            .putInt("corruption992", corruption992)   // v9.92
+            .putInt("corruption1004", corruption992)   // v10.04: 0..100 scale
+            .putInt("corruption992", corruption992 / Corruption992.STEP)   // old-scale mirror for downgrades
             .putInt("lantern_draught992", lanternDraught992)
             .putString("quests987", Quests987.encode(questActive987))   // v10.00: the 8 quest slots
             .putLong("quest_seed990", questSeed990)
@@ -6330,7 +6334,7 @@ class GameView(context: Context) : View(context) {
     ) {
         if (!isHostileRemote(r) || rawDmg <= 0) return
         var dmg = rawDmg
-        if (corruption992 >= 5) dmg = max(1, Math.round(dmg * Corruption992.dmgMult(corruption992)).toInt())   // v9.92 warping trait
+        if (corruption992 > 0) dmg = max(1, Math.round(dmg * Corruption992.dmgMult(corruption992)).toInt())   // v10.04: Corruption weakens your damage
         if (weakenT > 0f) dmg = UndeadRules.weakened(dmg)
         if (deathWeakT > 0f) dmg = max(1, (dmg * PotionBarRules.WEAK_MULT).toInt())
         if (pbLeechT > 0f && !dead) heroHp = min(maxHp(), heroHp + max(1, (dmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
@@ -8484,12 +8488,15 @@ class GameView(context: Context) : View(context) {
 
     // ---- progression (Veyra's rules, exact) ----
 
-    /** Modifier: (score − 10) ÷ 2, rounded down. */
-    private fun statMod(score: Int) = Math.floorDiv(score - STAT_BASE, 2)   // v8.53
+    /** v10.04: effective stat after Corruption's -1% per point to all stats. */
+    private fun effStat992(raw: Int): Float = Corruption992.effStat(raw, corruption992)
+
+    /** Modifier: (effective score − 10) ÷ 2, rounded down. */
+    private fun statMod(score: Int) = Math.floor((effStat992(score) - STAT_BASE) / 2.0).toInt()   // v8.53
 
     // ---- v8.36: every stat point above 10 counts ----
-    /** Half-point modifier: +0.5 per point above 10 (11 = +0.5, 12 = +1 ... 20 = +5). */
-    private fun statModF(score: Int): Float = (score - STAT_BASE) / 2f
+    /** Half-point modifier: +0.5 per effective point above 10 (11 = +0.5, 12 = +1 ... 20 = +5). */
+    private fun statModF(score: Int): Float = (effStat992(score) - STAT_BASE) / 2f
     /** Fractional bonus -> whole number; the fraction is the chance of +1 more (e.g. +2.5 = 2, or 3 half the time). */
     private fun fracInt(v: Float): Int {
         if (v <= 0f) return Math.round(v)
@@ -8509,12 +8516,12 @@ class GameView(context: Context) : View(context) {
     // now max + half max + half min, cap +9 at 5/5, unchanged at 0-1 early.
     private fun spellStatBonus(i: Int, c: Int): Int = max(i, c) + Math.floorDiv(max(i, c), 2) + Math.floorDiv(min(i, c), 2)
     private fun healStatBonus942(): Int = spellStatBonus(statModR(statWis), statModR(statCha))   // v9.42 healing scales WIS + CHA
-    private fun luckCritChance() = 0.05f + 0.015f * (statLuck - STAT_BASE).coerceAtLeast(0)   // v8.41: was 2.5% per point
+    private fun luckCritChance() = 0.05f + 0.015f * (effStat992(statLuck) - STAT_BASE).coerceAtLeast(0f)   // v8.41: was 2.5% per point
 
     /** HP: hit die max + full CON score, + level-up rolls. */
     /** v7.67: class HP (flat and a share) and kit HP (Bear Form) on top of everything else. */
     private fun maxHp(): Int = formHp961() + ((maxHpBase() + KitRules.classHp(heroClass?.name) + kitStats[KitRules.B_HP]).toLong() * (1000 + KitRules.classHpPm(heroClass?.name) + runeT.hpPm) / 1000).coerceAtMost(1_000_000_000L).toInt() + (if (pbVitalT > 0f) pbVitalBonus else 0)   // v8.06 clamp   // v7.69 runes: + max HP %; v8.04 Vitality potion
-    private fun maxHpBase() = HIT_DIE_MAX + 10 + CON_HP_PER_POINT * (statCon - STAT_BASE) + levelHp +   // v8.36: +5 max HP per CON above 10 PassiveRules.toughnessHp(effSkillLevel(SkillType.TOUGHNESS.ordinal)) +
+    private fun maxHpBase() = HIT_DIE_MAX + 10 + (CON_HP_PER_POINT * (effStat992(statCon) - STAT_BASE)).toInt() + levelHp +   // v8.36: +5 max HP per CON above 10 PassiveRules.toughnessHp(effSkillLevel(SkillType.TOUGHNESS.ordinal)) +
         // v7.41 Fortify.
         fortifyHpNow() +
         // v7.44 Warrior.
@@ -8533,10 +8540,10 @@ class GameView(context: Context) : View(context) {
         setT().maxHp   // v8.45 named sets
 
     /** Power: (STR + DEX + CON) ÷ 3, rounded down. */
-    private fun powerPool(): Float = (statStr + statDex + statCon + 3 * StatBaseRules.SHIFT) / 3f + setT().maxPower   // v8.36: +1/3 per point
+    private fun powerPool(): Float = (effStat992(statStr) + effStat992(statDex) + effStat992(statCon) + 3 * StatBaseRules.SHIFT) / 3f + setT().maxPower   // v8.36: +1/3 per point
 
     /** Magic: (INT + WIS + CHA) ÷ 3, rounded down. */
-    private fun magicPool(): Float = setT().maxMagic + (statInt + statWis + statCha + 3 * StatBaseRules.SHIFT) / 3f + when (heroClass) {
+    private fun magicPool(): Float = setT().maxMagic + (effStat992(statInt) + effStat992(statWis) + effStat992(statCha) + 3 * StatBaseRules.SHIFT) / 3f + when (heroClass) {
         // v7.44 class bonus.
         HeroClass.MAGE -> ClassRules.MAGE_MAGIC
         HeroClass.NECROMANCER -> ClassRules.NECRO_MAGIC
@@ -9920,7 +9927,7 @@ class GameView(context: Context) : View(context) {
     private var conRegenAcc935 = 0f
     private var wisRegenAcc936 = 0f
     private var strRegenAcc937 = 0f
-    private fun luckLoot937() = 1f + 0.005f * statLuck   // v9.37 Luck +0.5% drop chance/pt
+    private fun luckLoot937() = 1f + 0.005f * effStat992(statLuck)   // v9.37 Luck +0.5% drop chance/pt
     /** v9.40: new-map monsters carry ~3x the HP/XP of Graveyard ones but
      *  dropped at the same flat rates (loot/min ~1/3). Gear/rune/scroll/shard
      *  chances are multiplied on the new maps; the Scar gets less because its
@@ -15286,13 +15293,13 @@ class GameView(context: Context) : View(context) {
         Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }.maxByOrNull { shardCount925(it.name) }
 
     /** v10.00 corruption shrine: violet banner (fixed), then scrollable
-     *  20-segment meter, stat chips, warping-trait cards and a 2x2
+     *  segmented meter, stat chips, warping-trait cards and a 2x2
      *  cleansing grid — nothing overlaps on shorter screens. */
     private fun drawCorruptionTab992(canvas: Canvas) {
         val p = statsPanelRect()
         val col = Corruption992.color(corruption992)
         ui998Header(canvas,
-            "☠ CORRUPTION " + corruption992 + "/20 — " + Corruption992.stageName(corruption992).uppercase(),
+            "☠ CORRUPTION " + corruption992 + "/100 — " + Corruption992.stageName(corruption992).uppercase(),
             "$coins coins · $essence976 Essence · raw shards carried " + corruptTotalShards992() +
                 " · Lantern Draughts x" + lanternDraught992 +
                 " · gathering shards raises it, hoarding 10+ whispers",
@@ -15300,16 +15307,16 @@ class GameView(context: Context) : View(context) {
         corruptScrollY1000 = corruptScrollY1000.coerceIn(0f, corruptMaxScroll1000())
         canvas.save()
         canvas.clipRect(p.left, p.top + 204f, p.right, armoryListBottom())
-        // Segmented meter: 20 cells, threshold notches at 5/10/15.
+        // Segmented meter: 20 cells of 5 points, threshold notches at 25/50/75.
         val mx = p.left + 24f; val mw = p.width() - 48f; val my = corruptContentTop1000()
         val cellGap = 4f
         val cellW = (mw - cellGap * 19f) / 20f
         for (i in 0 until 20) {
             val cx0 = mx + i * (cellW + cellGap)
-            val lit = i < corruption992
+            val lit = corruption992 > i * Corruption992.STEP
             paint.style = Paint.Style.FILL
-            paint.color = if (lit) Corruption992.color(i + 1) else Color.argb(120, 0x2A, 0x24, 0x3E)
-            if (lit && i == corruption992 - 1) paint.alpha = 190 + (66 * (0.5f + 0.5f * sin(time * 4f))).toInt()
+            paint.color = if (lit) Corruption992.color((i + 1) * Corruption992.STEP) else Color.argb(120, 0x2A, 0x24, 0x3E)
+            if (lit && corruption992 > 0 && i == (corruption992 - 1) / Corruption992.STEP) paint.alpha = 190 + (66 * (0.5f + 0.5f * sin(time * 4f))).toInt()
             canvas.drawRoundRect(RectF(cx0, my, cx0 + cellW, my + 44f), 8f, 8f, paint)
             paint.alpha = 255
             if (lit) {
@@ -15323,11 +15330,11 @@ class GameView(context: Context) : View(context) {
         }
         // Stat chips.
         val chips = listOf(
-            "DAMAGE" to "x" + Corruption992.dmgMult(corruption992),
-            "HEALING" to "x" + Corruption992.healMult(corruption992),
-            "PRICES" to "x" + Corruption992.priceMult(corruption992),
-            "SPEED" to "x" + Corruption992.speedMult(corruption992),
-            "LIFESTEAL" to (Corruption992.leechFrac(corruption992) * 100).toInt().toString() + "%",
+            "DAMAGE" to Corruption992.multText(Corruption992.dmgMult(corruption992)),
+            "HEALING" to Corruption992.multText(Corruption992.healMult(corruption992)),
+            "STATS" to "-" + corruption992 + "%",
+            "SPEED" to Corruption992.multText(Corruption992.speedMult(corruption992).toDouble()),
+            "TAKEN" to Corruption992.multText(Corruption992.takenMult(corruption992)),
             "THE HUNT" to if (Corruption992.huntEvery(corruption992) > 0f)
                 "every " + Corruption992.huntEvery(corruption992).toInt() + "s" else "—"
         )
@@ -15366,16 +15373,16 @@ class GameView(context: Context) : View(context) {
                 r.width() - 44f), r.left + 24f, r.top + 36f, menuTabTextPaint)
             menuTabTextPaint.textSize = 22f
             menuTabTextPaint.color = if (on) Color.argb(235, 240, 236, 252) else Color.argb(150, 205, 205, 225)
-            canvas.drawText(ellipsize(menuTabTextPaint, "✦ " + tr.benefit, r.width() - 44f), r.left + 24f, r.top + 66f, menuTabTextPaint)
+            canvas.drawText(ellipsize(menuTabTextPaint, "☠ " + tr.penalty, r.width() - 44f), r.left + 24f, r.top + 66f, menuTabTextPaint)
             menuTabTextPaint.color = if (on) Color.argb(225, 255, 190, 200) else Color.argb(130, 190, 190, 210)
-            canvas.drawText(ellipsize(menuTabTextPaint, "Cost: " + tr.cost, r.width() - 44f), r.left + 24f, r.top + 94f, menuTabTextPaint)
+            canvas.drawText(ellipsize(menuTabTextPaint, tr.detail, r.width() - 44f), r.left + 24f, r.top + 94f, menuTabTextPaint)
         }
         // Cleanse summary above the buttons.
         menuTabTextPaint.textAlign = Paint.Align.CENTER
         menuTabTextPaint.textSize = 23f
         menuTabTextPaint.color = Color.rgb(0xFF, 0xE8, 0x9A)
         canvas.drawText(ellipsize(menuTabTextPaint,
-            "🕯 Cleanse: rite -3 · Lantern Draught -2 · destroy a raw shard -1 · finish quests -1 · slay a world boss -2",
+            "🕯 Cleanse: rite -15 · Lantern Draught -10 · destroy a raw shard -5 · finish quests -5 · slay a world boss -10",
             p.width() - 80f), p.centerX(), buttonsTop - 16f, menuTabTextPaint)
         // Cleansing buttons: title + sub-line.
         val pick = corruptDestroyPick992()
@@ -15385,10 +15392,10 @@ class GameView(context: Context) : View(context) {
             "DRINK DRAUGHT",
             if (corruptArm992 == "destroy") "SURE?" else "DESTROY SHARD")
         val subs = listOf(
-            "-3 · " + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " Ess",
-            corruptPrice992(Corruption992.DRAUGHT_PRICE).toString() + "c · drink for -2",
-            "x" + lanternDraught992 + " carried · -2",
-            (pick?.name ?: "none carried") + " · -1")
+            "-15 · " + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " Ess",
+            corruptPrice992(Corruption992.DRAUGHT_PRICE).toString() + "c · drink for -10",
+            "x" + lanternDraught992 + " carried · -10",
+            (pick?.name ?: "none carried") + " · -5")
         val enabled = listOf(
             corruption992 > 0 && coins >= Corruption992.riteCoins(corruption992, level) && essence976 >= Corruption992.riteEssence(corruption992),
             coins >= corruptPrice992(Corruption992.DRAUGHT_PRICE),
@@ -15460,7 +15467,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val col = Corruption992.color(corruption992)
         canvas.drawText("Raw shards " + corruptTotalShards992() + " · $coins coins · $essence976 Essence · " +
-            shardDust976 + " Dust · Draughts x" + lanternDraught992 + " · Corruption " + corruption992 + "/20",
+            shardDust976 + " Dust · Draughts x" + lanternDraught992 + " · Corruption " + corruption992 + "/100",
             w / 2f, p.top + 142f, subPaint)
         val oldSize = menuTabTextPaint.textSize
         val oldAlign = menuTabTextPaint.textAlign
@@ -16806,18 +16813,18 @@ class GameView(context: Context) : View(context) {
             if (regenAcc >= EnchantRules.regenEvery(rg)) { regenAcc = 0f; heroHp = min(maxHp(), heroHp + 1) }
         } else regenAcc = 0f
         // v9.35 CON regen: +0.15 HP/s per CON point
-        if (!dead && heroHp > 0 && heroHp < maxHp() && statCon > 0) {
-            conRegenAcc935 += dt * 0.15f * statCon
+        if (!dead && heroHp > 0 && heroHp < maxHp() && effStat992(statCon) > 0f) {
+            conRegenAcc935 += dt * 0.15f * effStat992(statCon)
             if (conRegenAcc935 >= 1f) { val h = conRegenAcc935.toInt(); conRegenAcc935 -= h; heroHp = min(maxHp(), heroHp + h) }
         } else conRegenAcc935 = 0f
         // v9.36 WIS regen: +0.1 Magic/s per WIS point
-        if (!dead && heroHp > 0 && curMagic < magicPool() && statWis > 0) {
-            wisRegenAcc936 += dt * 0.1f * statWis
+        if (!dead && heroHp > 0 && curMagic < magicPool() && effStat992(statWis) > 0f) {
+            wisRegenAcc936 += dt * 0.1f * effStat992(statWis)
             if (wisRegenAcc936 >= 1f) { val m = wisRegenAcc936.toInt(); wisRegenAcc936 -= m; curMagic = min(magicPool(), curMagic + m) }
         } else wisRegenAcc936 = 0f
         // v9.37 STR regen: +0.05 Power/s per STR point
-        if (!dead && heroHp > 0 && curPower < powerPool() && statStr > 0) {
-            strRegenAcc937 += dt * 0.05f * statStr
+        if (!dead && heroHp > 0 && curPower < powerPool() && effStat992(statStr) > 0f) {
+            strRegenAcc937 += dt * 0.05f * effStat992(statStr)
             if (strRegenAcc937 >= 1f) { val pw = strRegenAcc937.toInt(); strRegenAcc937 -= pw; curPower = min(powerPool(), curPower + pw) }
         } else strRegenAcc937 = 0f
         // A spark off the enchanted weapon now and then (shared with friends).
@@ -20746,7 +20753,7 @@ class GameView(context: Context) : View(context) {
             (if (dominantArmorWeight919() == 1) ArmorMastery919.lightDodge(effArmorMasteryLv919(1)) else 0f)   // v8.45; v9.19 Light mastery
         if (agiDodge > 0f) ch = 1f - (1f - ch) * (1f - agiDodge.coerceAtMost(0.50f))
         if (pbHasteT > 0f) ch = 1f - (1f - ch) * (1f - PotionBarRules.evadeChance(pbHasteTier))   // v8.04 Evasion potion
-        val dexDodge937 = min(0.08f, 0.004f * statDex)   // v9.37 DEX dodge +0.4%/pt cap +8%
+        val dexDodge937 = min(0.08f, 0.004f * effStat992(statDex))   // v9.37 DEX dodge +0.4%/pt cap +8%
         if (dexDodge937 > 0f) ch = 1f - (1f - ch) * (1f - dexDodge937)
         if (ch <= 0f || Random.nextFloat() >= ch) return false
         netText(FloatText(hx, hz - 58f, "DODGE", 0.8f, Color.rgb(0xAA, 0xFF, 0xDD), false))
@@ -21723,6 +21730,7 @@ class GameView(context: Context) : View(context) {
         // v7.67 kit: a weakened attacker; damage taken cut (or raised: Blood Frenzy, Death Wish).
         if (src != null && src.kWeakT > 0f) mult *= 1f - src.kWeakPm / 1000f
         if (kitStats[KitRules.B_CUT] != 0) mult *= 1f - kitStats[KitRules.B_CUT] / 1000f
+        mult *= Corruption992.takenMult(corruption992).toFloat()   // v10.04: Corruption makes hits land harder
         mult *= formCut961()   // v9.61 transformation damage reduction
         val bl = passiveSkillLv(SkillType.BULWARK)
         if (bl > 0 && Random.nextFloat() < PassiveRules.bulwarkChance(bl, hasShield())) {
@@ -28996,7 +29004,7 @@ class GameView(context: Context) : View(context) {
         val rounded = Math.round(raw * 2f) / 2f
         return if (pool > 0f && rounded > pool) max(base.toFloat(), pool).let { if (it > rounded) rounded else it } else rounded
     }
-    private fun spellCostNow(s: SpellType): Float = scaledAbilityCost(s.magicCost, effSpellLevel(s.ordinal), magicPool()) * (1f - min(0.20f, 0.01f * statInt))   // v9.37 INT -1% Magic cost/pt cap -20%
+    private fun spellCostNow(s: SpellType): Float = scaledAbilityCost(s.magicCost, effSpellLevel(s.ordinal), magicPool()) * (1f - min(0.20f, 0.01f * effStat992(statInt)))   // v9.37 INT -1% Magic cost/pt cap -20%
     private fun skillCostNow(s: SkillType): Float = scaledAbilityCost(s.powerCost, effSkillLevel(s.ordinal), powerPool())
     private fun fmtCost(v: Float): String { val t = Math.round(v * 2f) / 2f; return if (t == t.toInt().toFloat()) t.toInt().toString() else t.toString() }
 
@@ -29008,7 +29016,7 @@ class GameView(context: Context) : View(context) {
         val lv = effSpellLevel(s.ordinal)
         if (lv <= 0 || s.passive) return
         // v7.53: still cooling down - refused (the button shows the seconds left).
-        val spellCdTime = SpellCooldownRules.cooldown(s, lv) * (1f - EnchantRules.quickenedCut(ench("QUICKENED"))) * (1f - min(0.30f, 0.015f * statCha))   // v8.10 Quickened, v9.36 CHA -1.5%/pt cap -30%
+        val spellCdTime = SpellCooldownRules.cooldown(s, lv) * (1f - EnchantRules.quickenedCut(ench("QUICKENED"))) * (1f - min(0.30f, 0.015f * effStat992(statCha)))   // v8.10 Quickened, v9.36 CHA -1.5%/pt cap -30%
         if (spellCdTime > 0f && spellCd[s.ordinal] > 0f) return
         // Targeted spells need a monster — do not spend
         // Magic when there is nothing to hit.
@@ -29494,7 +29502,7 @@ class GameView(context: Context) : View(context) {
         // v7.37 actives both). Nothing is spent if the skill
         // can't go off right now (held, no target, ...).
         if (skillBlocked(s)) { sound.play("error", 0.5f); return }
-        val cd = skillCooldown(s, lv) * (1f - min(0.30f, 0.015f * statGrace))   // v9.37 Grace -1.5% skill cooldown/pt cap -30%
+        val cd = skillCooldown(s, lv) * (1f - min(0.30f, 0.015f * effStat992(statGrace)))   // v9.37 Grace -1.5% skill cooldown/pt cap -30%
         val useCost = skillCostNow(s)   // v8.40
         if (useCost > 0f && curPower < useCost) return
         if (cd > 0f && skillCd[s.ordinal] > 0f) return
@@ -29943,7 +29951,7 @@ class GameView(context: Context) : View(context) {
             (pbCritT > 0f && Random.nextFloat() < PotionBarRules.critAdd(pbCritTier)) ||   // v8.01 crit potion
             (setT().critPct > 0f && Random.nextFloat() < setT().critPct / 100f)   // v8.45 Phantom
         // v8.36 Luck: +1.5% crit chance per Luck above 10 (5% at 10 up to 20% at 20), rolled on top of a natural 20.
-        if (!crit && statLuck > STAT_BASE && Random.nextFloat() < (luckCritChance() - 0.05f) / 0.95f) crit = true
+        if (!crit && effStat992(statLuck) > STAT_BASE && Random.nextFloat() < (luckCritChance() - 0.05f) / 0.95f) crit = true
         if (!crit && w == weapon && giWeaponAffix(GearLootRules.W_CRIT) > 0 && Random.nextFloat() < giWeaponAffix(GearLootRules.W_CRIT) / 100f) crit = true   // v8.38 affix
         if (luckyNext) luckyNext = false
         // v8.28: accuracy upgrade & accuracy weapon runes add flat to-hit (+1 per 2 lv) + crit chance.
@@ -30087,12 +30095,9 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v9.71: toughness grows per level — damage taken cut up to 40%.
         if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.hunt1001) Corruption992.HUNT_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
-        // v9.92 warping traits: your damage grows, Claimed+ drink a little of it back.
-        if (!ally && totalDmg > 0 && corruption992 >= 5) {
+        // v10.04: Corruption only weakens — your damage falls with every point.
+        if (!ally && totalDmg > 0 && corruption992 > 0) {
             totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
-            val leech992 = Corruption992.leechFrac(corruption992)
-            if (leech992 > 0.0 && !dead && heroHp > 0 && heroHp < maxHp())
-                heroHp = min(maxHp(), heroHp + corruptHeal992(max(1, (totalDmg * leech992).toInt())))
         }
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
@@ -30725,11 +30730,11 @@ class GameView(context: Context) : View(context) {
         val afterStage = Corruption992.stage(corruption992)
         val col = Corruption992.color(corruption992)
         // v10.00: float text shows the new total; no chat per Corruption point.
-        floatTexts.add(FloatText(hx, hz - 110f, "CORRUPTION " + corruption992 + "/20", 1.6f, col, true))
+        floatTexts.add(FloatText(hx, hz - 110f, "CORRUPTION " + corruption992 + "/100", 1.6f, col, true))
         spawnRing(hx, hz, col, 180f)
         if (afterStage > beforeStage) {
             val tr = Corruption992.TRAITS[afterStage - 1]
-            addChat("☠ WARPING TRAIT — " + tr.name + " (" + tr.at + "): " + tr.benefit + ". Cost: " + tr.cost, col)
+            addChat("☠ WARPING TRAIT — " + tr.name + " (" + tr.at + "): " + tr.penalty + ". " + tr.detail, col)
             floatTexts.add(FloatText(hx, hz - 150f, tr.name.uppercase() + "!", 2.2f, col, true))
             sound.play("levelup", 0.7f)
             if (afterStage >= 3) corruptHuntT992 = min(corruptHuntT992, 60f)   // the King notices soon
@@ -30754,7 +30759,7 @@ class GameView(context: Context) : View(context) {
     private fun corruptGather992(count: Int, bossShard: Boolean, worldBossShard: Boolean = false) {
         var gain = 0
         repeat(count) {
-            if (Random.nextFloat() < Corruption992.gatherChance(corruptTotalShards992(), bossShard, worldBossShard)) gain++
+            if (Random.nextFloat() < Corruption992.gatherChance(corruptTotalShards992(), bossShard, worldBossShard)) gain += Corruption992.GATHER_GAIN
         }
         if (gain > 0) gainCorruption992(gain, when {
             worldBossShard -> "the world boss's shards burn cold in your pack"
@@ -30772,7 +30777,7 @@ class GameView(context: Context) : View(context) {
             corruptHoardT992 = 60f
             val total = corruptTotalShards992()
             if (Random.nextFloat() < Corruption992.hoardChance(total))
-                gainCorruption992(1, "hoarding " + total + " raw shards")
+                gainCorruption992(Corruption992.HOARD_GAIN, "hoarding " + total + " raw shards")
         }
         // v10.00: corruption whispers no longer spam chat.
         // The Hollow hunt: Claimed and Lost are hunted.
@@ -30786,12 +30791,12 @@ class GameView(context: Context) : View(context) {
                 floatTexts.add(FloatText(hx, hz - 140f, "THE HOLLOW HUNT!", 2.4f, Corruption992.color(corruption992), true))
                 sound.play("howl", 0.9f)
                 if (!netMirror()) {   // host/solo spawns; a guest's world is the host's
-                    val n = if (corruption992 >= 20) 4 else 3
+                    val n = if (corruption992 >= Corruption992.MAX) 4 else 3
                     for (i in 0 until n) {
                         val a = i * 6.2832f / n + Random.nextFloat()
                         val type = if (i == 0) MonsterType.WRAITH else MonsterType.VOID_SPAWN
                         val c = spawnCrawler(type, hx + cos(a) * 430f, hz + sin(a) * 430f,
-                            max(1, level + if (corruption992 >= 20) 3 else 1))
+                            max(1, level + if (corruption992 >= Corruption992.MAX) 3 else 1))
                         c.shard994 = false; c.shardAff994 = ""   // hunters serve the King; they carry no shard
                         c.hunt1001 = true   // v10.01: much stronger than a plain Wraith/Void Spawn
                         applyMonLevel(c, c.lvl)   // reset any corrupted-carrier HP roll first
@@ -30804,7 +30809,7 @@ class GameView(context: Context) : View(context) {
         }
     }
 
-    /** Lanternbearer rite: coins + Essence for up to 3 Corruption removed. */
+    /** Lanternbearer rite: coins + Essence for up to 15 Corruption removed. */
     private fun corruptRite992() {
         if (corruption992 <= 0) { addChat("🕯 The Lanternbearers find no corruption to burn away.", Color.rgb(0xFF, 0xE8, 0x9A)); sound.play("click"); return }
         val coinsCost = Corruption992.riteCoins(corruption992, level)
@@ -30838,13 +30843,13 @@ class GameView(context: Context) : View(context) {
         saveGear()
     }
 
-    /** Destroy one raw shard: -1 Corruption, the shard is gone for good. */
+    /** Destroy one raw shard: -5 Corruption, the shard is gone for good. */
     private fun corruptDestroyShard992(aff: Shards925.Affinity) {
         if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
         shardCounts925[aff.name] = shardCount925(aff.name) - 1
         addChat("🕯 You destroy a raw " + aff.name + " shard. It screams, then silence.", aff.color)
         sound.play("heal", 0.7f)
-        if (cleanseCorruption992(1, "destroying a raw shard") == 0) saveGear()
+        if (cleanseCorruption992(Corruption992.DESTROY_REMOVE, "destroying a raw shard") == 0) saveGear()
     }
 
     // ================= v9.25 shards + infusion =================
@@ -31132,7 +31137,7 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(hx, hz - 120f, aff.name.uppercase() + " INFUSED!", 1.8f, aff.color, true))
         spawnRing(hx, hz, aff.color, 220f)
         sound.play("levelup", 0.9f)
-        if (Random.nextFloat() < Corruption992.INFUSE_CHANCE) gainCorruption992(1, "infusing a raw shard into your gear")   // v9.92
+        if (Random.nextFloat() < Corruption992.INFUSE_CHANCE) gainCorruption992(Corruption992.INFUSE_GAIN, "infusing a raw shard into your gear")   // v9.92
         saveGear()
     }
 
@@ -31155,7 +31160,7 @@ class GameView(context: Context) : View(context) {
         val aff = Shards925.byName(affName)
         addChat("Stripped the " + affName + " infusion for " + Shards925.STRIP_COST + " coins. The shard is destroyed.", aff?.color ?: Color.WHITE)
         sound.play("buy")
-        cleanseCorruption992(1, "the stripped shard is destroyed")   // v9.92
+        cleanseCorruption992(Corruption992.DESTROY_REMOVE, "the stripped shard is destroyed")   // v9.92
         saveGear()
     }
 
@@ -31226,8 +31231,8 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine("One infusion per item; re-infusing replaces it and the old shard is lost. Stripping costs " +
             Shards925.STRIP_COST + " coins and destroys the shard. Coins: " + coins,
             RuneViewRules.metaPx(u), RUNE_GREY, false, 10f * u))
-        lines.add(RdLine("☠ Corruption " + corruption992 + "/20 (" + Corruption992.stageName(corruption992) +
-            "): gathering shards raises it, infusing may nudge it. Destroying this shard sheds 1. See MENU > CORRUPT.",
+        lines.add(RdLine("☠ Corruption " + corruption992 + "/100 (" + Corruption992.stageName(corruption992) +
+            "): gathering shards raises it and weakens you, infusing may nudge it. Destroying this shard sheds 5. See MENU > CORRUPT.",
             RuneViewRules.metaPx(u), Corruption992.color(corruption992), true, 6f * u))
         val btns = ArrayList<MBtn>()
         btns.add(MBtn("INFUSE WEAPON" + (if (w != null) " (" + w.label + ")" else ""), aff.color,
@@ -31241,8 +31246,8 @@ class GameView(context: Context) : View(context) {
         val sellPrice939 = if (aff.name == "Unbound") 250 else 100   // v9.39
         btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
             armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
-        btns.add(MBtn("DESTROY 1 SHARD (-1 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
-            armLabel = "DESTROY? SHARD GONE, -1 CORRUPTION", enabled = count > 0) { corruptDestroyShard992(aff) })   // v9.92
+        btns.add(MBtn("DESTROY 1 SHARD (-5 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
+            armLabel = "DESTROY? SHARD GONE, -5 CORRUPTION", enabled = count > 0) { corruptDestroyShard992(aff) })   // v9.92
         return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
     }
 
@@ -31272,7 +31277,7 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(hx, hz - 120f, "ARTIFACT FORGED!", 1.8f, aff.color, true))
         spawnRing(hx, hz, aff.color, 260f)
         sound.play("levelup", 0.9f)
-        gainCorruption992(Corruption992.FORGE_GAIN + if (Random.nextFloat() < Corruption992.FORGE_SECOND_CHANCE) 1 else 0,
+        gainCorruption992(Corruption992.FORGE_GAIN + if (Random.nextFloat() < Corruption992.FORGE_SECOND_CHANCE) Corruption992.FORGE_SECOND_GAIN else 0,
             "forging an artifact from raw shards")   // v9.92
         saveGear()
     }
@@ -31625,7 +31630,7 @@ class GameView(context: Context) : View(context) {
             (if (blocking) 0.5f else 1f) * (if (slowedT > 0f) 0.5f else 1f) *
             (if (swiftT > 0f) 1.18f else 1f) *
             (if (secondWindT > 0f) PassiveRules.WIND_SPEED else 1f) *
-            hasteMove() * kitMoveMult() * formSpeed961() * Corruption992.speedMult(corruption992) *   // v9.92 Marked+
+            hasteMove() * kitMoveMult() * formSpeed961() * Corruption992.speedMult(corruption992) *   // v10.04: Corruption slows you
             ArmorRules.moveMult(moveBonus()))
         val speed = if (speedRaw.isNaN() || speedRaw < 50f) 50f else speedRaw   // v9.48 defensive floor
         val len = sqrt(joyX * joyX + joyY * joyY)
@@ -39641,12 +39646,12 @@ class GameView(context: Context) : View(context) {
     private fun stat853Effect(i: Int): String {
         val sv = statValue(i)
         val m = statModF(sv)
-        val inv = (sv - STAT_BASE).coerceAtLeast(0)
+        val inv = (effStat992(sv) - STAT_BASE).coerceAtLeast(0f)   // v10.04: after Corruption's -1%/point
         return when (i) {
             0 -> "Melee dmg & saves " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 +" + fmtPool(0.05f * inv) + " Power regen/s"
             1 -> "AC " + signedHalf(m) + " (less in heavy) \u00b7 dodge +" + fmtPool(min(8f, 0.4f * inv)) + "% \u00b7 Power +" + fmtPool(inv / 3f)
-            2 -> "+" + (inv * CON_HP_PER_POINT) + " max HP \u00b7 +" + fmtPool(0.15f * inv) + " HP regen/s \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 AC " + signedHalf(m) + " unarmored only"   // v9.40 CON Power pool shown
-            3 -> "Spell dmg (shared w/ CHA) " + signedHalf(m) + " \u00b7 -" + min(20, inv) + "% Magic cost \u00b7 Magic +" + fmtPool(inv / 3f)
+            2 -> "+" + fmtPool(inv * CON_HP_PER_POINT) + " max HP \u00b7 +" + fmtPool(0.15f * inv) + " HP regen/s \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 AC " + signedHalf(m) + " unarmored only"   // v9.40 CON Power pool shown
+            3 -> "Spell dmg (shared w/ CHA) " + signedHalf(m) + " \u00b7 -" + fmtPool(min(20f, inv)) + "% Magic cost \u00b7 Magic +" + fmtPool(inv / 3f)
             4 -> "Magic AC " + signedHalf(m) + " \u00b7 +" + fmtPool(0.1f * inv) + " Magic regen/s \u00b7 Magic +" + fmtPool(inv / 3f) + " \u00b7 heals " + signedHalf(m)   // v9.40 WIS Magic pool shown
             5 -> "Spell dmg (shared w/ INT) + magic weapons " + signedHalf(m) + " \u00b7 Magic +" + fmtPool(inv / 3f) + " \u00b7 -" + fmtPool(min(30f, 1.5f * inv)) + "% spell cooldown"   // v9.40 CHA spell damage + Magic pool shown
             6 -> "Crit " + Math.round(luckCritChance() * 1000f) / 10f + "% \u00b7 AC " + signedHalf(m * 0.6f) + " \u00b7 +" + fmtPool(0.5f * inv) + "% loot"
@@ -39875,7 +39880,7 @@ class GameView(context: Context) : View(context) {
             val nameY = blkTop + blkH * 0.36f
             val name = if (tw < 230f) statNames[i].uppercase() else stat853Full[i]
             st853Draw(canvas, name, tx, nameY, min(24f, r.height() * 0.28f), col, Paint.Align.LEFT, tw * 0.62f)
-            val valTxt = sv.toString() + " / " + STAT_CAP
+            val valTxt = (if (corruption992 > 0) fmtPool(effStat992(sv)) + " (" + sv + ")" else sv.toString()) + " / " + STAT_CAP   // v10.04: effective (raw)
             st853Draw(canvas, valTxt, textR, nameY + 2f, min(30f, r.height() * 0.36f), if (sv >= STAT_CAP) MenuUiArt.GOLD_BRIGHT else Color.WHITE, Paint.Align.RIGHT, tw * 0.36f)
             // investment bar
             val inv = (sv - STAT_BASE).coerceIn(0, STAT_CAP - STAT_BASE)
