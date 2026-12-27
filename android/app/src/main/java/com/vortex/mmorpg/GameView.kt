@@ -3081,6 +3081,10 @@ class GameView(context: Context) : View(context) {
     private val questActive987: MutableList<Quests987.Active> = Quests987.decode(prefs.getString("quests987", null))
     private var questSeed990: Long = prefs.getLong("quest_seed990", 0L)
     private var questCheckT987 = 0f
+    // v9.91 explore anti vote-hop: dwell time + kills on the current map
+    private var questExploreMap991 = -1
+    private var questExploreDwell991 = 0f
+    private var questExploreKills991 = 0
     init { questEnsureSlots990() }   // migrate/fill the 3 slots before the first frame (silent: chat not ready yet)
     // v9.88 pets: owned (id -> level/xp) + equipped companion
     private val petsOwned988: MutableMap<String, Pets988.Owned> = Pets988.decode(prefs.getString("pets988", null))
@@ -3088,6 +3092,9 @@ class GameView(context: Context) : View(context) {
     private var petX988 = 0f; private var petY988 = 0f; private var petFace988 = 1f
     private var petHp988 = 1f; private var petDownT988 = 0f; private var petBiteCd988 = 0f
     private val petCds988 = FloatArray(5)
+    // v9.91: per-pet HP/downed/cooldown state, preserved across swaps + relaunch
+    private val petStates991: MutableMap<String, Pets988.State> =
+        Pets988.decodeStates(prefs.getString("pet_state991", null))
     private var petPlaced988 = false; private var petMoving988 = 0f
     private fun artifactWeaponObj970(): Shards925.Affinity? =
         if (Artifacts970.key(artifactWeapon970, false) in artifactsOwned970) Shards925.byName(artifactWeapon970) else null
@@ -4685,6 +4692,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun saveGear() {
+        petStore991()   // v9.91: snapshot active pet HP/cooldowns before writing
         if (gearInstReady) { giSyncEquipped(); giPullMirrors(); giMirror() }   // v8.38
         prefs.edit()
             .also { if (gearInstReady) giSaveEditor(it) }
@@ -4721,6 +4729,7 @@ class GameView(context: Context) : View(context) {
             .putLong("quest_seed990", questSeed990)
             .putString("pets988", Pets988.encode(petsOwned988))   // v9.88
             .putString("pet_equipped988", petEquipped988)
+            .putString("pet_state991", Pets988.encodeStates(petStates991))   // v9.91
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
@@ -5729,7 +5738,7 @@ class GameView(context: Context) : View(context) {
             "wb_heal_credit" -> if (netHost()) { val to = o.optString("to"); if (to == online.myId || remotes.containsKey(to)) wbAddHealPoints978(to, o.optDouble("pts", 0.0), o.optInt("amt", 0)) }   // v9.80 actual HP landed
             "wb_state" -> wbStateRecv980(o)   // v9.80 contribution sync / late join / host takeover
             "wb_reward" -> wbRewardRecv978(o)
-            "wb_end" -> { wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f; wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear(); wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0 }
+            "wb_end" -> { wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f; wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear(); wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0; wbSchedule991() }   // v9.91
             "map_go" -> {
                 startNextMatch(GameModeRules.mapByOrdinal(o.optInt("map", 0)))
             }
@@ -9865,6 +9874,10 @@ class GameView(context: Context) : View(context) {
     private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
     private fun bossRoll(c: Crawler) {
         if (state != GameState.ARENA) return
+        // v9.91: only PvM/FFA kills roll for a boss. Invasion (and PvP) kills
+        // used to increment/reset boss pity while spawning nothing there.
+        if (gameMode != GameMode.PVM && gameMode != GameMode.FFA) return
+        if (c.wb978 > 0) return   // v9.91: world bosses are not pity fodder either
         if (!BossSpawnRules.countsKill(c.type.name, c.b65Add)) return   // v7.65: no rolls from bosses or raised adds
         val rolls = FloatArray(BossSpawnRules.COUNT + 1) { Random.nextFloat() }
         val pool = when (currentMap) {
@@ -13641,7 +13654,19 @@ class GameView(context: Context) : View(context) {
     }
 
     // ==================== v9.78 WORLD BOSSES ====================
-    private var wbTimer978 = WorldBoss978.SPAWN_EVERY
+    // v9.91: the spawn timer is a persisted wall-clock deadline, so it
+    // survives closing the app and counts down in every mode/state (town,
+    // Invasion, PvP...) instead of only host PvM arena time. When it comes
+    // due outside PvM it holds, and the boss wakes on entering PvM arena.
+    private var wbDue991: Long = prefs.getLong("wb_due991", 0L)
+    private var wbTimer978: Float = run {
+        val now = System.currentTimeMillis()
+        if (wbDue991 <= 0L) {
+            wbDue991 = now + (WorldBoss978.SPAWN_EVERY * 1000f).toLong()
+            prefs.edit().putLong("wb_due991", wbDue991).apply()
+        }
+        ((wbDue991 - now) / 1000f).coerceIn(0f, WorldBoss978.SPAWN_EVERY)
+    }
     private var wbId978 = 0
     private var wbSpawned978 = false
     private var wbHpFrac978 = 1f
@@ -13682,6 +13707,7 @@ class GameView(context: Context) : View(context) {
         val def = WorldBoss978.def(id) ?: return
         if (wbId978 == id && wbBannerT978 > 0f) return
         wbId978 = id; wbSpawned978 = false; wbHpFrac978 = 1f; wbBannerT978 = 6f; wbIdle980 = 0f
+        wbSchedule991()   // v9.91: next deadline runs from the wake; kill/despawn reschedules
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
         wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         addChat("⚠ WORLD BOSS: " + def.name + " has awakened on " + def.map.label + "! Travel there and fight together — rewards by damage AND healing!", def.color)
@@ -13691,6 +13717,13 @@ class GameView(context: Context) : View(context) {
             if (netOnline() && remotes.isNotEmpty()) castMapVote(def.map)
             else addChat("Vote to travel: MENU > COUNCIL > MAP VOTE → " + def.map.label, Color.rgb(0xF2, 0xCC, 0x33))
         }
+    }
+
+    /** v9.91: start the next ~15-min countdown and persist its deadline. */
+    private fun wbSchedule991() {
+        wbTimer978 = WorldBoss978.SPAWN_EVERY
+        wbDue991 = System.currentTimeMillis() + (WorldBoss978.SPAWN_EVERY * 1000f).toLong()
+        prefs.edit().putLong("wb_due991", wbDue991).apply()
     }
 
     private fun wbTick978(dt: Float) {
@@ -13711,16 +13744,20 @@ class GameView(context: Context) : View(context) {
             wbAddHealPoints978(wbMyId978(), wbPendingHealPts978, wbPendingHealAmt978)
             wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         }
-        if (gameMode != GameMode.PVM || state != GameState.ARENA) return
         if (wbId978 == 0) {
-            wbTimer978 -= dt
-            if (wbTimer978 <= 0f) {
+            // v9.91: countdown runs in every mode/state and across app
+            // restarts (persisted deadline); the boss only wakes in PvM
+            // arena — if it comes due elsewhere it holds until you return.
+            wbTimer978 = ((wbDue991 - System.currentTimeMillis()) / 1000f)
+                .coerceIn(0f, WorldBoss978.SPAWN_EVERY)
+            if (wbTimer978 <= 0f && gameMode == GameMode.PVM && state == GameState.ARENA) {
                 val def = WorldBoss978.DEFS[Random.nextInt(WorldBoss978.DEFS.size)]
                 if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_alert").put("id", def.id))
                 wbAlert978(def.id, true)
             }
             return
         }
+        if (gameMode != GameMode.PVM || state != GameState.ARENA) return
         val def = WorldBoss978.def(wbId978) ?: run { wbId978 = 0; return }
         // v9.80: an ignored boss despawns instead of blocking every future
         // world boss; the spawn timer then resumes.
@@ -13981,7 +14018,7 @@ class GameView(context: Context) : View(context) {
         addChat("🌫 " + def.name + " faded from " + def.map.label + " — no damage for 5 minutes. The next world boss will wake in ~15 minutes.", def.color)
         if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_end"))
         wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f; wbIdle980 = 0f
-        wbTimer978 = WorldBoss978.SPAWN_EVERY
+        wbSchedule991()   // v9.91: persisted next-boss deadline
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
         wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
     }
@@ -14007,7 +14044,7 @@ class GameView(context: Context) : View(context) {
         if (ids.isEmpty()) addChat("  No contribution recorded — no rewards.", Color.WHITE)
         if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_end"))
         wbId978 = 0; wbSpawned978 = false; wbHpFrac978 = 1f; wbIdle980 = 0f
-        wbTimer978 = WorldBoss978.SPAWN_EVERY
+        wbSchedule991()   // v9.91: persisted next-boss deadline
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
         wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         sound.play("levelup", 1f)
@@ -14019,7 +14056,7 @@ class GameView(context: Context) : View(context) {
         val r = WorldBoss978.Reward(o.optString("tier", "D"), o.optInt("shards", 1), o.optInt("essence", 0),
             o.optInt("dust", 0), o.optInt("coins", 0), o.optInt("xp", 0), o.optInt("gear", 0), o.optInt("gtier", 1))
         wbGrant978(def, r, o.optInt("share", 0) / 100.0, o.optInt("rank", 9), o.optInt("dmg", 0), o.optInt("heal", 0))
-        wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f
+        wbId978 = 0; wbSpawned978 = false; wbIdle980 = 0f; wbSchedule991()   // v9.91
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
         wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
     }
@@ -14042,6 +14079,12 @@ class GameView(context: Context) : View(context) {
         spawnRing(hx, hz, def.color, 300f, 1f)
         saveGear()
         questEvent987(Quests987.Kind.WORLD_BOSS, 1)   // v9.87 Kingslayer contract
+        // v9.91: a world-boss kill also counts as a kill and a boss kill for
+        // quests, toward explore dwell-kills, and feeds the pet real XP.
+        questEvent987(Quests987.Kind.KILL, 1)
+        questEvent987(Quests987.Kind.BOSS, 1)
+        if (questExploreMap991 == currentMap.ordinal) questExploreKills991++
+        petGainXp991(50)
         Pets988.rollDrop(def.map, boss = true, worldBoss = true, Random)?.let { petGrant988(it, "world boss drop") }   // v9.88
     }
 
@@ -14120,25 +14163,44 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun questTick987(dt: Float) {
+        // v9.91: explore credit needs real dwell time on the map (kills are
+        // counted in questKill987 / wbGrant978) — vote-hopping earns nothing.
+        if (state == GameState.ARENA && !dead && !menuOpen && gameMode == GameMode.PVM) {
+            if (questExploreMap991 != currentMap.ordinal) {
+                questExploreMap991 = currentMap.ordinal
+                questExploreDwell991 = 0f
+                questExploreKills991 = 0
+            }
+            questExploreDwell991 += dt
+        }
         questCheckT987 -= dt
         if (questCheckT987 > 0f) return
-        questCheckT987 = 5f
+        questCheckT987 = 1f
         questPrune987()
-        // Explore: being in the arena on a map counts (solo or online, host or guest).
-        if (state == GameState.ARENA && !dead && gameMode == GameMode.PVM) {
-            questEvent987(Quests987.Kind.EXPLORE, 1)
+        if (state == GameState.ARENA && !dead && gameMode == GameMode.PVM &&
+            questExploreMap991 == currentMap.ordinal &&
+            questExploreDwell991 >= Quests987.EXPLORE_DWELL_SECONDS &&
+            questExploreKills991 >= Quests987.EXPLORE_KILLS) {
+            // Earned this map. If it progressed a quest, the next map (or a
+            // refilled explore quest) must be earned again from zero.
+            if (questEvent987(Quests987.Kind.EXPLORE, 1)) {
+                questExploreDwell991 = 0f
+                questExploreKills991 = 0
+            }
         }
     }
 
     private fun questKill987(c: Crawler) {
         if (gameMode != GameMode.PVM && gameMode != GameMode.INVASION) return
         if (c.wb978 > 0) return   // world bosses count through the contribution reward instead
+        if (gameMode == GameMode.PVM && questExploreMap991 == currentMap.ordinal) questExploreKills991++   // v9.91
         questEvent987(Quests987.Kind.KILL, 1)
         if (isAnyBoss(c.type.name) || isBoss765(c.type)) questEvent987(Quests987.Kind.BOSS, 1)
     }
 
-    private fun questEvent987(kind: Quests987.Kind, amount: Int) {
-        if (amount <= 0) return
+    /** Returns true if any slot progressed (v9.91 explore re-earn gate). */
+    private fun questEvent987(kind: Quests987.Kind, amount: Int): Boolean {
+        if (amount <= 0) return false
         if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
         var changed = false
         val completed = ArrayList<Pair<Quests987.Def, Quests987.Active>>()
@@ -14172,6 +14234,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         if (changed) questSave987()
+        return changed
     }
 
     private fun questClaim987(def: Quests987.Def) {
@@ -14342,10 +14405,59 @@ class GameView(context: Context) : View(context) {
     private fun petDef988(): Pets988.Def? =
         Pets988.byId(petEquipped988)?.takeIf { it.id in petsOwned988 }
 
+    /** v9.91: snapshot the active pet's HP/downed/cooldowns into its own state. */
+    private fun petStore991() {
+        val def = petDef988() ?: return
+        val st = petStates991.getOrPut(def.id) { Pets988.State() }
+        st.hpFrac = (petHp988 / max(1, petMaxHp988(def))).coerceIn(0f, 1f)
+        st.downT = petDownT988.coerceAtLeast(0f)
+        petCds988.copyInto(st.cds)
+        st.biteCd = petBiteCd988.coerceAtLeast(0f)
+    }
+
+    /** v9.91: load a pet's own preserved state into the active globals. */
+    private fun petLoad991(def: Pets988.Def) {
+        val st = petStates991.getOrPut(def.id) { Pets988.State() }
+        petHp988 = petMaxHp988(def) * st.hpFrac
+        petDownT988 = st.downT
+        st.cds.copyInto(petCds988)
+        petBiteCd988 = st.biteCd
+        petPlaced988 = false
+    }
+
+    /**
+     * v9.91: equip [id] preserving every pet's own HP, downed timer and
+     * cooldowns. Swapping never resets anything; a brand-new pet starts
+     * fresh (full HP, no inherited downed timer).
+     */
+    private fun petEquip991(id: String) {
+        if (petEquipped988 == id) return
+        petStore991()
+        petEquipped988 = id
+        Pets988.byId(id)?.let { petLoad991(it) }
+        petSave988()
+    }
+
+    /** v9.91: pet XP with level-up chat/unlocks (kills and world bosses). */
+    private fun petGainXp991(amount: Int) {
+        val def = petDef988() ?: return
+        val owned = petsOwned988[def.id] ?: return
+        val gained = Pets988.addXp(owned, amount)
+        if (gained > 0) {
+            addChat("🐾 " + def.name + " reached Lv" + owned.level + "!", def.color)
+            Pets988.kit(def).filter { it.unlockLevel in (owned.level - gained + 1)..owned.level }
+                .forEach { addChat("🐾 " + def.name + " learned " + it.name + " (auto-cast)!", def.color) }
+            if (state == GameState.ARENA) spawnRing(petX988, petY988, def.color, 130f, 0.8f)
+            petSave988()
+        }
+    }
+
     private fun petSave988() {
+        petStore991()   // v9.91
         prefs.edit()
             .putString("pets988", Pets988.encode(petsOwned988))
             .putString("pet_equipped988", petEquipped988)
+            .putString("pet_state991", Pets988.encodeStates(petStates991))
             .apply()
     }
 
@@ -14354,10 +14466,8 @@ class GameView(context: Context) : View(context) {
         val owned = petsOwned988[def.id]
         if (owned == null) {
             petsOwned988[def.id] = Pets988.Owned()
-            if (petEquipped988.isEmpty() || petDef988() == null) {
-                petEquipped988 = def.id
-                petPlaced988 = false
-            }
+            petStates991[def.id] = Pets988.State()   // v9.91: fresh, never inherits downed/cooldowns
+            if (petEquipped988.isEmpty() || petDef988() == null) petEquip991(def.id)
             addChat("🐾 NEW PET — " + def.name + " (" + def.rarityName + ", " + def.map.label + ", " +
                 def.ability.label + ") from " + source + "! Equip it in MENU > PETS.", def.rarityColor)
             if (state == GameState.ARENA) {
@@ -14380,18 +14490,8 @@ class GameView(context: Context) : View(context) {
     private fun petKill988(c: Crawler) {
         if (gameMode != GameMode.PVM && gameMode != GameMode.INVASION) return
         if (c.wb978 > 0) return   // world bosses roll in wbGrant978
-        petDef988()?.let { def ->
-            val owned = petsOwned988[def.id] ?: return@let
-            val boss = isAnyBoss(c.type.name) || isBoss765(c.type)
-            val gained = Pets988.addXp(owned, if (boss) 12 else 2)
-            if (gained > 0) {
-                addChat("🐾 " + def.name + " reached Lv" + owned.level + "!", def.color)
-                Pets988.kit(def).filter { it.unlockLevel in (owned.level - gained + 1)..owned.level }
-                    .forEach { addChat("🐾 " + def.name + " learned " + it.name + " (auto-cast)!", def.color) }
-                if (state == GameState.ARENA) spawnRing(petX988, petY988, def.color, 130f, 0.8f)
-                petSave988()
-            }
-        }
+        val bossKill991 = isAnyBoss(c.type.name) || isBoss765(c.type)
+        petGainXp991(if (bossKill991) 12 else 2)   // v9.91
         val boss = isAnyBoss(c.type.name) || isBoss765(c.type) || isSetBoss(c.type)
         Pets988.rollDrop(currentMap, boss, false, Random)?.let { petGrant988(it, if (boss) "boss drop" else "monster drop") }
     }
@@ -14410,9 +14510,27 @@ class GameView(context: Context) : View(context) {
         val def = petDef988() ?: return
         if (state != GameState.ARENA || dead || menuOpen) return
         val owned = petsOwned988[def.id] ?: return
+        // v9.91: benched pets' cooldowns/downed timers tick down in real
+        // time too — swapping preserves state, it does not freeze or reset it.
+        for ((id, st) in petStates991) {
+            if (id == def.id) continue
+            for (i in st.cds.indices) st.cds[i] = max(0f, st.cds[i] - dt)
+            st.biteCd = max(0f, st.biteCd - dt)
+            if (st.downT > 0f) {
+                st.downT -= dt
+                if (st.downT <= 0f) { st.downT = 0f; st.hpFrac = 1f }
+            }
+        }
         if (!petPlaced988) {
             petX988 = hx - 70f; petY988 = hz + 40f; petPlaced988 = true
-            petHp988 = petMaxHp988(def).toFloat()
+            // v9.91: first placement after relaunch/swap restores preserved
+            // HP/downed/cooldowns instead of a free full reset.
+            val st991 = petStates991[def.id]
+            if (st991 != null && petHp988 <= 1f && petDownT988 <= 0f && petCds988.all { it <= 0f }) {
+                petLoad991(def); petPlaced988 = true
+                petX988 = hx - 70f; petY988 = hz + 40f
+            }
+            if (petHp988 <= 0f && petDownT988 <= 0f) petHp988 = petMaxHp988(def).toFloat()
         }
         // Downed pet: rests, then returns at full HP beside the hero.
         if (petDownT988 > 0f) {
@@ -14428,11 +14546,15 @@ class GameView(context: Context) : View(context) {
         petHp988 = min(petMaxHp988(def).toFloat(), petHp988 + petMaxHp988(def) * 0.015f * dt)   // slow regen
         for (i in petCds988.indices) petCds988[i] -= dt
         petBiteCd988 -= dt
-        // Target: nearest living monster near the hero (not in PvP/FFA).
+        // Target: nearest living monster near the hero. v9.91 fairness:
+        // damage pets fight monsters in PvM/Invasion/FFA (never players,
+        // never in PvP), and heal/shield spells never cast in PvP/FFA —
+        // previously heal pets healed in PvP/FFA while damage pets idled.
+        val petCompetitive991 = gameMode == GameMode.PVP || gameMode == GameMode.FFA
         var target: Crawler? = null
         var bestD = 560f * 560f
         var nearby = 0
-        if (gameMode == GameMode.PVM || gameMode == GameMode.INVASION) {
+        if (gameMode != GameMode.PVP) {
             for (c in crawlers.toList()) {
                 if (c.hp <= 0 || c.hiddenT > 0f) continue
                 val d = dist2(c.x, c.y, hx, hz)
@@ -14486,7 +14608,9 @@ class GameView(context: Context) : View(context) {
         val kit = Pets988.kit(def)
         val heroFrac = heroHp.toFloat() / max(1, maxHp())
         val bossTarget = target != null && (target.wb978 > 0 || isAnyBoss(target.type.name) || isBoss765(target.type))
-        fun ready(i: Int) = owned.level >= kit[i].unlockLevel && petCds988[i] <= 0f
+        fun ready(i: Int) = owned.level >= kit[i].unlockLevel && petCds988[i] <= 0f &&
+            !(petCompetitive991 && (kit[i].kind == Pets988.SpellKind.HEAL ||
+                kit[i].kind == Pets988.SpellKind.SHIELD || kit[i].kind == Pets988.SpellKind.ULT_HEAL))
         var pick = -1
         // 1) Save the hero: strongest ready heal/shield when hurt.
         if (heroFrac < 0.60f) {
@@ -14557,7 +14681,8 @@ class GameView(context: Context) : View(context) {
             Pets988.SpellKind.HEAL, Pets988.SpellKind.SHIELD, Pets988.SpellKind.ULT_HEAL -> {
                 val frac = if (spell.kind == Pets988.SpellKind.ULT_HEAL) 0.28
                     else if (spell.kind == Pets988.SpellKind.SHIELD) 0.12 else 0.08 * spell.power
-                val amount = min(max(2, (maxHp() * frac * Pets988.OWNER_SHARE * Pets988.profile(def).heal * def.power).toInt()), maxHp() - heroHp)
+                // v9.91: normalised + capped (was up to ~42% of max HP on an ult)
+                val amount = min(Pets988.healAmount(def, owned.level, maxHp(), frac), maxHp() - heroHp)
                 if (amount > 0) {
                     wbRecordHeal978(amount, false)
                     heroHp += amount
@@ -14752,20 +14877,15 @@ class GameView(context: Context) : View(context) {
             val def = Pets988.PETS[i]
             if (def.id in petsOwned988) {
                 if (petEquipped988 != def.id) {
-                    petEquipped988 = def.id
-                    petPlaced988 = false
-                    petCds988.fill(0f); petDownT988 = 0f
+                    petEquip991(def.id)   // v9.91: preserves both pets' HP/cooldowns/downed
                     sound.play("click")
                     addChat("🐾 " + def.name + " is now following you.", def.color)
-                    petSave988()
                 }
             } else if (def.price > 0) {
                 if (coins >= def.price) {
                     coins -= def.price
                     petGrant988(def, "the pet shop")
-                    petEquipped988 = def.id
-                    petPlaced988 = false
-                    petSave988()
+                    petEquip991(def.id)   // v9.91: new pet fresh, old pet preserved
                     saveGear()
                 } else {
                     sound.play("error", 0.6f)

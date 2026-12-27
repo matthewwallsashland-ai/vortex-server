@@ -30,6 +30,11 @@ object Quests987 {
     /** v9.90: exactly three quest slots, always filled. */
     const val SLOTS = 3
 
+    /** v9.91: a map only counts for explore quests after real time + kills
+     *  there, so vote-hopping through maps in seconds earns nothing. */
+    const val EXPLORE_DWELL_SECONDS = 45f
+    const val EXPLORE_KILLS = 5
+
     enum class Kind { KILL, COLLECT_SHARD, COLLECT_COIN, EXPLORE, BOSS, WORLD_BOSS }
     enum class Period { DAILY, WEEKLY, RANDOM }
 
@@ -137,17 +142,17 @@ object Quests987 {
                     "Pick up " + n + " coins from the ground", n, -1,
                     80 + n / 2, 200 + n, 0, 1, 6, 0, 0, Color.rgb(0xF2, 0xCC, 0x33))
             }
-            in 63..72 ->   // scout a named map
+            in 63..72 ->   // scout a named map (v9.91: dwell + kills, no vote-hop)
                 Def(id, Period.RANDOM, Kind.EXPLORE,
                     String.format(EXPLORE_TITLES[rnd.nextInt(EXPLORE_TITLES.size)], theMap(map)),
-                    "Travel to " + map.label + " (vote in MENU > COUNCIL)", 1, map.ordinal,
-                    80, 200, 0, 0, 8, 0, 0, Color.rgb(0x8A, 0xEE, 0xAA))
-            in 73..78 -> {   // visit distinct maps
+                    "Scout " + map.label + ": stay 45s and slay 5 monsters there", 1, map.ordinal,
+                    60, 150, 0, 0, 4, 0, 0, Color.rgb(0x8A, 0xEE, 0xAA))
+            in 73..78 -> {   // visit distinct maps (v9.91: dwell + kills per map, trimmed reward)
                 val n = 3 + rnd.nextInt(2)
                 Def(id, Period.RANDOM, Kind.EXPLORE, "Chart the Shardfall",
-                    "Visit " + n + " different maps", n, -1,
-                    220 + 60 * n, 600 + 150 * n, 1, 3, 14, 1, 2,
-                    Color.rgb(0x8A, 0xEE, 0xAA), big = n >= 4)
+                    "Chart " + n + " maps (stay 45s and slay 5 monsters on each)", n, -1,
+                    120 + 40 * n, 350 + 100 * n, 0, 1, 8, 1, 1,
+                    Color.rgb(0x8A, 0xEE, 0xAA))
             }
             in 79..90 -> {   // slay bosses
                 val n = 1 + rnd.nextInt(3)
@@ -195,8 +200,8 @@ object Quests987 {
                     "Pick up 150 coins from the ground", 150, -1,
                     100, 250, 0, 1, 6, 0, 0, Color.rgb(0xF2, 0xCC, 0x33))
                 else -> Def(id, Period.DAILY, Kind.EXPLORE, "Scout " + theMap(map),
-                    "Travel to " + map.label + " (vote in MENU > COUNCIL)", 1, map.ordinal,
-                    80, 200, 0, 0, 8, 0, 0, Color.rgb(0x8A, 0xEE, 0xAA))
+                    "Scout " + map.label + ": stay 45s and slay 5 monsters there", 1, map.ordinal,
+                    60, 150, 0, 0, 4, 0, 0, Color.rgb(0x8A, 0xEE, 0xAA))
             }
             else -> if (rnd.nextBoolean()) {
                 Def(id, Period.DAILY, Kind.BOSS, "Boss Hunter",

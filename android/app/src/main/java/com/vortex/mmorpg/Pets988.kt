@@ -109,7 +109,7 @@ object Pets988 {
         max(1, ((6.0 + heroLevel * 2.2) * (1.0 + (petLevel - 1) * 0.09) * def.power).roundToInt())
 
     fun heal(def: Def, heroLevel: Int, petLevel: Int, heroMaxHp: Int): Int =
-        max(2, (heroMaxHp * 0.04 * (1.0 + (petLevel - 1) * 0.05) * def.power).roundToInt() + heroLevel / 2)
+        healAmount(def, petLevel, heroMaxHp, 0.08)
 
     fun cooldown(def: Def): Float = when (def.ability) {
         Ability.MELEE -> 1.1f
@@ -213,18 +213,58 @@ object Pets988 {
     fun profile(def: Def): Profile = PROFILES[def.id] ?: Profile.BRUISER
 
     // ---- stats: ~75% of the owner (Matthew), scaling with owner level/stats ----
+    // v9.91: rarity / profile / pet level / def.power used to stack past the
+    // owner (Legendary Sniper hit for 2.61x the owner estimate, Legendary
+    // Tank had 149% of owner HP). They are now normalised trade-offs around
+    // the 75% baseline with hard caps: a young common pet is well under it,
+    // a Lv20 legendary of a specialised profile reaches the cap, never past.
     const val OWNER_SHARE = 0.75
+    const val MAX_HP_SHARE = 0.95     // tank/guardian HP cap, fraction of owner HP
+    const val MAX_HIT_SHARE = 0.90    // basic-hit cap, fraction of owner hit estimate
+    const val MAX_DEF_SHARE = 0.95    // AC cap, fraction of owner AC
 
-    fun maxHp(def: Def, ownerMaxHp: Int, petLevel: Int): Int =
-        max(5, (ownerMaxHp * OWNER_SHARE * profile(def).hp * (1.0 + (petLevel - 1) * 0.02 + def.rarity * 0.03)).roundToInt())
+    /** Lv1 pet = 80% of its profile, Lv20 = the full profile. */
+    private fun maturity(petLevel: Int): Double =
+        0.80 + 0.20 * (petLevel.coerceIn(1, MAX_LEVEL) - 1) / (MAX_LEVEL - 1).toDouble()
 
-    /** Pet AC: 75% of the owner's AC, plus a little for pet level/rarity. */
-    fun defense(def: Def, ownerAc: Float, petLevel: Int): Float =
-        ((ownerAc * OWNER_SHARE * profile(def).def).toFloat() + petLevel * 0.15f + def.rarity * 0.5f)
+    /** Common 0.92 .. Legendary 1.00 — rarity is a nudge, not a multiplier stack. */
+    private fun rarityFactor(def: Def): Double = 0.92 + def.rarity * 0.027
 
-    /** Pet hit: 75% of the owner's estimated hit, pet level/rarity on top. */
-    fun hitDamage(def: Def, ownerPower: Int, petLevel: Int): Int =
-        max(1, (ownerPower * OWNER_SHARE * profile(def).dmg * (1.0 + (petLevel - 1) * 0.03) * def.power).roundToInt())
+    /** def.power (1.0..1.5) normalised so it cannot stack with rarity/profile. */
+    private fun powerFactor(def: Def): Double = (def.power / 1.25).coerceIn(0.80, 1.10)
+
+    fun maxHp(def: Def, ownerMaxHp: Int, petLevel: Int): Int {
+        val share = (OWNER_SHARE * profile(def).hp * maturity(petLevel) * rarityFactor(def))
+            .coerceAtMost(MAX_HP_SHARE)
+        return max(5, (ownerMaxHp * share).roundToInt())
+    }
+
+    /** Pet AC: ~75% of the owner's AC by profile, capped below the owner. */
+    fun defense(def: Def, ownerAc: Float, petLevel: Int): Float {
+        val raw = ownerAc * OWNER_SHARE * profile(def).def * maturity(petLevel) * rarityFactor(def) +
+            petLevel * 0.05 + def.rarity * 0.25
+        val cap = if (ownerAc > 0f) ownerAc * MAX_DEF_SHARE else raw
+        return minOf(raw, cap).toFloat().coerceAtLeast(0f)
+    }
+
+    /** Pet hit: ~75% of the owner's estimated hit by profile, hard-capped. */
+    fun hitDamage(def: Def, ownerPower: Int, petLevel: Int): Int {
+        val share = (OWNER_SHARE * profile(def).dmg * maturity(petLevel) * rarityFactor(def) * powerFactor(def))
+            .coerceAtMost(MAX_HIT_SHARE)
+        return max(1, (ownerPower * share).roundToInt())
+    }
+
+    /**
+     * v9.91: pet heal/shield/ult amount. [baseFrac] is the spell's fraction
+     * of owner max HP (basic ~0.08, shield 0.12, ult 0.28 before the fix);
+     * profile/rarity/power are normalised and the result is capped, so a
+     * Lv20 Aurora Fox ult mends ~18% instead of ~42%.
+     */
+    fun healAmount(def: Def, petLevel: Int, ownerMaxHp: Int, baseFrac: Double): Int {
+        val frac = (baseFrac * OWNER_SHARE * profile(def).heal * maturity(petLevel) *
+            rarityFactor(def) * powerFactor(def)).coerceAtMost(0.18)
+        return max(2, (ownerMaxHp * frac).roundToInt())
+    }
 
     // ---- skills & spells: 5 per pet, auto-cast AI rotation ----
     enum class SpellKind { BASIC, BOLT, CHAIN, NOVA, HEAL, SHIELD, SLOW, BURN, STUN, EXECUTE, ULT_NOVA, ULT_HEAL }
@@ -329,6 +369,46 @@ object Pets988 {
             out[f[0]] = Owned(
                 (f[1].toIntOrNull() ?: 1).coerceIn(1, MAX_LEVEL),
                 (f[2].toIntOrNull() ?: 0).coerceAtLeast(0))
+        }
+        return out
+    }
+
+    /**
+     * v9.91: per-pet combat state (HP fraction, downed timer, the 5 skill
+     * cooldowns, bite cooldown). Swapping pets preserves each pet's own
+     * state — no more swap A->B->A ult spam, no fresh full-HP pet by
+     * swapping, and a newly bought pet never inherits a downed timer.
+     * Persisted so quitting/relaunching does not reset it either.
+     */
+    class State(
+        var hpFrac: Float = 1f,
+        var downT: Float = 0f,
+        val cds: FloatArray = FloatArray(5),
+        var biteCd: Float = 0f
+    )
+
+    fun encodeStates(states: Map<String, State>): String =
+        states.entries.joinToString(";") { (id, st) ->
+            id + ":" + (st.hpFrac * 1000f).roundToInt() + ":" + (st.downT * 10f).roundToInt() +
+                ":" + st.cds.joinToString(",") { (it * 10f).roundToInt().toString() } +
+                ":" + (st.biteCd * 10f).roundToInt()
+        }
+
+    fun decodeStates(s: String?): MutableMap<String, State> {
+        val out = LinkedHashMap<String, State>()
+        if (s.isNullOrEmpty()) return out
+        for (e in s.split(";")) {
+            val f = e.split(":")
+            if (f.size < 5 || byId(f[0]) == null) continue
+            val cds = FloatArray(5)
+            f[3].split(",").forEachIndexed { i, v ->
+                if (i < 5) cds[i] = ((v.toIntOrNull() ?: 0) / 10f).coerceIn(0f, 60f)
+            }
+            out[f[0]] = State(
+                hpFrac = ((f[1].toIntOrNull() ?: 1000) / 1000f).coerceIn(0f, 1f),
+                downT = ((f[2].toIntOrNull() ?: 0) / 10f).coerceIn(0f, 20f),
+                cds = cds,
+                biteCd = ((f[4].toIntOrNull() ?: 0) / 10f).coerceIn(0f, 10f))
         }
         return out
     }

@@ -1771,3 +1771,23 @@ maps / slay bosses / world boss contracts with varied targets, never
 duplicated across the three slots, rewards scaling with hero level.
 Quests accepted under the old board migrate into the slots with their
 progress and refill as random quests when they finish or expire.
+
+## v9.91 — Quest & Pet Audit Fixes
+- Pets in PvP/FFA are fair now: heal/shield spells never cast in PvP or
+  FFA, while damage pets fight monsters in FFA (never players, never
+  in PvP) instead of idling.
+- Swapping pets preserves each pet's own HP, downed timer and skill
+  cooldowns (persisted across relaunch) — no swap ult spam, and a
+  newly bought pet never spawns already downed.
+- Pet power is capped around the 75%-of-owner baseline: rarity,
+  profile, pet level and power no longer stack past the owner
+  (HP ≤95% of owner, basic hit ≤90% of the owner estimate, AC ≤95%,
+  heal ult ≤18% of max HP).
+- Explore quests can't be vote-hopped: a map only counts after
+  staying 45 seconds and slaying 5 monsters there, and explore
+  rewards are trimmed.
+- The world-boss timer is a persisted deadline: it counts down in
+  every mode and across closing the app, holding due until you enter
+  a PvM arena instead of resetting every session.
+- Invasion/PvP kills no longer eat PvM boss pity, and world-boss
+  kills now give Kill/Boss quest progress and pet XP.
