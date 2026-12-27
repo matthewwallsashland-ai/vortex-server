@@ -3006,7 +3006,7 @@ class GameView(context: Context) : View(context) {
         if (w.heavy || w.kind == WeaponKind.SHIELD) return
         if (offhand917 == null || offhand917 == w) {
             offhand917 = Weapon.values().firstOrNull { it.name in ownedWeapons && it != w && !it.ranged && !it.heavy && it.kind != WeaponKind.SHIELD }
-            if (offhand917 != null) addChat("Dual wield: off-hand " + offhand917!!.label + " (half damage, no stat). Equip a new weapon to swap it in.", Color.rgb(0xC0, 0xE0, 0xFF))
+            // v10.00: no dual-wield info chat on every equip.
         }
     }
 
@@ -3093,9 +3093,9 @@ class GameView(context: Context) : View(context) {
     private var vaultLastY995 = 0f
     private var vaultMoved995 = false
     private var vaultNote995 = ""
-    // v9.90 quests: three endless random slots, always filled and tracked
-    // (replaces the v9.87 daily/weekly board). questActive987 holds the
-    // slots in order; questSeed990 is the next random-quest seed.
+    // v10.00 quests: 3 endless random slots + 3 daily + 2 weekly, always
+    // filled and tracked. questActive987 holds the slots in that fixed
+    // order; questSeed990 is the next random-quest seed.
     private val questActive987: MutableList<Quests987.Active> = Quests987.decode(prefs.getString("quests987", null))
     private var questSeed990: Long = prefs.getLong("quest_seed990", 0L)
     private var questCheckT987 = 0f
@@ -3103,7 +3103,7 @@ class GameView(context: Context) : View(context) {
     private var questExploreMap991 = -1
     private var questExploreDwell991 = 0f
     private var questExploreKills991 = 0
-    init { questEnsureSlots990() }   // migrate/fill the 3 slots before the first frame (silent: chat not ready yet)
+    init { questEnsureSlots990() }   // migrate/fill the 8 slots before the first frame (silent: chat not ready yet)
     // v9.88 pets: owned (id -> level/xp) + equipped companion
     private val petsOwned988: MutableMap<String, Pets988.Owned> = Pets988.decode(prefs.getString("pets988", null))
     private var petEquipped988: String = prefs.getString("pet_equipped988", "") ?: ""
@@ -3152,14 +3152,8 @@ class GameView(context: Context) : View(context) {
         if (legendaryArmorPiece919.isNotEmpty() && bodyPieces().any { it.name == legendaryArmorPiece919 })
             ArmorMastery919.LEGENDARIES.firstOrNull { it.name == legendaryArmor919 } else null
     private fun announceArmor919(a: Armor) {
-        if (a.isNone || a.focus) return
-        val el = if (a.slot == ArmorSlot.CHEST) ArmorMastery919.elementFor(a) else null
-        val w = dominantArmorWeight919()
-        val setTxt = if (w > 0 && setCount(w) >= 2) " · " + ArmorRules.setName(w) + " set " + setCount(w) + "/6: " + ArmorMastery919.setPowerText(w, setCount(w)) else ""
-        addChat(a.label + (el?.let { " · " + it.name + " element (" + it.desc + ")" } ?: "") +
-            (legendaryArmor919Obj()?.let { " · LEGENDARY " + it.name } ?: "") +
-            (if (w > 0) " · " + ArmorMastery919.weightName(w) + " Armor Mastery Lv" + armorMasteryLv919(w) else "") + setTxt,
-            Color.rgb(0x7F, 0xDB, 0xFF))
+        // v10.00: no armor element/mastery/set info chat on every equip —
+        // it is all on the gear card. Kept as a no-op for its call sites.
     }
     private fun maybeLegendaryArmor919(bossKill: Boolean) {
         if (legendaryArmor919.isNotEmpty()) return   // never overwritten
@@ -3237,7 +3231,7 @@ class GameView(context: Context) : View(context) {
             val el = armorElement919()
             armorAoe919(300f, max(4, 6 + level * 2 + effArmorMasteryLv919(dominantArmorWeight919())), 2.6f,
                 el?.color ?: Color.rgb(0x7F, 0xDB, 0xFF), "ARMOR NOVA!")
-            addChat("Overcharge full — Armor Nova!", Color.rgb(0x7F, 0xDB, 0xFF))
+            // v10.00: no "Overcharge full" chat spam — the ARMOR NOVA float text is enough.
             sound.play("levelup", 0.8f, 0.8f)
         } else if (overcharge919 >= 75f && overcharge919 - (6f + dmg * 0.8f) < 75f) {
             floatTexts.add(FloatText(hx, hz - 95f, "OVERCHARGE " + overcharge919.toInt() + "%", 0.9f, Color.rgb(0x7F, 0xDB, 0xFF), false))
@@ -3805,6 +3799,11 @@ class GameView(context: Context) : View(context) {
     private var questLastY987 = 0f
     private var questMoved987 = false
     private var questAbandonArm987 = ""   // tap ABANDON twice to confirm
+    private var corruptScrollY1000 = 0f   // v10.00 CORRUPT tab scroll
+    private var corruptPointer1000 = -1
+    private var corruptDownY1000 = 0f
+    private var corruptLastY1000 = 0f
+    private var corruptMoved1000 = false
     private var petScrollY988 = 0f   // v9.88 PETS tab
     private var petPointer988 = -1
     private var petDownY988 = 0f
@@ -4146,6 +4145,39 @@ class GameView(context: Context) : View(context) {
     private data class FloatText(var x: Float, var y: Float, val text: String, var life: Float, val color: Int, val big: Boolean)
 
     private val floatTexts = mutableListOf<FloatText>()
+
+    /** v10.00: combat text-popup spam filter. Damage/heal numbers,
+     *  "miss", and all-caps skill/effect labels (SLAM!, STUNNED,
+     *  OVERCHARGE 75%, ARMOR NOVA!, spell/skill names...) no longer
+     *  pop up in combat. Important alerts and rewards still show:
+     *  boss/world-boss/wave/match/vote, quest complete, mastery,
+     *  legendary/mythic, Corruption stage/trait/hunt, death saves,
+     *  shard fallen, pickups and mixed-case feedback. Applied at
+     *  draw time (covers direct adds), in netText (not sent), and
+     *  on receipt from older clients. */
+    private fun combatPopupSpam1000(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return true
+        if (t.equals("miss", ignoreCase = true)) return true
+        if (t.matches(Regex("[+-]?\\d+"))) return true   // damage / heal number
+        val u = t.uppercase()
+        val keep = listOf(
+            "WAVE", "BOSS", "MATCH", "MODE:", "VOTE", "QUEST COMPLETE",
+            "MASTERY", "LEGENDARY", "MYTHIC RUNE", "RUNEWORD",
+            "CORRUPTION", "CLEANSED", "HOLLOW HUNT", "SHARD FALLEN",
+            "INVASION", " BASE", "THORNMAW", "COLOSSUS WAKES",
+            "STATUE CRACKS", "GRAVES OPEN", "UNBREAKABLE",
+            "PHOENIX MANTLE", "SECOND WIND", "SAVED BY AN ANGEL",
+            "TRADE COMPLETE", "ARTIFACT FORGED", "INFUSED",
+            "ENRAGED", "FURIOUS", "WHISPERS!", "MARKED!", "CLAIMED!", "LOST!")
+        if (keep.any { u.contains(it) }) return false
+        // All-caps skill/effect label (letters, digits, spaces, punctuation).
+        if (t.length <= 42 && t.any { it.isLetter() } &&
+            t.none { it.isLetter() && it.isLowerCase() }) return true
+        // "Ember +5" / "Soul Drain +12" style effect-bonus popups.
+        if (t.matches(Regex("[A-Za-z][A-Za-z ]* \\+\\d+%?"))) return true
+        return false
+    }
 
     /** One spark or ring: a flying dot (ring = false) or an
      *  expanding ring (ring = true). Life counts down. */
@@ -4751,7 +4783,7 @@ class GameView(context: Context) : View(context) {
             .putInt("essence976", essence976)
             .putInt("corruption992", corruption992)   // v9.92
             .putInt("lantern_draught992", lanternDraught992)
-            .putString("quests987", Quests987.encode(questActive987))   // v9.90: the 3 quest slots
+            .putString("quests987", Quests987.encode(questActive987))   // v10.00: the 8 quest slots
             .putLong("quest_seed990", questSeed990)
             .putString("pets988", Pets988.encode(petsOwned988))   // v9.88
             .putString("pet_equipped988", petEquipped988)
@@ -6800,7 +6832,7 @@ class GameView(context: Context) : View(context) {
             val col = pb847Color(id)
             netText(FloatText(c.x, c.y - 70f, "+ " + PotionAlchemyRules.label(id), 1.5f, col, true))
             spawnBurst(c.x, c.y, col, 10, 160f)
-            addChat("Found " + PotionAlchemyRules.label(id) + ".", col)
+            // v10.00: float text shows the find; no chat line per potion.
         }
         if (full) saveGear()   // v9.40 coins from converted drops
         pbSave(); savePotions()
@@ -9900,7 +9932,7 @@ class GameView(context: Context) : View(context) {
     private fun spreeCapNote950(spree: Int) {
         if (spree <= 0 || spree % 10 != 0) return
         if (gameMode != GameMode.PVM && gameMode != GameMode.FFA) return
-        addChat("👹 Spree x" + spree + " — monster cap +1 (now " + targetMonsterCount() + " on the map)!", Color.rgb(0xFF, 0x8A, 0x3A))
+        // v10.00: float text only; no spree chat every 10 kills.
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 110f, "MONSTER CAP +1 → " + targetMonsterCount(), 2.4f, Color.rgb(0xFF, 0x8A, 0x3A), true))
     }
     private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
@@ -13785,7 +13817,7 @@ class GameView(context: Context) : View(context) {
         floatTexts.add(FloatText(s.x, s.y - 110f, aff.name.uppercase() + " SHARD FALLEN!", 2.2f, aff.color, true))
         if (dist2(s.x, s.y, hx, hz) < 1400f * 1400f) shakeT = max(shakeT, 0.45f)
         sound.play("thunder", 1f, 0.8f)
-        addChat("◆ A raw " + aff.name + " shard blasts into the ground — 3 Shard Guardians rise around it!", aff.color)
+        // v10.00: storm alert + SHARD FALLEN float stay; no chat per fallen shard.
         if (netMirror()) return   // guardians are the host's; they mirror over
         val lv = medianHeroLevel() + ShardfallStorm996.GUARD_LEVEL_BONUS
         for (k in 0 until ShardfallStorm996.GUARDIANS_PER_SHARD) {
@@ -13986,7 +14018,7 @@ class GameView(context: Context) : View(context) {
         wbDmg978.clear(); wbHealPts978.clear(); wbHealAmt978.clear()
         wbPendingHealPts978 = 0.0; wbPendingHealAmt978 = 0
         addChat("⚠ WORLD BOSS: " + def.name + " has awakened on " + def.map.label + "! Travel there and fight together — rewards by damage AND healing!", def.color)
-        addChat(def.name + " — " + def.movement + " · " + def.spell + " · " + def.skill + " · " + def.defense, Color.WHITE)
+        // v10.00: awakening alert stays; the kit detail line goes.
         sound.play("howl", 1f, 0.5f); sound.play("thunder", 0.9f, 0.7f)
         if (startVote && currentMap != def.map) {
             if (netOnline() && remotes.isNotEmpty()) castMapVote(def.map)
@@ -14365,7 +14397,7 @@ class GameView(context: Context) : View(context) {
         Pets988.rollDrop(def.map, boss = true, worldBoss = true, Random)?.let { petGrant988(it, "world boss drop") }   // v9.88
     }
 
-    // ==================== v9.90 QUESTS: 3 endless random slots ====================
+    // ==================== v10.00 QUESTS: 3 random + 3 daily + 2 weekly slots ====================
     private fun questSave987() {
         prefs.edit()
             .putString("quests987", Quests987.encode(questActive987))
@@ -14378,11 +14410,11 @@ class GameView(context: Context) : View(context) {
      * slot, and never a scout quest for the map you are already on (it
      * would complete itself on the next explore tick).
      */
-    private fun questRoll990(slot: Int, avoidMapOrdinal: Int): Quests987.Active {
+    private fun questRoll990(slot: Int, avoidMapOrdinal: Int, extraTaken: Set<String> = emptySet()): Quests987.Active {
         if (questSeed990 == 0L) questSeed990 = System.currentTimeMillis() % 1000000007L + 1L
         val taken = questActive987.mapIndexedNotNull { i, a ->
             if (i == slot) null else Quests987.defById(a.id)?.signature
-        }.toSet()
+        }.toSet() + extraTaken
         var def: Quests987.Def? = null
         for (attempt in 0 until 24) {
             questSeed990++
@@ -14397,42 +14429,63 @@ class GameView(context: Context) : View(context) {
     }
 
     /**
-     * Keep exactly [Quests987.SLOTS] slots filled. Migrated v9.87-v9.89
-     * daily/weekly quests keep their progress; expired ones and any
-     * overflow past 3 slots (closest to done win) are replaced/dropped.
-     * Silent: safe to call from init before chat exists.
+     * Keep exactly [Quests987.SLOTS] slots filled in fixed order:
+     * random x3, daily x3, weekly x2 (v10.00). Existing random quests
+     * and current-period daily/weekly quests keep their progress, so a
+     * 3-slot save migrates with its quests intact and the daily/weekly
+     * slots appended; expired daily/weekly quests are replaced by the
+     * current period's. Silent: safe to call from init before chat exists.
      */
     private fun questEnsureSlots990(avoidMapOrdinal: Int = ArenaMap.THE_HULL.ordinal) {
-        var changed = false
-        val before = questActive987.size
-        questActive987.removeAll { a -> Quests987.defById(a.id)?.let { Quests987.isExpired(it) } ?: true }
-        if (questActive987.size != before) changed = true
-        if (questActive987.size > Quests987.SLOTS) {
-            val keep = questActive987.sortedByDescending { a ->
-                val d = Quests987.defById(a.id)
-                if (d == null) 0f else a.progress.toFloat() / d.target.coerceAtLeast(1)
-            }.take(Quests987.SLOTS)
-            questActive987.retainAll(keep.toSet())
-            changed = true
+        val old = questActive987.toList()
+        val day = Quests987.today()
+        val week = Quests987.thisWeek()
+        val daily = (0 until Quests987.DAILY_SLOTS).map { slot ->
+            old.firstOrNull { it.id == "D" + day + "_" + slot }
+                ?: Quests987.Active("D" + day + "_" + slot)
         }
-        while (questActive987.size < Quests987.SLOTS) {
-            questActive987.add(questRoll990(questActive987.size, avoidMapOrdinal))
-            changed = true
+        val weekly = (0 until Quests987.WEEKLY_SLOTS).map { slot ->
+            old.firstOrNull { it.id == "W" + week + "_" + slot }
+                ?: Quests987.Active("W" + week + "_" + slot)
+        }
+        val randoms = old.filter {
+            Quests987.defById(it.id)?.period == Quests987.Period.RANDOM
+        }.take(Quests987.RANDOM_SLOTS)
+        val periodSigs = (daily + weekly).mapNotNull { Quests987.defById(it.id)?.signature }.toSet()
+        questActive987.clear()
+        for (i in 0 until Quests987.RANDOM_SLOTS) {
+            questActive987.add(
+                if (i < randoms.size) randoms[i]
+                else questRoll990(i, avoidMapOrdinal, periodSigs))
+        }
+        questActive987.addAll(daily)
+        questActive987.addAll(weekly)
+        val changed = old.size != questActive987.size || old.indices.any { i ->
+            old[i].id != questActive987[i].id || old[i].progress != questActive987[i].progress ||
+                old[i].aux != questActive987[i].aux
         }
         if (changed) questSave987()
     }
 
-    /** A migrated daily/weekly quest whose period rolled over refills in place. */
+    /** A daily/weekly quest whose period rolled over refills in place
+     *  with the new period's quest for that slot (v10.00). */
     private fun questPrune987() {
         var changed = false
         for (i in questActive987.indices) {
             val def = Quests987.defById(questActive987[i].id)
             if (def == null || Quests987.isExpired(def)) {
-                questActive987[i] = questRoll990(i, currentMap.ordinal)
+                questActive987[i] = when {
+                    i < Quests987.RANDOM_SLOTS -> questRoll990(i, currentMap.ordinal)
+                    i < Quests987.RANDOM_SLOTS + Quests987.DAILY_SLOTS ->
+                        Quests987.Active("D" + Quests987.today() + "_" + (i - Quests987.RANDOM_SLOTS))
+                    else -> Quests987.Active("W" + Quests987.thisWeek() + "_" +
+                        (i - Quests987.RANDOM_SLOTS - Quests987.DAILY_SLOTS))
+                }
                 changed = true
                 val nd = Quests987.defById(questActive987[i].id)
                 if (def != null && nd != null) addChat("📜 " + def.title +
-                    " expired — new random quest: " + nd.title + ": " + nd.objective + ".", nd.color)
+                    " expired — new " + nd.period.name.lowercase() + " quest: " +
+                    nd.title + ": " + nd.objective + ".", nd.color)
             }
         }
         if (questActive987.size != Quests987.SLOTS) questEnsureSlots990(currentMap.ordinal)
@@ -14484,6 +14537,7 @@ class GameView(context: Context) : View(context) {
         for (a in questActive987) {
             val def = Quests987.defById(a.id) ?: continue
             if (def.kind != kind || Quests987.isExpired(def)) continue
+            if (a.progress >= def.target) continue   // v10.00: DONE daily/weekly slot, waiting for reset
             if (def.mapOrdinal >= 0 && currentMap.ordinal != def.mapOrdinal) continue
             val before = a.progress
             if (kind == Quests987.Kind.EXPLORE && def.target > 1) {
@@ -14495,16 +14549,16 @@ class GameView(context: Context) : View(context) {
             if (a.progress == before) continue
             changed = true
             if (a.progress >= def.target) completed.add(def to a)
-            else if (def.target >= 5 && (a.progress == def.target / 2 || a.progress == def.target - 1)) {
-                addChat("📜 " + def.title + ": " + a.progress + "/" + def.target, def.color)
-            }
+            // v10.00: no halfway/one-left quest progress chat — the board shows it.
         }
-        // v9.90: a completed slot refills with a new random quest right away.
-        // The new quest does not get credit for the event that completed the old one.
+        // v10.00: a completed RANDOM slot refills with a new random quest
+        // right away (the new quest does not get credit for the event that
+        // completed the old one). A completed daily/weekly slot stays DONE
+        // until its period rolls over — no same-period refarming.
         for ((def, a) in completed) {
             val slot = questActive987.indexOf(a)
             questClaim987(def)
-            if (slot >= 0) {
+            if (slot >= 0 && def.period == Quests987.Period.RANDOM) {
                 questActive987[slot] = questRoll990(slot, currentMap.ordinal)
                 val nd = Quests987.defById(questActive987[slot].id)
                 if (nd != null) addChat("📜 New quest — " + nd.title + ": " + nd.objective + ".", nd.color)
@@ -14547,8 +14601,19 @@ class GameView(context: Context) : View(context) {
         saveGear()
     }
 
-    /** Abandoning rerolls the slot: a new random quest takes its place at once. */
+    /** Abandoning rerolls a RANDOM slot at once. Daily/weekly slots
+     *  cannot be rerolled — they reset when their period rolls over. */
     private fun questAbandon987(def: Quests987.Def) {
+        if (def.period != Quests987.Period.RANDOM) {
+            questAbandonArm987 = ""
+            sound.play("click")
+            val done = questActive987.firstOrNull { it.id == def.id }
+                ?.let { it.progress >= def.target } ?: false
+            val reset = if (def.period == Quests987.Period.DAILY)
+                "daily quests reset tomorrow." else "weekly quests reset next week."
+            addChat("📜 " + def.title + (if (done) " is DONE — " else " — ") + reset, def.color)
+            return
+        }
         if (questAbandonArm987 != def.id) {
             questAbandonArm987 = def.id
             sound.play("click")
@@ -14600,10 +14665,14 @@ class GameView(context: Context) : View(context) {
         canvas.drawText(glyph, cx, cy + 12f, menuTabTextPaint)
         menuTabTextPaint.textAlign = Paint.Align.LEFT
         menuTabTextPaint.textSize = 36f; menuTabTextPaint.color = Color.WHITE
-        canvas.drawText(ellipsize(menuTabTextPaint, title, r.width() - 130f), r.left + 104f, r.top + 42f, menuTabTextPaint)
-        menuTabTextPaint.textSize = 22f
-        menuTabTextPaint.color = Color.argb(220, 214, 222, 240)
-        canvas.drawText(ellipsize(menuTabTextPaint, sub, r.width() - 130f), r.left + 104f, r.top + 72f, menuTabTextPaint)
+        // v10.00: an empty sub deletes the info line; the title centres instead.
+        canvas.drawText(ellipsize(menuTabTextPaint, title, r.width() - 130f), r.left + 104f,
+            if (sub.isEmpty()) r.centerY() + 13f else r.top + 42f, menuTabTextPaint)
+        if (sub.isNotEmpty()) {
+            menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.color = Color.argb(220, 214, 222, 240)
+            canvas.drawText(ellipsize(menuTabTextPaint, sub, r.width() - 130f), r.left + 104f, r.top + 72f, menuTabTextPaint)
+        }
         menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
     }
 
@@ -14653,13 +14722,13 @@ class GameView(context: Context) : View(context) {
         return max(0f, contentH - (armoryListBottom() - statsPanelRect().top) + 20f)
     }
 
-    /** v9.98 quest board: gilded banner, three big contract cards with
-     *  kind medallions, reward lines and glossy progress. */
+    /** v10.00 quest board: gilded banner (no info line), eight contract
+     *  cards — 3 random, 3 daily, 2 weekly — with kind medallions,
+     *  reward lines and glossy progress. Scrolls. */
     private fun drawQuestTab987(canvas: Canvas) {
         questPrune987()
         val p = statsPanelRect()
-        ui998Header(canvas, "QUEST BOARD",
-            "Three endless contracts — finish or abandon one and a new random quest takes its place",
+        ui998Header(canvas, "QUEST BOARD", "",
             Color.rgb(0xFF, 0xD7, 0x6A), "📜")
         val slots = questActive987.mapNotNull { a -> Quests987.defById(a.id)?.let { it to a } }
         for (i in slots.indices) {
@@ -14691,14 +14760,19 @@ class GameView(context: Context) : View(context) {
             menuTabTextPaint.textSize = 38f; menuTabTextPaint.color = Color.WHITE
             canvas.drawText(glyph, cx, cy + 13f, menuTabTextPaint)
             menuTabTextPaint.textSize = 18f; menuTabTextPaint.color = def.color
-            canvas.drawText("SLOT " + (i + 1), cx, r.bottom - 14f, menuTabTextPaint)
+            canvas.drawText(when {
+                i < Quests987.RANDOM_SLOTS -> "RANDOM " + (i + 1)
+                i < Quests987.RANDOM_SLOTS + Quests987.DAILY_SLOTS ->
+                    "DAILY " + (i - Quests987.RANDOM_SLOTS + 1)
+                else -> "WEEKLY " + (i - Quests987.RANDOM_SLOTS - Quests987.DAILY_SLOTS + 1)
+            }, cx, r.bottom - 14f, menuTabTextPaint)
             menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
             val tx = r.left + 124f
             val btnW = 220f
             val textW = r.width() - 124f - btnW - 36f
             shopNamePaint.textAlign = Paint.Align.LEFT
             shopNamePaint.color = Color.WHITE
-            val tag = if (def.big) " · ★ BIG CONTRACT" else if (def.period == Quests987.Period.RANDOM) " · RANDOM" else " · " + def.period.name
+            val tag = " · " + def.period.name + if (def.big) " · ★ BIG CONTRACT" else ""
             canvas.drawText(ellipsize(shopNamePaint, def.title + tag, textW), tx, r.top + 44f, shopNamePaint)
             shopDescPaint.textAlign = Paint.Align.LEFT
             shopDescPaint.color = Color.argb(230, 214, 222, 240)
@@ -14713,15 +14787,32 @@ class GameView(context: Context) : View(context) {
             canvas.drawText(active.progress.toString() + " / " + def.target, tx + textW, r.bottom - 8f, menuTabTextPaint)
             menuTabTextPaint.textAlign = Paint.Align.CENTER
             menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
-            // Abandon = reroll (tap twice).
+            // Random: abandon = reroll (tap twice). Daily/weekly: no reroll —
+            // the button shows the period, or DONE once finished (v10.00).
             val br = RectF(r.right - btnW - 16f, r.centerY() - 34f, r.right - 16f, r.centerY() + 34f)
-            val armed = questAbandonArm987 == def.id
+            val armed = def.period == Quests987.Period.RANDOM && questAbandonArm987 == def.id
+            val done = active.progress >= def.target
             MenuUiArt.drawButton(canvas, br, 18f,
-                if (armed) Color.rgb(0x7A, 0x1E, 0x2A) else Color.rgb(0x58, 0x2B, 0x2E),
-                if (armed) Color.rgb(0xFF, 0x60, 0x80) else MenuUiArt.CRIMSON,
-                enabled = true, primary = armed)
+                when {
+                    armed -> Color.rgb(0x7A, 0x1E, 0x2A)
+                    done -> Color.rgb(0x1E, 0x4A, 0x2E)
+                    def.period == Quests987.Period.RANDOM -> Color.rgb(0x58, 0x2B, 0x2E)
+                    else -> Color.rgb(0x24, 0x2C, 0x44)
+                },
+                when {
+                    armed -> Color.rgb(0xFF, 0x60, 0x80)
+                    done -> Color.rgb(0x5A, 0xE0, 0x8A)
+                    def.period == Quests987.Period.RANDOM -> MenuUiArt.CRIMSON
+                    else -> def.color
+                },
+                enabled = true, primary = armed || done)
             menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = Color.WHITE
-            canvas.drawText(if (armed) "REROLL?" else "↻ ABANDON", br.centerX(), br.centerY() + 8f, menuTabTextPaint)
+            canvas.drawText(when {
+                armed -> "REROLL?"
+                done -> "✓ DONE"
+                def.period == Quests987.Period.RANDOM -> "↻ ABANDON"
+                else -> def.period.name
+            }, br.centerX(), br.centerY() + 8f, menuTabTextPaint)
             menuTabTextPaint.textSize = oldSize
         }
     }
@@ -14732,7 +14823,7 @@ class GameView(context: Context) : View(context) {
         for (i in slots.indices) {
             val r = questRowRect987(i)
             if (!r.contains(x, y)) continue
-            questAbandon987(slots[i])   // slots are always active; tap = abandon/reroll
+            questAbandon987(slots[i])   // random tap = abandon/reroll; daily/weekly tap explains the reset
             return
         }
     }
@@ -14874,7 +14965,7 @@ class GameView(context: Context) : View(context) {
             if (petDownT988 <= 0f) {
                 petHp988 = petMaxHp988(def).toFloat()
                 petX988 = hx - 70f; petY988 = hz + 40f
-                addChat("🐾 " + def.name + " is back on its feet!", def.color)
+                // v10.00: ring shows the pet return; no chat each time.
                 spawnRing(petX988, petY988, def.color, 140f, 0.8f)
             }
             return
@@ -15148,20 +15239,38 @@ class GameView(context: Context) : View(context) {
 
 
     // ==================== v9.92 CORRUPTION menu / HUD / aura ====================
-    /** v9.98: four cleansing buttons in one row along the bottom. */
+    /** v10.00: the tab content scrolls under the fixed banner, so the
+     *  meter/chips/trait cards/cleansing buttons never overlap each
+     *  other or the CLOSE button on shorter screens. Content is laid
+     *  out at fixed heights from [corruptContentTop1000]. */
+    private fun corruptContentTop1000(): Float =
+        statsPanelRect().top + 208f - corruptScrollY1000
+
+    private fun corruptMaxScroll1000(): Float {
+        val p = statsPanelRect()
+        // Content: meter 44 + chips 62 + trait cards 248 + summary +
+        // 2x2 cleansing buttons 140, plus gaps/padding = 584 tall.
+        return max(0f, p.top + 208f + 584f - armoryListBottom())
+    }
+
+    /** v10.00: cleansing buttons in a roomy 2x2 grid (rite / buy
+     *  draught on top, drink draught / destroy shard below) instead
+     *  of four squeezed across one row. */
     private fun corruptBtnRect992(i: Int): RectF {
         val p = statsPanelRect()
         val gap = 14f
-        val bw = (p.width() - 48f - gap * 3f) / 4f
-        val left = p.left + 24f + i * (bw + gap)
-        return RectF(left, p.bottom - 162f, left + bw, p.bottom - 94f)
+        val bw = (p.width() - 48f - gap) / 2f
+        val left = p.left + 24f + (i % 2) * (bw + gap)
+        val top = corruptContentTop1000() + 428f + (i / 2) * 76f
+        return RectF(left, top, left + bw, top + 64f)
     }
 
     private fun corruptDestroyPick992(): Shards925.Affinity? =
         Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }.maxByOrNull { shardCount925(it.name) }
 
-    /** v9.98 corruption shrine: violet banner, 20-segment meter, stat
-     *  chips, warping-trait cards and a cleansing row. */
+    /** v10.00 corruption shrine: violet banner (fixed), then scrollable
+     *  20-segment meter, stat chips, warping-trait cards and a 2x2
+     *  cleansing grid — nothing overlaps on shorter screens. */
     private fun drawCorruptionTab992(canvas: Canvas) {
         val p = statsPanelRect()
         val col = Corruption992.color(corruption992)
@@ -15171,8 +15280,11 @@ class GameView(context: Context) : View(context) {
                 " · Lantern Draughts x" + lanternDraught992 +
                 " · gathering shards raises it, hoarding 10+ whispers",
             col, "☠")
+        corruptScrollY1000 = corruptScrollY1000.coerceIn(0f, corruptMaxScroll1000())
+        canvas.save()
+        canvas.clipRect(p.left, p.top + 204f, p.right, armoryListBottom())
         // Segmented meter: 20 cells, threshold notches at 5/10/15.
-        val mx = p.left + 24f; val mw = p.width() - 48f; val my = p.top + 208f
+        val mx = p.left + 24f; val mw = p.width() - 48f; val my = corruptContentTop1000()
         val cellGap = 4f
         val cellW = (mw - cellGap * 19f) / 20f
         for (i in 0 until 20) {
@@ -15205,14 +15317,14 @@ class GameView(context: Context) : View(context) {
         val chipGap = 12f
         val chipW = (mw - chipGap * 5f) / 6f
         for (i in chips.indices) {
-            val r = RectF(mx + i * (chipW + chipGap), p.top + 264f, mx + i * (chipW + chipGap) + chipW, p.top + 326f)
+            val r = RectF(mx + i * (chipW + chipGap), my + 56f, mx + i * (chipW + chipGap) + chipW, my + 118f)
             ui998Chip(canvas, r, chips[i].first, chips[i].second,
                 if (i == 5 && Corruption992.huntEvery(corruption992) > 0f) Color.rgb(0xFF, 0x30, 0x60) else col)
         }
-        // Warping traits as 2x2 cards.
-        val traitsTop = p.top + 340f
+        // Warping traits as 2x2 cards (fixed height; the tab scrolls).
+        val traitsTop = my + 132f
         val buttonsTop = corruptBtnRect992(0).top
-        val cardH = min(118f, max(76f, (buttonsTop - 44f - traitsTop - 12f) / 2f))
+        val cardH = 118f
         val cardW = (mw - 14f) / 2f
         val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
         for (i in Corruption992.TRAITS.indices) {
@@ -15238,10 +15350,8 @@ class GameView(context: Context) : View(context) {
             menuTabTextPaint.textSize = 22f
             menuTabTextPaint.color = if (on) Color.argb(235, 240, 236, 252) else Color.argb(150, 205, 205, 225)
             canvas.drawText(ellipsize(menuTabTextPaint, "✦ " + tr.benefit, r.width() - 44f), r.left + 24f, r.top + 66f, menuTabTextPaint)
-            if (cardH >= 92f) {
-                menuTabTextPaint.color = if (on) Color.argb(225, 255, 190, 200) else Color.argb(130, 190, 190, 210)
-                canvas.drawText(ellipsize(menuTabTextPaint, "Cost: " + tr.cost, r.width() - 44f), r.left + 24f, r.top + 94f, menuTabTextPaint)
-            }
+            menuTabTextPaint.color = if (on) Color.argb(225, 255, 190, 200) else Color.argb(130, 190, 190, 210)
+            canvas.drawText(ellipsize(menuTabTextPaint, "Cost: " + tr.cost, r.width() - 44f), r.left + 24f, r.top + 94f, menuTabTextPaint)
         }
         // Cleanse summary above the buttons.
         menuTabTextPaint.textAlign = Paint.Align.CENTER
@@ -15280,10 +15390,25 @@ class GameView(context: Context) : View(context) {
             menuTabTextPaint.color = if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(130, 200, 200, 215)
             canvas.drawText(ellipsize(menuTabTextPaint, subs[i], r.width() - 20f), r.centerX(), r.top + 58f, menuTabTextPaint)
         }
+        canvas.restore()
+        // Scrollbar when the content is taller than the viewport.
+        val maxScroll = corruptMaxScroll1000()
+        if (maxScroll > 0f) {
+            val trackTop = p.top + 208f
+            val trackH = armoryListBottom() - trackTop
+            val thumbH = max(48f, trackH * trackH / (trackH + maxScroll))
+            val thumbTop = trackTop + (trackH - thumbH) * (corruptScrollY1000 / maxScroll)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(70, 255, 255, 255)
+            canvas.drawRoundRect(RectF(p.right - 14f, trackTop, p.right - 8f, trackTop + trackH), 3f, 3f, paint)
+            paint.color = col
+            canvas.drawRoundRect(RectF(p.right - 14f, thumbTop, p.right - 8f, thumbTop + thumbH), 3f, 3f, paint)
+        }
         menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
     }
 
     private fun corruptTap992(x: Float, y: Float) {
+        if (y < statsPanelRect().top + 204f || y > armoryListBottom()) return
         for (i in 0 until 4) {
             if (!corruptBtnRect992(i).contains(x, y)) continue
             when (i) {
@@ -16010,7 +16135,8 @@ class GameView(context: Context) : View(context) {
         val w = width.toFloat()
         val p = statsPanelRect()
         val eq = petDef988()
-        canvas.drawText("$coins coins · Pets " + petsOwned988.size + "/" + Pets988.PETS.size +
+        // v10.00: no "Pets n/52" count text on the Pets tab.
+        canvas.drawText("$coins coins" +
             (if (eq != null) " · Equipped: " + eq.name + " Lv" + (petsOwned988[eq.id]?.level ?: 1) else " · No pet equipped") +
             " · drops on home maps, quest rewards, buy Common/Rare",
             w / 2f, p.top + 142f, subPaint)
@@ -16167,7 +16293,7 @@ class GameView(context: Context) : View(context) {
         val col = setBossColor(id)
         bannerId = id; bannerAt = time
         addChat(SpawnPlan.full(id), col)
-        addChat(SpawnPlan.HINTS[id], Color.argb(230, 255, 255, 255))
+        // v10.00: boss spawn alert stays; the repeated hint line goes.
         sound.play("howl", 1f, 0.55f)
         sound.play("thunder", 0.8f, 0.8f)
     }
@@ -17693,7 +17819,7 @@ class GameView(context: Context) : View(context) {
             if (offhand917 == w) offhand917 = null
             if (prev917 != w) refundWeaponPoints949(prev917)   // v9.53: only if it left both hands (not now off-hand)
             if (oldOff953 != null && oldOff953 != w && oldOff953 != prev917) refundWeaponPoints949(oldOff953)   // v9.53: displaced off-hand left both hands
-            addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
+            // v10.00: no weapon element/mastery info chat on every equip.
             if (w == Weapon.SHIELD) { val sh949 = equippedShield; equippedShield = null; refundArmorPoints949(sh949) }
             gearEq["W"] = g.id
         } else {
@@ -17860,7 +17986,7 @@ class GameView(context: Context) : View(context) {
         if (offhand917 == w) offhand917 = null
         if (prev917b != w) refundWeaponPoints949(prev917b)   // v9.53: only if it left both hands
         if (oldOff953b != null && oldOff953b != w && oldOff953b != prev917b) refundWeaponPoints949(oldOff953b)   // v9.53: displaced off-hand
-        addChat(w.label + " · " + element917(w).name + " element (" + element917(w).desc + ")" + (legendary917Obj()?.let { " · LEGENDARY " + it.name } ?: "") + " · " + w.kind.name + " Mastery Lv" + masteryLv917(w.kind), Color.rgb(0xFF, 0xE0, 0x66))
+        // v10.00: no weapon element/mastery info chat on every equip.
         // Picking up the Shield weapon means putting down
         // any book shield you were wearing.
         if (w == Weapon.SHIELD) { val sh949b = equippedShield; equippedShield = null; refundArmorPoints949(sh949b) }
@@ -30020,7 +30146,7 @@ class GameView(context: Context) : View(context) {
             onV747Kill(c)
             undeadOnDeath(c)   // v7.57 plague cloud, Lich loot and count
             if (state == GameState.ARENA) { questKill987(c); petKill988(c) }   // v9.87, v9.88
-            if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; if (spreeKills927 > 0 && spreeKills927 % 5 == 0) addChat("🔥 Killing spree x" + spreeKills927 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(spreeKills927) }   // v9.39: arena-only, same eligibility as guests
+            if (state == GameState.ARENA) { kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; spreeCapNote950(spreeKills927) }   // v9.39: arena-only, same eligibility as guests
             sound.play("death", 0.8f)
             if (weaponKill918 && state == GameState.ARENA) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }   // v9.18: weapon kills only; v9.39 arena only
             // v9.19 armor mastery on kills + legendary armor roll (boss kills 10x)
@@ -30581,7 +30707,7 @@ class GameView(context: Context) : View(context) {
         corruption992 = min(Corruption992.MAX, corruption992 + amount)
         val afterStage = Corruption992.stage(corruption992)
         val col = Corruption992.color(corruption992)
-        addChat("☠ Corruption " + corruption992 + "/20 (" + Corruption992.stageName(corruption992) + ") — " + why + ".", col)
+        // v10.00: float text shows the new total; no chat per Corruption point.
         floatTexts.add(FloatText(hx, hz - 110f, "CORRUPTION " + corruption992 + "/20", 1.6f, col, true))
         spawnRing(hx, hz, col, 180f)
         if (afterStage > beforeStage) {
@@ -30599,8 +30725,7 @@ class GameView(context: Context) : View(context) {
         val removed = min(amount, corruption992)
         corruption992 -= removed
         val col = Color.rgb(0xFF, 0xE8, 0x9A)
-        addChat("🕯 Corruption -" + removed + " (" + corruption992 + "/20, " +
-            Corruption992.stageName(corruption992) + ") — " + why + ".", col)
+        // v10.00: CLEANSED float text only; no chat per cleanse (quests cleanse often).
         floatTexts.add(FloatText(hx, hz - 110f, "CLEANSED -" + removed, 1.6f, col, true))
         spawnRing(hx, hz, col, 200f)
         spawnBurst(hx, hz - 20f, col, 18, 260f)
@@ -30632,15 +30757,7 @@ class GameView(context: Context) : View(context) {
             if (Random.nextFloat() < Corruption992.hoardChance(total))
                 gainCorruption992(1, "hoarding " + total + " raw shards")
         }
-        // Whispers.
-        if (corruption992 >= 5) {
-            corruptWhisperT992 -= dt
-            if (corruptWhisperT992 <= 0f) {
-                corruptWhisperT992 = 45f + Random.nextFloat() * 40f
-                addChat(Corruption992.WHISPERS[Random.nextInt(Corruption992.WHISPERS.size)],
-                    Corruption992.color(corruption992))
-            }
-        }
+        // v10.00: corruption whispers no longer spam chat.
         // The Hollow hunt: Claimed and Lost are hunted.
         val every = Corruption992.huntEvery(corruption992)
         if (every > 0f && gameMode != GameMode.PVP) {
@@ -32438,7 +32555,7 @@ class GameView(context: Context) : View(context) {
                 netText(FloatText(g.x, g.y - 56f, g.affinity.uppercase() + " SHARD x" + shardCount925(g.affinity), 1.5f, aff?.color ?: Color.WHITE, true))
                 spawnBurst(g.x, g.y, aff?.color ?: Color.WHITE, 16, 260f)
                 spawnRing(g.x, g.y, aff?.color ?: Color.WHITE, 120f)
-                addChat("Picked up a raw " + g.affinity + " shard (x" + shardCount925(g.affinity) + "). Infuse it in MENU > ARMORY > SHARDS.", aff?.color ?: Color.WHITE)
+                // v10.00: float text shows the shard; no chat per pickup.
                 corruptGather992(1, g.boss992)   // v9.92 gathering shards raises Corruption
                 saveGear()
             }
@@ -36410,7 +36527,7 @@ class GameView(context: Context) : View(context) {
                 6 -> if (voteActive) "⚖ COUNCIL!" else "⚖ COUNCIL"
                 7 -> if (tradePendingFrom.isNotEmpty()) "⇄ BARTER!" else "⇄ BARTER"
                 8 -> "📜 QUESTS·" + questActive987.size
-                9 -> "🐾 PETS·" + petsOwned988.size + "/" + Pets988.PETS.size
+                9 -> "🐾 PETS"   // v10.00: no pet count on the tab
                 10 -> "☠ CORRUPT·" + corruption992
                 11 -> "◆ TRADER"
                 else -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
@@ -37048,6 +37165,7 @@ class GameView(context: Context) : View(context) {
 
     private fun drawFloatTexts(canvas: Canvas) {
         for (f in floatTexts) {
+            if (combatPopupSpam1000(f.text)) continue   // v10.00
             val frac = (f.life / 0.8f).coerceIn(0f, 1f)
             dmgPaint.textSize = if (f.big) 44f else 34f
             dmgPaint.color = f.color
@@ -41101,6 +41219,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun netText(ft: FloatText) {
+        if (combatPopupSpam1000(ft.text)) return   // v10.00: not shown, not sent
         if (netMuteText) return
         if (netRec() && netVxTexts < NET_VX_TEXTS && ft.text.length <= 40) {
             netVxTexts++
@@ -41159,8 +41278,9 @@ class GameView(context: Context) : View(context) {
                     f.netOwner = id
                     addFx(f)
                 }
-                5 -> if (floatTexts.size < 60) floatTexts.add(FloatText(x, y, e.optString(3).take(40), (e.optInt(4) / 100f).coerceIn(0.1f, 4f),
-                    e.optInt(5), e.optInt(6) == 1))
+                5 -> if (floatTexts.size < 60 && !combatPopupSpam1000(e.optString(3)))
+                    floatTexts.add(FloatText(x, y, e.optString(3).take(40), (e.optInt(4) / 100f).coerceIn(0.1f, 4f),
+                        e.optInt(5), e.optInt(6) == 1))
             }
         }
     }
@@ -42439,7 +42559,7 @@ class GameView(context: Context) : View(context) {
         onV747Kill(c)
         questKill987(c)   // v9.87: guests count shared PvM kills too
         petKill988(c)   // v9.88: guests' pets earn XP and roll drops too
-        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); if (effSp939 > 0 && effSp939 % 5 == 0) addChat("🔥 Killing spree x" + effSp939 + "! Monsters +1 level, loot improves (gear/runes/scrolls/shards up)!", Color.rgb(0xFF,0x8A,0x3A)); spreeCapNote950(effSp939)   // v9.39 host spree
+        kills++; if (gameMode == GameMode.PVM || gameMode == GameMode.FFA) spreeKills927++; val effSp939 = effSpree939(); spreeCapNote950(effSp939)   // v9.39 host spree
         val killerMine938 = e.optString(3) == online.myId
         if ((gameMode != GameMode.FFA && gameMode != GameMode.PVP) || killerMine938) addXp(killXp(c))   // v9.12 shared PvM/Invasion, killer-only FFA
         // v9.38: mirror the host kill block — guests never earned mastery/legendaries/potion drops.
@@ -42806,6 +42926,7 @@ class GameView(context: Context) : View(context) {
                         if (menuTabRect(10).contains(x, y) && menuTab != 10) {   // v9.92 CORRUPT
                             menuTab = 10
                             corruptArm992 = ""
+                            corruptScrollY1000 = 0f
                             return true
                         }
                         if (menuTabRect(11).contains(x, y) && menuTab != 11) {   // v9.93 TRADER
@@ -42956,12 +43077,15 @@ class GameView(context: Context) : View(context) {
                             questDownY987 = y
                             questLastY987 = y
                             questMoved987 = false
-                        } else if (menuTab == 10) {   // v9.92 CORRUPT
+                        } else if (menuTab == 10) {   // v10.00 CORRUPT: drag scrolls, tap cleanses
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
-                            corruptTap992(x, y)
+                            corruptPointer1000 = pid
+                            corruptDownY1000 = y
+                            corruptLastY1000 = y
+                            corruptMoved1000 = false
                         } else if (menuTab == 11) {   // v9.93 TRADER
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
@@ -43021,6 +43145,11 @@ class GameView(context: Context) : View(context) {
                             questLastY987 = y
                             questScrollY987 = (questScrollY987 - dy).coerceIn(0f, questMaxScroll987())
                             if (abs(y - questDownY987) > 24f) questMoved987 = true
+                        } else if (menuTab == 10 && pid == corruptPointer1000) {   // v10.00
+                            val dy = y - corruptLastY1000
+                            corruptLastY1000 = y
+                            corruptScrollY1000 = (corruptScrollY1000 - dy).coerceIn(0f, corruptMaxScroll1000())
+                            if (abs(y - corruptDownY1000) > 24f) corruptMoved1000 = true
                         } else if (menuTab == 9 && pid == petPointer988) {   // v9.88
                             val dy = y - petLastY988
                             petLastY988 = y
@@ -43123,6 +43252,9 @@ class GameView(context: Context) : View(context) {
                         } else if (menuTab == 8 && pid == questPointer987) {   // v9.87
                             if (!questMoved987 && action == MotionEvent.ACTION_UP) questTap987(x, y)
                             questPointer987 = -1
+                        } else if (menuTab == 10 && pid == corruptPointer1000) {   // v10.00
+                            if (!corruptMoved1000 && action == MotionEvent.ACTION_UP) corruptTap992(x, y)
+                            corruptPointer1000 = -1
                         } else if (menuTab == 9 && pid == petPointer988) {   // v9.88
                             if (!petMoved988 && action == MotionEvent.ACTION_UP) petTap988(x, y)
                             petPointer988 = -1

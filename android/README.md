@@ -1924,3 +1924,44 @@ Vampiric Strikes, Thick Hide and Regeneration passives; transformation
 form HP/damage (Dragon aura and Vampire heal included); and kit thorns,
 Bear Form HP, Mend Shard-Wolf and regen. Percent-based abilities that
 were already keeping up were left alone.
+
+## v10.00 — quest board: daily and weekly slots
+The info line under the QUEST BOARD banner is deleted (the title
+centres in the banner instead). The daily and weekly quests return
+as new slots in the same list, alongside the endless random ones:
+3 RANDOM + 3 DAILY + 2 WEEKLY = 8 quest slots, all always filled,
+always tracked and progressing at the same time, in a scrollable
+board with RANDOM/DAILY/WEEKLY slot labels. Random quests work as
+before — finish or abandon one and a new random quest takes its
+place at once. Daily/weekly quests are the same deterministic
+contracts for every phone (kill/collect/scout/boss dailies; big
+kill, Kingslayer, Trophy Wall or Chart the Shardfall weeklies):
+finishing one claims its reward and the slot stays DONE until the
+day/week rolls over, then the new period's quest takes the slot.
+Daily/weekly slots cannot be rerolled by abandoning. Existing
+saves keep their 3 random quests and progress exactly, with the
+daily/weekly slots appended. The Pets tab also drops its
+"Pets n/52" count text (subtitle and tab label). The Corruption
+tab now scrolls under its fixed banner (meter, stat chips, trait
+cards and cleansing buttons at fixed heights, clipped above the
+CLOSE button, with a scrollbar), and the cleansing buttons move
+from four squeezed across one row to a roomy 2x2 grid — rite /
+buy draught on top, drink draught / destroy shard below — so the
+rite and draught buttons no longer overlap the trait cards or
+each other on shorter screens. Drag to scroll, tap to cleanse.
+Armor Overcharge no longer spams chat when it fills (the
+ARMOR NOVA float text and sound stay). Other repetitive chat
+spam is gone too, keeping the important alerts: no killing-spree
+chat every 5 kills (monster-cap float stays), no quest
+halfway/one-left progress lines, no Corruption gain/cleanse/
+whisper lines (warping-trait and Hollow-hunt alerts stay), no
+chat per shard/potion pickup, no weapon/armor/dual-wield info
+line on every equip, no pet-back-on-its-feet line, and no second
+hint/kit line under boss, world-boss and Shardfall Storm alerts
+(the alerts themselves stay). Combat text popups are gone too:
+damage/heal numbers, "miss" and all-caps skill/effect labels
+(SLAM!, STUNNED, OVERCHARGE %, ARMOR NOVA!, spell/skill names)
+no longer pop up, locally or from other players. Important
+float alerts and rewards still show (boss/world-boss/wave/match,
+quest complete, mastery, legendary, Corruption stage/trait/hunt,
+death saves, shard fallen, pickups).

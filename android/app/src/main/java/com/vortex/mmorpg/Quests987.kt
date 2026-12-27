@@ -7,12 +7,15 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * v9.87: QUESTS. v9.90: the daily/weekly contract board is replaced by
- * THREE endless random quest slots (Matthew: "3 slots for quests that
- * keep showing up"). All three slots are always filled and always
- * tracked — no accepting. Completing a quest claims its reward and a
+ * v9.87: QUESTS. v9.90: THREE endless random quest slots (Matthew:
+ * "3 slots for quests that keep showing up"). v10.00: the daily and
+ * weekly quests return as NEW slots alongside them — 3 random +
+ * 3 daily + 2 weekly = 8 slots, always filled and always tracked,
+ * no accepting. Completing a random quest claims its reward and a
  * brand-new random quest immediately takes that slot; abandoning a
- * quest rerolls its slot the same way. Quests never expire.
+ * random quest rerolls its slot the same way. Daily/weekly quests
+ * stay DONE in their slot until the day/week rolls over, then the
+ * new period's quest takes the slot; they cannot be rerolled.
  *
  * A random quest is generated deterministically from its seed, which is
  * stored in its id ("R<seed>"), so a saved slot reconstructs exactly.
@@ -21,14 +24,18 @@ import kotlin.random.Random
  * Rewards auto-claim on completion: coins, XP, raw shards, Essence,
  * Shard Dust and forced gear drops, scaled with hero level.
  *
- * Legacy v9.87-v9.89 daily/weekly ids ("D<day>_<slot>" / "W<week>_<slot>")
- * still decode, so quests accepted before v9.90 migrate into the slots
- * with their progress and finish (or expire / get abandoned) normally,
- * then refill with random quests.
+ * Daily/weekly ids are "D<day>_<slot>" / "W<week>_<slot>", generated
+ * deterministically from the date, so every phone sees the same
+ * daily/weekly board. Slot order is fixed: random x3, daily x3,
+ * weekly x2 — saves from the 3-slot era keep their random quests
+ * and progress exactly, with the daily/weekly slots appended.
  */
 object Quests987 {
-    /** v9.90: exactly three quest slots, always filled. */
-    const val SLOTS = 3
+    /** v10.00: 3 endless random slots + 3 daily + 2 weekly, always filled. */
+    const val RANDOM_SLOTS = 3
+    const val DAILY_SLOTS = 3
+    const val WEEKLY_SLOTS = 2
+    const val SLOTS = RANDOM_SLOTS + DAILY_SLOTS + WEEKLY_SLOTS
 
     /** v9.91: a map only counts for explore quests after real time + kills
      *  there, so vote-hopping through maps in seconds earns nothing. */
@@ -59,7 +66,7 @@ object Quests987 {
     ) {
         val map: ArenaMap? get() = if (mapOrdinal < 0) null else GameModeRules.mapByOrdinal(mapOrdinal)
 
-        /** Identity used to keep the three slots from duplicating each other. */
+        /** Identity used to keep slots from duplicating each other. */
         val signature: String get() = kind.name + "@" + mapOrdinal
     }
 
@@ -79,13 +86,13 @@ object Quests987 {
         if (parts.size != 2) return null
         val slot = parts[1].toIntOrNull() ?: return null
         return when {
-            parts[0].startsWith("D") -> parts[0].drop(1).toLongOrNull()?.let { if (slot in 0..2) daily(it, slot) else null }
-            parts[0].startsWith("W") -> parts[0].drop(1).toLongOrNull()?.let { if (slot in 0..1) weekly(it, slot) else null }
+            parts[0].startsWith("D") -> parts[0].drop(1).toLongOrNull()?.let { if (slot in 0 until DAILY_SLOTS) daily(it, slot) else null }
+            parts[0].startsWith("W") -> parts[0].drop(1).toLongOrNull()?.let { if (slot in 0 until WEEKLY_SLOTS) weekly(it, slot) else null }
             else -> null
         }
     }
 
-    /** Random slot quests never expire; only migrated daily/weekly ones can. */
+    /** Random slot quests never expire; daily/weekly ones expire at rollover. */
     fun isExpired(def: Def, day: Long = today(), week: Long = thisWeek()): Boolean {
         if (def.period == Period.RANDOM) return false
         val key = def.id.substring(1, def.id.indexOf('_')).toLongOrNull() ?: return true
@@ -178,9 +185,9 @@ object Quests987 {
         }
     }
 
-    // ================= legacy daily/weekly (migration only) =================
+    // ================= v10.00 daily/weekly slots =================
 
-    private fun daily(day: Long, slot: Int): Def {
+    fun daily(day: Long, slot: Int): Def {
         val rnd = Random(day * 7919L + slot * 104729L + 987L)
         val maps = pvmMaps()
         val map = maps[rnd.nextInt(maps.size)]
@@ -216,7 +223,7 @@ object Quests987 {
         }
     }
 
-    private fun weekly(week: Long, slot: Int): Def {
+    fun weekly(week: Long, slot: Int): Def {
         val rnd = Random(week * 15485863L + slot * 32452843L + 987L)
         val maps = pvmMaps()
         val map = maps[rnd.nextInt(maps.size)]
@@ -239,7 +246,7 @@ object Quests987 {
                 "Slay 5 bosses this week", 5, -1,
                 700, 2500, 2, 6, 25, 1, 2, Color.rgb(0xFF, 0x6B, 0x6B), big = true)
             else -> Def(id, Period.WEEKLY, Kind.EXPLORE, "Chart the Shardfall",
-                "Visit 4 different maps this week", 4, -1,
+                "Chart 4 maps (stay 45s and slay 5 monsters on each)", 4, -1,
                 500, 1800, 2, 4, 20, 1, 2, Color.rgb(0x8A, 0xEE, 0xAA), big = true)
         }
     }
