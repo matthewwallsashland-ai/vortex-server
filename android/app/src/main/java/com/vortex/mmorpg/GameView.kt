@@ -4098,6 +4098,10 @@ class GameView(context: Context) : View(context) {
         var hpMax = 0            // 0 = type.maxHp (the Lich scales with guests)
         var regenAcc971 = 0f     // v9.71 fractional HP regen
         var wb978 = 0            // v9.78 world boss id (0 = not a world boss)
+        var shard994 = false     // v9.94 corrupted shard-carrier: will drop a shard, much stronger
+        var shardAff994 = ""     // v9.94 its predetermined shard affinity
+        var styleCd994 = 3f      // v9.94 fighting-style ability cooldown
+        var fxT994 = -9f         // v9.94 last monster signature (dedupe)
         var wbSpecCd978 = 6f; var wbMoveCd978 = 5f; var wbCycle978 = 0
         var wbShieldT978 = 0f; var wbShieldHp978 = 0; var wbPhase978 = 0; var wbOrbit978 = 0f
     var lvl = 0              // v7.58 its own level (0 = its type's, -1 = an older host didn't say)
@@ -8394,6 +8398,7 @@ class GameView(context: Context) : View(context) {
             if (med <= 5) 1 + Random.nextInt(med) else (med - 5 + Random.nextInt(11)).coerceAtLeast(1)
         } else MonsterLevelRules.rollLevel(nearestHeroLevel(x, y), type.level)
         applyMonLevel(crawler, spawnLv915 + if (lvl <= 0 && (gameMode == GameMode.PVM || gameMode == GameMode.FFA)) spreeKills927 / 5 else 0)   // v9.27 spree scaling
+        rollCorrupted994(crawler)   // v9.94 shard drop predetermined at spawn
         // Home is where it spawned. It starts calm,
         // hanging around here until you come close.
         crawler.spawnX = x
@@ -8655,11 +8660,11 @@ class GameView(context: Context) : View(context) {
     private fun lvOf(c: Crawler) = if (c.lvl > 0) c.lvl else c.type.level
     /** True while a guest takes a hit the host already scaled. */
     private var lvNoScale = false
-    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c)).toInt())   // v9.20
+    private fun mdmg(c: Crawler) = max(1, (MonsterLevelRules.dmg(c.type.dmg, c.type.level, lvOf(c)) * bossScale920(c) * (if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     /** v9.71: move speed grows per level (capped +60% past Lv5). */
-    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat()
+    private fun monSpeed971(c: Crawler): Float = c.type.speed * MonsterLevelRules.speedMult971(lvOf(c)).toFloat() * (if (c.shard994) Corrupted994.SPEED_MULT else 1f)
     /** v9.71: bite cooldown shrinks per level (attacks up to ~50% faster). */
-    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat()
+    private fun biteCd971(c: Crawler) = MonsterLevelRules.biteCdMult971(lvOf(c)).toFloat() * (if (c.shard994) Corrupted994.BITE_CD_MULT else 1f)
     /** v9.34: hurtHero with damage ALREADY level-scaled (mdmg-based). hurtHero
      *  scales raw base damage via mlvDmg, so feeding it mdmg() scaled twice —
      *  quadratically — which is why high-level bosses/specials one-hit heroes. */
@@ -8671,11 +8676,11 @@ class GameView(context: Context) : View(context) {
     }
     private fun mlvDmg(raw: Int, c: Crawler): Int {
         val id = bossTuneId(c.type.name)   // v7.66: the bosses use the tier balance (v7.79: set-piece bosses borrow one)
-        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c)).toInt())   // v9.20
+        return max(1, ((if (id != BossSpawnRules.NONE) BossTier.dmg(id, raw, c.type.level, lvOf(c)) else MonsterLevelRules.dmg(raw, c.type.level, lvOf(c))) * bossScale920(c) * (if (c.shard994) Corrupted994.DMG_MULT else 1f)).toInt())
     }
     /** Your XP for a kill: with your own level (an older host's monster: the type's XP). */
     private fun killXp(c: Crawler) =
-        if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)
+        (if (c.lvl < 0) MonsterLevelRules.plainXp(c.type.xp) else MonsterLevelRules.killXp(c.type.xp, c.type.level, lvOf(c), level)) * (if (c.shard994) Corrupted994.XP_MULT else 1)
     /** The level of the hero nearest a spot (the host and guests in the arena). */
     private fun nearestHeroLevel(x: Float, y: Float): Int {
         var best = level
@@ -9340,6 +9345,7 @@ class GameView(context: Context) : View(context) {
         c.abilCd = 6f + Random.nextFloat() * 4f
         c.aimX = hx; c.aimY = hz
         netText(FloatText(c.x, c.y - 78f, name, 0.95f, c.type.body, true))
+        monsterFx994(c, name, c.type.body, kind == 3 || kind == 1)
         startCast(c, 900 + kind, 0.55f)
         sound.play("cast", 0.7f, 0.9f)
     }
@@ -26577,7 +26583,7 @@ class GameView(context: Context) : View(context) {
 
     /** A monster's attack bonus; a hexed one fights worse. */
     private fun monAtk(c: Crawler) =
-        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
+        MonsterLevelRules.atk(c.type.attackBonus, c.type.level, lvOf(c)) + (if (c.shard994) Corrupted994.ATK_BONUS else 0) - (if (hexT > 0f && c === hexTarget) HexRules.atkPenalty(hexLv) else 0)
 
     /** The curse bolt arrives: the hex lands on the target
      *  (or the nearest monster if it died on the way),
@@ -28877,7 +28883,7 @@ class GameView(context: Context) : View(context) {
         val l = lvOf(c)
         val boss = isAnyBoss(c.type.name)
         val caster = c.type.attackBonus >= 5 && c.type.speed <= 140f
-        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0)).coerceIn(10, 30)   // v9.71 magic defense grows too
+        return (9 + c.type.ac / 4 + l / 4 + MonsterLevelRules.acBonus971(l) / 2 + (if (boss) 2 else 0) + (if (caster) 1 else 0) + (if (c.shard994) Corrupted994.WIS_BONUS else 0)).coerceIn(10, 32)
     }
     private val SPELL_ACC_BASE = 2
     private val SKILL_ACC_BASE = 3
@@ -28900,7 +28906,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun crawlerAc(c: Crawler): Int =
-        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod - (if (c.sunderT > 0f) c.sunderAc else 0)
+        MonsterLevelRules.ac(c.type.ac, c.type.level, lvOf(c)) - HeroLevelRules.heroicHit(level) + c.acMod + (if (c.shard994) Corrupted994.AC_BONUS else 0) - (if (c.sunderT > 0f) c.sunderAc else 0)
 
     private fun rollAttack(w: Weapon, targetAc: Int, dis: Boolean = false, dmgScale: Float = 1f, statScale: Float = 1f): Pair<Int, Boolean>? {
         val statModValue = when {
@@ -29074,7 +29080,7 @@ class GameView(context: Context) : View(context) {
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
         // v9.71: toughness grows per level — damage taken cut up to 40%.
-        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c))).toInt())
+        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
         // v9.92 warping traits: your damage grows, Claimed+ drink a little of it back.
         if (!ally && totalDmg > 0 && corruption992 >= 5) {
             totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
@@ -29173,7 +29179,7 @@ class GameView(context: Context) : View(context) {
             // Level 1–2 (Customs, Ghoul, Rat) 2–4,
             // level 3 (Shard Crawlers and hounds) 4–7.
             // Walk over the pile to pick it up.
-            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
+            val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.shard994) Corrupted994.COIN_MULT else 1)
             coinPiles.add(CoinPile(c.x, c.y, drop + c.stolen))
             // v7.28: and a rune, just beside the coins.
             dropRune(c.x + 36f, c.y + 10f)
@@ -29841,13 +29847,179 @@ class GameView(context: Context) : View(context) {
     }
 
     // ================= v9.25 shards + infusion =================
-    /** Raw shard drop: ~1% ordinary, ~35% boss. */
+    // ---- v9.94 fighting styles (regular monsters; bosses keep their kits) ----
+    private fun style994(c: Crawler) = Styles994.of(c.type.name, c.type.maxHp, c.type.speed, c.type.attackBonus)
+    private fun styleRegular994(c: Crawler) = !isBoss765(c.type) && !isAnyBoss(c.type.name) && c.wb978 == 0
+
+    /** v9.94: really cool monster cast graphics — the v9.84 layered signature
+     *  at the monster, themed sparks, a beam to the hero for ranged casts,
+     *  and a ground ring. Rides the capped Fx pool and net sync. */
+    private fun monsterFx994(c: Crawler, name: String, color: Int, targeted: Boolean) {
+        if (time - c.fxT994 < 0.25f) return
+        c.fxT994 = time
+        val motif = AbilityFx984.motif(name.uppercase().replace(' ', '_'), Styles994.NAMES[style994(c)])
+        val seed = AbilityFx984.seed(name + c.type.name)
+        val code = motif * 1000f + seed
+        val big = isBoss765(c.type) || isAnyBoss(c.type.name) || c.shard994
+        addFx(Fx(FxType.ABILITY984, c.x, c.y, cos(facing), sin(facing), life = 0.85f, radius = if (big) 150f else 112f, bend = code, dmg = color))
+        abilitySparks984(c.x, c.y - 18f, motif, seed, color, if (big) 24 else 16)
+        spawnRing(c.x, c.y, color, if (big) 190f else 140f, 0.55f)
+        spawnBurst(c.x, c.y - 24f, color, if (big) 18 else 12, 300f, 5f, 0.55f)
+        if (targeted && dist2(hx, hz, c.x, c.y) > 180f * 180f) {
+            addFx(Fx(FxType.V7_BEAM, c.x, c.y - 24f, hx, hz - 18f, life = 0.4f, dmg = color))
+            addFx(Fx(FxType.ABILITY984, hx, hz, cos(facing), sin(facing), life = 0.65f, radius = 78f, bend = code, dmg = color))
+            abilitySparks984(hx, hz - 14f, motif, seed + 31, color, 8)
+        }
+    }
+
+    /** Style movement: casters/snipers kite, assassins orbit, skirmishers strafe. */
+    private fun styleMove994(c: Crawler, dt: Float, mox: Float, moy: Float, engaged: Boolean) {
+        if (!engaged || !styleRegular994(c) || c.rootT > 0f || c.fearT > 0f || c.smokeT > 0f ||
+            c.castT > 0f || c.telegraphT > 0f || c.burrow || c.ghostFaded || c.formT > 0f || c.hiddenT > 0f) return
+        if (gameMode == GameMode.INVASION) return   // lane marching wins
+        val dx = hx - mox; val dy = hz - moy
+        val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+        val ux = dx / d; val uy = dy / d
+        val sp = monSpeed971(c) * (if (c.slowT > 0f) 0.5f else 1f) * dt
+        when (style994(c)) {
+            Styles994.CASTER, Styles994.SNIPER -> {
+                val want = if (style994(c) == Styles994.SNIPER) 430f else 340f
+                if (d < want - 60f) {   // too close: back off, strafing
+                    val nx = mox + (-ux * 0.85f - uy * c.orbitDir * 0.5f) * sp
+                    val ny = moy + (-uy * 0.85f + ux * c.orbitDir * 0.5f) * sp
+                    val (wx, wy) = pushOutWalls(nx, ny, CRAWLER_R); c.x = wx; c.y = wy
+                } else if (d <= want + 80f) {   // in the pocket: circle at range
+                    val nx = mox + (-uy * c.orbitDir) * sp * 0.7f
+                    val ny = moy + (ux * c.orbitDir) * sp * 0.7f
+                    val (wx, wy) = pushOutWalls(nx, ny, CRAWLER_R); c.x = wx; c.y = wy
+                }
+            }
+            Styles994.ASSASSIN -> if (d in 120f..320f) {   // orbit, looking for the back
+                val nx = mox + (-uy * c.orbitDir * 0.9f + ux * 0.35f) * sp
+                val ny = moy + (ux * c.orbitDir * 0.9f + uy * 0.35f) * sp
+                val (wx, wy) = pushOutWalls(nx, ny, CRAWLER_R); c.x = wx; c.y = wy
+            }
+            Styles994.SKIRMISHER -> if (d < 260f) {   // dart in and out
+                val phase = sin(time * 2.2f + c.weavePhase)
+                val nx = mox + (ux * phase - uy * c.strafeDir * 0.8f) * sp
+                val ny = moy + (uy * phase + ux * c.strafeDir * 0.8f) * sp
+                val (wx, wy) = pushOutWalls(nx, ny, CRAWLER_R); c.x = wx; c.y = wy
+            }
+            Styles994.GUARDIAN -> {   // stay near wounded allies
+                val ally = crawlers.filter { it !== c && it.hp > 0 && it.hp * 2 < mhp(it) }
+                    .minByOrNull { dist2(c.x, c.y, it.x, it.y) }
+                if (ally != null && dist2(c.x, c.y, ally.x, ally.y) > 180f * 180f) {
+                    val ax = ally.x - mox; val ay = ally.y - moy
+                    val ad = sqrt(ax * ax + ay * ay).coerceAtLeast(0.001f)
+                    val (wx, wy) = pushOutWalls(mox + ax / ad * sp, moy + ay / ad * sp, CRAWLER_R); c.x = wx; c.y = wy
+                }
+            }
+        }
+    }
+
+    /** Style ability on its own cooldown, layered over the monster's kit. */
+    private fun styleAbility994(c: Crawler, d: Float) {
+        if (!styleRegular994(c) || c.styleCd994 > 0f || c.castT > 0f || c.burrow || c.ghostFaded || c.formT > 0f) return
+        val style = style994(c)
+        val los = hasLineOfSight(c.x, c.y, hx, hz)
+        fun done(cd: Float, name: String, color: Int) {
+            c.styleCd994 = cd + Random.nextFloat() * 3f
+            netText(FloatText(c.x, c.y - 92f, name, 0.85f, color, false))
+            monsterFx994(c, name, color, style == Styles994.CASTER || style == Styles994.SNIPER || style == Styles994.TRICKSTER)
+        }
+        when (style) {
+            Styles994.BRUTE -> if (d < 175f) {
+                done(8f, "BRUTE SLAM", Color.rgb(0xFF, 0x9A, 0x40))
+                spawnRing(c.x, c.y, Color.rgb(0xFF, 0x9A, 0x40), 175f)
+                spawnBurst(hx, hz, Color.rgb(0xFF, 0x9A, 0x40), 14, 260f)
+                hurtHeroPre(max(1, (mdmg(c) * 0.8f).toInt()), c, HIT_MELEE); heroFlash = time
+                slowedT = max(slowedT, 1.2f); sound.play("hit", 0.9f, 0.7f)
+                if (heroHp <= 0) { heroHp = 0; heroDies() }
+            }
+            Styles994.SKIRMISHER -> if (d in 140f..420f && los) {
+                done(6f, "DARTING STRIKE", Color.rgb(0x8A, 0xFF, 0xC8))
+                val px = -(hz - c.y) / d; val py = (hx - c.x) / d
+                val (wx, wy) = pushOutWalls(c.x + (hx - c.x) / d * 130f + px * c.strafeDir * 110f,
+                    c.y + (hz - c.y) / d * 130f + py * c.strafeDir * 110f, CRAWLER_R)
+                spawnBurst(c.x, c.y, Color.rgb(0x8A, 0xFF, 0xC8), 10, 220f); c.x = wx; c.y = wy
+                c.speedBoostT = max(c.speedBoostT, 1.5f); c.nextBiteAdv = true; sound.play("squeak", 0.6f, 1.4f)
+            }
+            Styles994.CASTER -> if (d in 170f..640f && los) {
+                done(7f, "STYLE BOLT", c.type.body)
+                val a = atan2(hz - c.y, hx - c.x)
+                for (k in -1..1) fireballs.add(Fireball(c.x, c.y, cos(a + k * 0.14f) * 430f, sin(a + k * 0.14f) * 430f,
+                    dmg = max(1, c.type.dmg * 2 / 3), color = c.type.body, owner = c))
+                spawnBurst(c.x, c.y, c.type.body, 12, 200f); sound.play("cast", 0.8f, 1.1f)
+            }
+            Styles994.SNIPER -> if (d in 260f..820f && los) {
+                done(8f, "AIMED SHOT", Color.rgb(0xFF, 0xE0, 0x4A))
+                val a = atan2(hz - c.y, hx - c.x)
+                fireballs.add(Fireball(c.x, c.y, cos(a) * 780f, sin(a) * 780f,
+                    dmg = max(1, c.type.dmg), color = Color.rgb(0xFF, 0xE0, 0x4A), arrow = true, owner = c))
+                sound.play("twang", 0.8f, 1.2f)
+            }
+            Styles994.ASSASSIN -> if (d in 200f..560f && los) {
+                done(9f, "SHADOWSTEP", Color.rgb(0x9B, 0x6B, 0xFF))
+                spawnBurst(c.x, c.y, Color.rgb(0x9B, 0x6B, 0xFF), 14, 240f)
+                val bx = hx - (hx - c.x) / d * 78f; val by = hz - (hz - c.y) / d * 78f
+                val (wx, wy) = pushOutWalls(bx, by, CRAWLER_R); c.x = wx; c.y = wy
+                c.nextBiteAdv = true; spawnRing(c.x, c.y, Color.rgb(0x9B, 0x6B, 0xFF), 90f); sound.play("cast", 0.7f, 0.6f)
+            }
+            Styles994.GUARDIAN -> {
+                val hurt = crawlers.filter { it.hp > 0 && dist2(c.x, c.y, it.x, it.y) < 340f * 340f }
+                if (hurt.any { it.hp < mhp(it) }) {
+                    done(10f, "GUARDIAN WARD", Color.rgb(0x8A, 0xFF, 0x9A))
+                    for (a in hurt) { a.hp = min(mhp(a), a.hp + max(1, mhp(a) / 20)); spawnBurst(a.x, a.y - 20f, Color.rgb(0x8A, 0xFF, 0x9A), 6, 160f) }
+                    spawnRing(c.x, c.y, Color.rgb(0x8A, 0xFF, 0x9A), 200f); sound.play("heal", 0.7f)
+                }
+            }
+            Styles994.SWARM -> {
+                val pack = crawlers.filter { it !== c && it.hp > 0 && dist2(c.x, c.y, it.x, it.y) < 340f * 340f }
+                if (pack.isNotEmpty()) {
+                    done(9f, "PACK FRENZY", Color.rgb(0xFF, 0xC8, 0x4A))
+                    for (a in pack) { a.speedBoostT = max(a.speedBoostT, 3f); a.nextBiteAdv = true }
+                    c.speedBoostT = max(c.speedBoostT, 3f)
+                    spawnRing(c.x, c.y, Color.rgb(0xFF, 0xC8, 0x4A), 220f); sound.play("squeak", 0.8f, 0.8f)
+                }
+            }
+            Styles994.TRICKSTER -> if (d < 520f && los) {
+                done(9f, "ILLUSION", Color.rgb(0xFF, 0x8A, 0xD8))
+                c.decoyT = max(c.decoyT, 3.5f)
+                blindedT = max(blindedT, 1.6f); slowedT = max(slowedT, 1.6f)
+                spawnBurst(c.x, c.y, Color.rgb(0xFF, 0x8A, 0xD8), 16, 260f); sound.play("cast", 0.8f, 1.5f)
+            }
+        }
+    }
+
+    /** v9.94: roll a regular monster's shard at spawn. A carrier is corrupted
+     *  by the shard inside it: much stronger, marked, guaranteed to drop it.
+     *  Bosses are never carriers; they keep the on-death roll below. */
+    private fun rollCorrupted994(c: Crawler) {
+        if (isBoss765(c.type) || isAnyBoss(c.type.name)) return
+        val steps928 = spreeSteps928()
+        val chance = min(0.95f, min(0.16f, Shards925.DROP_CHANCE + 0.002f * steps928) * luckLoot937() * mapLoot940())
+        if (Random.nextFloat() >= chance) return
+        c.shard994 = true
+        c.shardAff994 = Shards925.roll().name
+        c.hpMax = max(1, (mhp(c) * Corrupted994.HP_MULT).toInt()); c.hp = c.hpMax
+        val aff = Shards925.byName(c.shardAff994)
+        spawnBurst(c.x, c.y - 30f, aff?.color ?: Color.rgb(0xB0, 0x6B, 0xFF), 22, 320f)
+        spawnRing(c.x, c.y, Color.rgb(0x8A, 0x2B, 0xE0), 170f)
+        if ((gameMode == GameMode.PVM || gameMode == GameMode.FFA) && dist2(c.x, c.y, hx, hz) < 1600f * 1600f)
+            addChat("☠ A CORRUPTED " + c.type.label + " prowls nearby — a " + c.shardAff994 + " shard warps it. Much stronger, but the shard is guaranteed.", Color.rgb(0xC0, 0x7B, 0xFF))
+    }
+
+    /** Raw shard drop: corrupted carriers always drop theirs; bosses ~35%. */
     private fun maybeDropShard925(c: Crawler) {
         val boss = isAnyBoss(c.type.name)
-        val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        val chance = min(0.95f, (if (boss) min(0.90f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.16f, Shards925.DROP_CHANCE + 0.002f * steps928)) * luckLoot937() * mapLoot940())   // v9.40: spree caps raised (boss 0.75->0.90, ordinary 0.10->0.16), new-map loot, hard cap 95%
-        if (Random.nextFloat() >= chance) return
-        val aff = Shards925.roll()
+        if (!c.shard994) {
+            if (!boss && !isBoss765(c.type)) return   // v9.94 regular monsters were rolled at spawn
+            val steps928 = spreeSteps928()   // v9.28 spree loot scaling
+            val base994 = if (boss) min(0.90f, Shards925.BOSS_DROP_CHANCE + 0.02f * steps928) else min(0.16f, Shards925.DROP_CHANCE + 0.002f * steps928)
+            val chance = min(0.95f, base994 * luckLoot937() * mapLoot940())
+            if (Random.nextFloat() >= chance) return
+        }
+        val aff = Shards925.byName(c.shardAff994) ?: Shards925.roll()
         groundShards.add(GroundShard(c.x + 36f, c.y - 36f, Shards925.GROUND_LIFE, aff.name, Random.nextFloat() * 6.28f, boss))   // v9.92
         while (groundShards.size > Shards925.GROUND_MAX) groundShards.removeAt(0)
         netText(FloatText(c.x, c.y - 96f, aff.name.uppercase() + " SHARD!", 1.5f, aff.color, true))
@@ -30857,6 +31029,7 @@ class GameView(context: Context) : View(context) {
             c.webCd -= dt
             c.spell1Cd -= dt
             c.spell2Cd -= dt
+            c.styleCd994 -= dt   // v9.94
             c.skill1Cd -= dt
             c.skill2Cd -= dt
             // v7.37 skill effects.
@@ -30935,6 +31108,7 @@ class GameView(context: Context) : View(context) {
             // v7.37: a frightened monster (War Cry) only
             // runs, and mid-Dash nothing can reach you.
             if (engaged && c.fearT <= 0f && invulnT <= 0f && c.smokeT <= 0f) {
+                val cdSnap994 = floatArrayOf(c.spell1Cd, c.spell2Cd, c.skill1Cd, c.skill2Cd, c.abilCd, c.abil2Cd)
                 crawlerMoves(c, d)
                 // Every monster's 2 attack spells and 2 attack
                 // skills, used against you.
@@ -30944,6 +31118,12 @@ class GameView(context: Context) : View(context) {
                 val slow0 = slowedT
                 hitNegated = false
                 monsterAttacks(c, d)
+                styleAbility994(c, d)   // v9.94 fighting style
+                // v9.94: any monster spell/skill that just fired gets the signature
+                if (c.spell1Cd > cdSnap994[0] + 0.01f || c.spell2Cd > cdSnap994[1] + 0.01f ||
+                    c.skill1Cd > cdSnap994[2] + 0.01f || c.skill2Cd > cdSnap994[3] + 0.01f ||
+                    c.abilCd > cdSnap994[4] + 0.01f || c.abil2Cd > cdSnap994[5] + 0.01f)
+                    monsterFx994(c, ability907(c).first, c.type.body, d > 200f)
                 if (hitNegated) {
                     heldT = held0
                     slowedT = slow0
@@ -31131,6 +31311,7 @@ class GameView(context: Context) : View(context) {
                 c.y += py * c.strafeDir * crawlerSpeed * 0.6f * dt
             }
             undeadMove(c, dt, mox, moy)   // v7.57
+            styleMove994(c, dt, mox, moy, engaged)   // v9.94 fighting style
             // v8.24: In Invasion mode, cancel normal Graveyard room-wander / blind hero-chase whenever
             // the hero is outside aggro range or behind a wall, so the BFS flow-field drives lane marching cleanly.
             val invFlowMarch = gameMode == GameMode.INVASION && c.invLane >= 0 &&
@@ -36032,29 +36213,45 @@ class GameView(context: Context) : View(context) {
     private fun drawFireballs(canvas: Canvas) {
         for (f in fireballs) {
             if (f.arrow) {
-                // An arrow: a thin gray shaft along its
-                // flight, with a point and fletching.
-                paint.style = Paint.Style.STROKE
-                paint.color = Color.rgb(0xE8, 0xE8, 0xE8)
-                paint.strokeWidth = 3f
-                canvas.drawLine(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, f.x, f.y, paint)
+                // v9.94 arrow: glowing trail, shaft, bright head, fletching sparks.
+                paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+                paint.color = Color.argb(90, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
+                paint.strokeWidth = 9f
+                canvas.drawLine(f.x - f.vx * 0.09f, f.y - f.vy * 0.09f, f.x, f.y, paint)
+                paint.color = f.color; paint.strokeWidth = 4f
+                canvas.drawLine(f.x - f.vx * 0.05f, f.y - f.vy * 0.05f, f.x, f.y, paint)
+                paint.color = Color.WHITE; paint.strokeWidth = 2f
+                canvas.drawLine(f.x - f.vx * 0.02f, f.y - f.vy * 0.02f, f.x, f.y, paint)
                 paint.style = Paint.Style.FILL
-                paint.color = Color.WHITE
-                canvas.drawCircle(f.x, f.y, 2.5f, paint)
+                paint.color = Color.argb(200, 255, 255, 255)
+                canvas.drawCircle(f.x, f.y, 4f, paint)
+                for (k in 0..2) {
+                    val ta = time * 14f + k * 2.1f + f.x * 0.01f
+                    paint.color = Color.argb(150, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
+                    canvas.drawCircle(f.x - f.vx * 0.04f + cos(ta) * 8f, f.y - f.vy * 0.04f + sin(ta) * 8f, 3f, paint)
+                }
                 continue
             }
             val flick = sin(time * 20f + f.x) * 2f
-            // The trail, behind the ball.
+            // v9.94: halo, long tapering trail, orbiting sparks, hot core.
             paint.style = Paint.Style.FILL
-            paint.color = Color.argb(120, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
-            canvas.drawCircle(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, 10f + flick, paint)
-            paint.color = Color.argb(80, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
-            canvas.drawCircle(f.x - f.vx * 0.06f, f.y - f.vy * 0.06f, 7f, paint)
-            // The ball: a hot core with a bright heart.
+            paint.color = Color.argb(55, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
+            canvas.drawCircle(f.x, f.y, 30f + flick * 2f, paint)
+            for (k in 1..5) {
+                paint.color = Color.argb(130 - k * 22, Color.red(f.color), Color.green(f.color), Color.blue(f.color))
+                canvas.drawCircle(f.x - f.vx * 0.022f * k, f.y - f.vy * 0.022f * k, 13f - k * 1.8f + flick * 0.5f, paint)
+            }
+            for (k in 0..3) {
+                val ta = time * 16f + k * 1.57f + f.y * 0.01f
+                paint.color = Color.argb(190, 255, 255, 255)
+                canvas.drawCircle(f.x + cos(ta) * 17f, f.y + sin(ta) * 13f, 2.6f, paint)
+            }
             paint.color = f.color
-            canvas.drawCircle(f.x, f.y, 12f + flick, paint)
+            canvas.drawCircle(f.x, f.y, 13f + flick, paint)
+            paint.color = Color.argb(220, 255, 255, 255)
+            canvas.drawCircle(f.x - 3f, f.y - 3f, 5.5f, paint)
             paint.color = Color.WHITE
-            canvas.drawCircle(f.x, f.y, 3.5f, paint)
+            canvas.drawCircle(f.x, f.y, 3f, paint)
         }
     }
 
@@ -36206,6 +36403,22 @@ class GameView(context: Context) : View(context) {
         val auraPulse = 0.75f + sin(time * 2f + c.weavePhase) * 0.25f
         paint.color = Color.argb((45 * auraPulse).toInt(), Color.red(c.type.body), Color.green(c.type.body), Color.blue(c.type.body))
         canvas.drawCircle(c.x, c.y, CRAWLER_R + 14f, paint)
+        if (c.shard994) {   // v9.94 corrupted carrier: violet aura, ring, orbiting shard
+            val cp = 0.7f + sin(time * 5f + c.weavePhase) * 0.3f
+            paint.color = Color.argb((85 * cp).toInt(), 0x8A, 0x2B, 0xE0)
+            canvas.drawCircle(c.x, c.y, CRAWLER_R + 34f + sin(time * 5f + c.weavePhase) * 6f, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
+            paint.color = Color.argb((200 * cp).toInt(), 0xC0, 0x7B, 0xFF)
+            canvas.drawCircle(c.x, c.y, CRAWLER_R + 22f, paint)
+            paint.style = Paint.Style.FILL
+            val sa = time * 2.6f + c.weavePhase
+            val sx = c.x + cos(sa) * (CRAWLER_R + 26f); val sy = c.y - 34f + sin(sa) * 16f
+            val affC = Shards925.byName(c.shardAff994)?.color ?: Color.rgb(0xC0, 0x7B, 0xFF)
+            val shardPath = Path()
+            shardPath.moveTo(sx, sy - 16f); shardPath.lineTo(sx + 9f, sy); shardPath.lineTo(sx, sy + 16f); shardPath.lineTo(sx - 9f, sy); shardPath.close()
+            paint.color = affC; canvas.drawPath(shardPath, paint)
+            paint.color = Color.argb(220, 255, 255, 255); canvas.drawCircle(sx, sy - 4f, 3f, paint)
+        }
         // Shadow: it stands on the floor.
         paint.color = Color.argb(90, 0, 0, 0)
         canvas.drawOval(RectF(c.x - 26f, c.y + 14f, c.x + 26f, c.y + 30f), paint)
@@ -37171,12 +37384,12 @@ class GameView(context: Context) : View(context) {
         }
         canvas.restore()
         // Name and HP bar when hurt (the Lich has its big bar at the top).
-        if (c.type != MonsterType.LICH && c.hp < mhp(c)) {
+        if (c.type != MonsterType.LICH && (c.hp < mhp(c) || c.shard994)) {
             val up = (Med783.scale(c.type.name) - 1f) * 40f   // v7.83 medium monsters are taller
-            canvas.drawText(if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.name ?: c.type.label else c.type.label, c.x, c.y - 56f - up, monsterLabelPaint)   // v9.78
+            canvas.drawText(if (c.shard994) "☠ CORRUPTED " + c.type.label else if (c.wb978 > 0) WorldBoss978.def(c.wb978)?.name ?: c.type.label else if (isBoss765(c.type) || isAnyBoss(c.type.name)) c.type.label else c.type.label + " · " + Styles994.NAMES[style994(c)], c.x, c.y - 56f - up, monsterLabelPaint)
             paint.color = Color.rgb(0x1A, 0x1A, 0x1A)
             canvas.drawRect(c.x - 22f, c.y - 48f - up, c.x + 22f, c.y - 42f - up, paint)
-            paint.color = Color.rgb(0xE0, 0x40, 0x40)
+            paint.color = if (c.shard994) Color.rgb(0xA0, 0x4B, 0xFF) else Color.rgb(0xE0, 0x40, 0x40)
             canvas.drawRect(c.x - 22f, c.y - 48f - up, c.x - 22f + 44f * c.hp / mhp(c), c.y - 42f - up, paint)
         }
         drawMonLv(canvas, c)   // v7.58
@@ -40933,7 +41146,7 @@ class GameView(context: Context) : View(context) {
             val fx = netFxJson(c, NET_FX_KEYS.size)
             val sig = fx?.toString() ?: ""
             val s = netSent[c.nid]
-            if (s == null || full) n.put(JSONArray().put(c.nid).put(c.type.name).put(c.lvl).put(mhp(c)))   // v7.58 + level, max HP
+            if (s == null || full) n.put(JSONArray().put(c.nid).put(c.type.name).put(c.lvl).put(mhp(c)).put(if (c.shard994) c.shardAff994 else ""))   // v9.94 carrier affinity
             if (full || s == null || abs(s.x - ix) >= 2 || abs(s.y - iy) >= 2 || s.hp != c.hp || s.fx != sig) {
                 val e = JSONArray().put(c.nid).put(ix).put(iy).put(c.hp)
                 if (fx != null) e.put(fx)
@@ -41212,6 +41425,8 @@ class GameView(context: Context) : View(context) {
                 c.lvl = if (lv > 0) min(lv, MonsterLevelRules.LEVEL_CAP) else if (lv == 0) 0 else -1
                 val mx = e.optInt(3, 0).coerceIn(0, Int.MAX_VALUE)
                 if (mx > 0) { c.hpMax = mx; c.hp = mx }
+                val aff994 = e.optString(4, "")   // v9.94 corrupted carrier (older hosts send none)
+                if (aff994.isNotEmpty()) { c.shard994 = true; c.shardAff994 = aff994 }
                 crawlers.add(c)
                 netMons[id] = NetMon().also { it.hostHp = c.hp }
             }
@@ -41315,7 +41530,7 @@ class GameView(context: Context) : View(context) {
         if (killerMine938 && weaponKill938) { heldWeapon().let { gainMastery917(it.kind, 5) }; maybeLegendary917(c) }
         if (killerMine938) { gainArmorMastery919(3); maybeLegendaryArmor919(isBoss765(c.type) || isSetBoss(c.type))
             if (legendaryArmor919Obj()?.name == "Soulreaper Shroud" && !dead) heroHp = min(maxHp(), heroHp + 2 + level / 2) }
-        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c))   // v7.60 more with level
+        val drop = MonsterLevelRules.coins(if (c.type.level <= 2) 2 + Random.nextInt(3) else 4 + Random.nextInt(4), lvOf(c)) * (if (c.shard994) Corrupted994.COIN_MULT else 1)
         val stolen938 = if (e.length() > 5) e.optInt(5).coerceAtLeast(0) else c.stolen.coerceAtLeast(0)   // v9.38: stolen coins come back in the pile, like the host's
         coinPiles.add(CoinPile(c.x, c.y, drop + stolen938))
         dropRune(c.x + 36f, c.y + 10f)

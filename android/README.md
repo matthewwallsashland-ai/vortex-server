@@ -1816,3 +1816,25 @@ Legendary included (4◆), two great gear drops (5◆), or the King's Hoard
 but every trade boosts Corruption (+1 small, +2 gear/pet, +3 hoard),
 itemised on each offer; tap twice to deal. He spends your most plentiful
 affinity first and saves Unbound shards for last.
+
+## v9.94 — Corrupted shard-carriers
+A regular monster's shard drop is now rolled when it spawns (same chance:
+~1% base, spree/Luck/map loot included). If it will drop a shard, the shard
+has already warped it into a CORRUPTED carrier: HP x2.5, damage x1.75,
++3 attack, +3 AC, +2 magic defense, 15% faster, attacks ~33% faster, takes
+20% less damage — with a pulsing violet aura, an orbiting shard in its
+affinity colour, a ☠ CORRUPTED name and violet HP bar, and a chat warning
+when one prowls nearby. Killing it guarantees the shard (and double XP and
+coins). Bosses are never carriers; they keep their ~35% on-death roll.
+Guests see carriers too (affinity synced from the host).
+Regular monsters also fight in 8 styles by type — Brute (slam), Skirmisher
+(darting strike, in-and-out), Caster (triple bolt, kites), Sniper (aimed
+shot, keeps long range), Assassin (orbits, shadowsteps behind you),
+Guardian (wards/heals allies, stays near the wounded), Swarm (pack frenzy
+haste), Trickster (illusion decoy, blinds/slows) — layered over each
+monster's named ability and spells/skills, and shown in its name label.
+Monster spells/skills get the really-cool treatment too: layered rotating
+signatures with themed sparks, ground rings and beams to the hero on every
+monster cast (named ability, spells, skills and style abilities; bigger for
+bosses and corrupted carriers), plus haloed projectiles with long tapering
+trails, orbiting sparks and glowing arrow trails.
