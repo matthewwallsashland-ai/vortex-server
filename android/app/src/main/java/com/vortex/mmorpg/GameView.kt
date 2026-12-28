@@ -3029,7 +3029,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** How many potions you can carry in total. */
-    private fun potionCapacity() = 150   // v10.16 (was 100)
+    private fun potionCapacity() = 100   // v10.17: back to 100
     private fun totalPotions() = potionHeal + potionMight + potionSwift + potionStone + pbNewTotal()   // v8.01: new potions share the bag
     private var ownedWeapons: MutableSet<String> =
         prefs.getString("owned_weapons", null)?.split(",")?.filter { it.isNotEmpty() }?.toMutableSet()
@@ -3104,7 +3104,7 @@ class GameView(context: Context) : View(context) {
     private var corruptHuntT992 = 120f
     private var corruptArm992 = ""
     private var traderArm993 = -1   // v9.93 shard trader: armed offer index
-    // v9.95 vault: 150 stored items (v10.16, was 100) (gear/runes/scrolls/shards/potions)
+    // v9.95 vault: 100 stored items (v10.17: back to 100) (gear/runes/scrolls/shards/potions)
     private val vault995: MutableList<Vault995.Entry> = Vault995.decode(prefs.getString("vault995", null))
     private var vaultMode995 = 0
     private var vaultFilter995 = 0
@@ -16956,7 +16956,7 @@ class GameView(context: Context) : View(context) {
     }
 
     // ==================== v9.95 VAULT ====================
-    // 150 slots for anything carried (v10.16, was 100): gear copies, runes, enchantment
+    // 100 slots for anything carried (v10.17: back to 100): gear copies, runes, enchantment
     // scrolls, raw shards and potions (Mixed Elixirs and Lantern Draughts
     // included). Every single item takes one slot. Equipped gear/runes
     // stay on the hero until unequipped; withdrawing respects every bag
@@ -17240,7 +17240,7 @@ class GameView(context: Context) : View(context) {
             menuTabTextPaint.textSize = 22f
             menuTabTextPaint.color = Color.argb(210, 214, 222, 240)
             canvas.drawText(ellipsize(menuTabTextPaint,
-                if (vaultMode995 == 0) "Gear, runes, scrolls, shards and potions can all be stored — 150 slots."
+                if (vaultMode995 == 0) "Gear, runes, scrolls, shards and potions can all be stored — 100 slots."
                 else "Deposit gear, runes, scrolls, shards or potions and they will wait here safely.",
                 r.width() - 60f), r.centerX(), r.top + 92f, menuTabTextPaint)
         }
@@ -37935,10 +37935,12 @@ class GameView(context: Context) : View(context) {
         val frac = ((menuScroll1015 + menuInnerScroll1015()) / total).coerceIn(0f, 1f)
         val thumbTop = trackTop + (trackH - thumbH) * frac
         paint.style = Paint.Style.FILL
-        paint.color = Color.argb(70, 0xD8, 0xC8, 0xF0)
-        canvas.drawRoundRect(RectF(p.right - 24f, trackTop, p.right - 18f, trackBottom), 3f, 3f, paint)
-        paint.color = Color.argb(200, 0xF2, 0xCC, 0x33)
-        canvas.drawRoundRect(RectF(p.right - 24f, thumbTop, p.right - 18f, thumbTop + thumbH), 3f, 3f, paint)
+        paint.color = Color.argb(90, 0xD8, 0xC8, 0xF0)
+        canvas.drawRoundRect(RectF(p.right - 27f, trackTop, p.right - 16f, trackBottom), 5f, 5f, paint)
+        paint.color = Color.argb(225, 0xF2, 0xCC, 0x33)
+        canvas.drawRoundRect(RectF(p.right - 27f, thumbTop, p.right - 16f, thumbTop + thumbH), 5f, 5f, paint)
+        paint.color = Color.argb(190, 255, 255, 255)
+        canvas.drawRoundRect(RectF(p.right - 23.5f, thumbTop + 5f, p.right - 19.5f, thumbTop + thumbH - 5f), 2f, 2f, paint)
         paint.alpha = 255
     }
 
@@ -37953,9 +37955,23 @@ class GameView(context: Context) : View(context) {
         // v10.15: contents also clip above the fixed CLOSE/SOUND row and
         // translate by the whole-menu scroll — the entire tab scrolls.
         menuScroll1015 = menuScroll1015.coerceIn(0f, menuWholeMax1015())
+        // v10.17 menu overhaul: framed content viewport — a recessed
+        // panel the tab contents scroll inside, so the tab band, the
+        // contents and the fixed bottom row read as three clear zones.
+        val view1017 = RectF(p.left + 10f, menuTabsBottom998() + 14f, p.right - 10f, continueRect().top - 8f)
+        paint.style = Paint.Style.FILL
+        paint.color = MenuUiArt.BG_PANEL_MID
+        canvas.drawRoundRect(view1017, 20f, 20f, paint)
+        paint.color = Color.argb(36, 0x8C, 0xAE, 0xFF)
+        canvas.drawRoundRect(RectF(view1017.left, view1017.top, view1017.right, view1017.top + 54f), 20f, 20f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = MenuUiArt.SLATE_RIM_DIM
+        canvas.drawRoundRect(view1017, 20f, 20f, paint)
+        paint.style = Paint.Style.FILL
         val contentClip1003 = canvas.save()
         canvas.clipRect(p.left + 2f, menuTabsBottom998() + 12f, p.right - 2f, continueRect().top - 4f)
-        canvas.translate(0f, -menuScroll1015)
+        canvas.translate(0f, menuContentShift1017() - menuScroll1015)   // v10.17
         if (menuTab == 0) {
             drawStatsTab853(canvas)   // v8.53 overhaul
         } else if (menuTab == 1) {
@@ -38226,12 +38242,46 @@ class GameView(context: Context) : View(context) {
         }
         if (menuTab == 0) drawStatResetButton(canvas)   // v10.15: banner content, scrolls with the tab
         canvas.restoreToCount(contentClip1003)
+        // v10.17: soft shadows at the viewport's top/bottom edges when
+        // the contents are scrolled, so it reads as a scrolling window.
+        paint.style = Paint.Style.FILL
+        if (menuScroll1015 > 2f) {
+            for (i in 0..3) {
+                paint.color = Color.argb(52 - i * 12, 0, 0, 0)
+                canvas.drawRect(p.left + 14f, menuTabsBottom998() + 14f + i * 7f,
+                    p.right - 14f, menuTabsBottom998() + 21f + i * 7f, paint)
+            }
+        }
+        if (menuScroll1015 + menuInnerScroll1015() < menuWholeMax1015() + menuInnerMax1015() - 2f) {
+            for (i in 0..3) {
+                paint.color = Color.argb(52 - i * 12, 0, 0, 0)
+                canvas.drawRect(p.left + 14f, continueRect().top - 15f - i * 7f,
+                    p.right - 14f, continueRect().top - 8f - i * 7f, paint)
+            }
+        }
         // v10.03: tabs draw LAST on an opaque band — nothing in a tab's
         // contents can cover them, and they never cover the contents.
         paint.style = Paint.Style.FILL
         paint.color = MenuUiArt.BG_PANEL_DARK
         canvas.drawRect(p.left + 3f, p.top + 3f, p.right - 3f, menuTabsBottom998() + 12f, paint)
-        // v9.98: two rows of tabs (7 + 6), each with its own accent colour
+        // v10.17: each tab row sits on its own backplate with a coloured
+        // edge bar — gear row, abilities/social row, world row.
+        val rowAccents1017 = intArrayOf(MenuUiArt.GOLD_BRIGHT, MenuUiArt.VIOLET_ARCANE, MenuUiArt.CYAN_ARCANE)
+        for (row1017 in 0..2) {
+            val plate1017 = RectF(p.left + 8f, p.top + 8f + row1017 * 50f, p.right - 8f, p.top + 58f + row1017 * 50f)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(105, 0x1B, 0x24, 0x3B)
+            canvas.drawRoundRect(plate1017, 16f, 16f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.6f
+            paint.color = MenuUiArt.SLATE_RIM_DIM
+            canvas.drawRoundRect(plate1017, 16f, 16f, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = rowAccents1017[row1017]
+            canvas.drawRoundRect(RectF(plate1017.left + 3f, plate1017.top + 9f,
+                plate1017.left + 7f, plate1017.bottom - 9f), 2f, 2f, paint)
+        }
+        // v10.17: three rows of tabs (5 + 5 + 5), each with its own accent colour
         // and glyph, active tab gilded with a glowing underline.
         val tabAccents998 = intArrayOf(
             MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0x9A, 0x4A), Color.rgb(0x3E, 0xD6, 0x8C),
@@ -38239,10 +38289,16 @@ class GameView(context: Context) : View(context) {
             Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
             Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
             Color.rgb(0x8A, 0xE0, 0xFF), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xFF, 0xD7, 0x6A))
-        for (tab in 0..14) {   // v10.08: + DUNGEON (7 + 7)
+        for (tab in 0..14) {   // v10.17: 15 tabs, 5 + 5 + 5
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             val accent = tabAccents998[tab]
+            if (active) {
+                // v10.17: gilded halo so the open tab pops from its row.
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(74, 0xF4, 0xD0, 0x6F)
+                canvas.drawRoundRect(RectF(r.left - 4f, r.top - 4f, r.right + 4f, r.bottom + 4f), 19f, 19f, paint)
+            }
             if ((tab == 6 && !voteActive) || tab == 7) {
                 MenuUiArt.drawButton(canvas, r, 16f, Color.rgb(0x24, 0x3B, 0x5A), accent, enabled = true, primary = false)
             } else {
@@ -38250,14 +38306,26 @@ class GameView(context: Context) : View(context) {
                     alert = (tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive)))
             }
             if (!active) {
-                // Accent underline so every tab reads at a glance.
+                // v10.17: accent stripe + wider underline so every tab
+                // reads at a glance in its row.
                 paint.style = Paint.Style.FILL
                 paint.color = accent
-                paint.alpha = 200
-                canvas.drawRoundRect(RectF(r.centerX() - 26f, r.bottom - 7f, r.centerX() + 26f, r.bottom - 3.5f), 2f, 2f, paint)
+                paint.alpha = 165
+                canvas.drawRoundRect(RectF(r.centerX() - 30f, r.top + 3f, r.centerX() + 30f, r.top + 6f), 2f, 2f, paint)
+                paint.alpha = 215
+                canvas.drawRoundRect(RectF(r.centerX() - 38f, r.bottom - 7f, r.centerX() + 38f, r.bottom - 3.5f), 2f, 2f, paint)
                 paint.alpha = 255
             }
-            menuTabTextPaint.textSize = 23f
+            if ((tab == 6 && voteActive) || (tab == 7 && (tradePendingFrom.isNotEmpty() || tradeActive))) {
+                // v10.17: pulsing ring on tabs asking for attention.
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 3f
+                paint.color = Color.argb((150 + 90 * sin(time * 5f)).toInt().coerceIn(40, 255), 0xF4, 0xD0, 0x6F)
+                canvas.drawRoundRect(RectF(r.left - 2f, r.top - 2f, r.right + 2f, r.bottom + 2f), 17f, 17f, paint)
+                paint.style = Paint.Style.FILL
+                paint.alpha = 255
+            }
+            menuTabTextPaint.textSize = 25f   // v10.17: wider tabs, bigger labels
             menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(235, 238, 242, 252)
             val label = when (tab) {
                 0 -> "✦ HERO"
@@ -38276,10 +38344,18 @@ class GameView(context: Context) : View(context) {
                 13 -> if (dungActive1008) "🕳 DUNGEON·F" + dungFloor1008 else "🕳 DUNGEON"
                 else -> "🏆 LEGACY"
             }
-            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
+            canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 18f), r.centerX(), r.centerY() + 8f, menuTabTextPaint)
         }
         menuTabTextPaint.textSize = 20f
         MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, menuTabsBottom998() + 7f, MenuUiArt.GOLD_RIM)
+        // v10.17: opaque bottom bar behind CLOSE / SOUND / OUTFIT / RESET,
+        // divided from the scrolling contents above it.
+        paint.style = Paint.Style.FILL
+        paint.color = MenuUiArt.BG_PANEL_DARK
+        canvas.drawRect(p.left + 3f, continueRect().top - 14f, p.right - 3f, p.bottom - 3f, paint)
+        paint.color = Color.argb(80, 0x1B, 0x24, 0x3B)
+        canvas.drawRoundRect(RectF(p.left + 10f, continueRect().top - 10f, p.right - 10f, p.bottom - 10f), 18f, 18f, paint)
+        MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, continueRect().top - 13f, MenuUiArt.GOLD_RIM)
         // CLOSE button.
         MenuUiArt.drawButton(canvas, continueRect(), 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
         canvas.drawText("CLOSE", w / 2f, continueRect().centerY() + 16f, buttonTextPaint)
@@ -40900,13 +40976,13 @@ class GameView(context: Context) : View(context) {
         return RectF(w * 0.02f, h * 0.05f, w * 0.98f, h * 0.95f)
     }
 
-    /** v9.98: the 13 menu tabs live in TWO roomy rows (7 + 6) instead of
-     *  one cramped strip — full labels, bigger touch targets. */
+    /** v10.17: the 15 menu tabs live in THREE rows (5 + 5 + 5) — wider
+     *  tabs, full labels, bigger touch targets. */
     private fun menuTabRect(tab: Int): RectF {
         val p = statsPanelRect()
-        val row = if (tab < 8) 0 else 1
-        val col = if (row == 0) tab else tab - 8
-        val cols = if (row == 0) 8 else 7   // v10.16: 8 + 7
+        val row = tab / 5
+        val col = tab % 5
+        val cols = 5   // v10.17: 5 + 5 + 5
         val total = p.right - p.left - 32f
         val gap = 8f
         val tabW = (total - gap * (cols - 1)) / cols
@@ -40915,7 +40991,12 @@ class GameView(context: Context) : View(context) {
         return RectF(left, top, left + tabW, top + 42f)
     }
 
-    private fun menuTabsBottom998() = statsPanelRect().top + 104f   // v10.03
+    private fun menuTabsBottom998() = statsPanelRect().top + 154f   // v10.17: three tab rows
+
+    /** v10.17: tab contents are laid out for the old two-row band
+     *  (bottom at p.top + 104); with three rows they are drawn this
+     *  far lower, and tap replay / whole-scroll range account for it. */
+    private fun menuContentShift1017() = 50f
 
     /** v10.15: how far the whole tab contents can scroll up. List tabs
      *  scroll their header/sub-tabs away (170) and then chain into the
@@ -40924,7 +41005,7 @@ class GameView(context: Context) : View(context) {
      *  of the CLOSE row, even on shorter screens. */
     private fun menuWholeMax1015(): Float {
         val p = statsPanelRect()
-        return when (menuTab) {
+        return menuContentShift1017() + when (menuTab) {   // v10.17
             13 -> max(240f, p.top + 722f - (continueRect().top - 8f))   // dungeon contents end ~p.top+714
             14 -> max(240f, legacyContentH1016() - (continueRect().top - 8f - p.top))
             0, 11 -> 240f
@@ -44436,6 +44517,34 @@ class GameView(context: Context) : View(context) {
                     if (cardKey.isNotEmpty() && cardCtx != 1) closeCard()
                     if (pickerCode != LoadoutRules.EMPTY) return pickerTouch(action, event.getPointerId(event.actionIndex), x, y)
                     if (cardKey.isNotEmpty()) return cardTouch(action, event.getPointerId(event.actionIndex), x, y)
+                    // v10.17: the fixed bottom row (CLOSE / SOUND / OUTFIT /
+                    // RESET POINTS) is handled FIRST, with a slightly larger
+                    // hit area than drawn, before the whole-menu scroll
+                    // capture below. A tap on or just beside CLOSE can never
+                    // be held as a contents tap and replayed onto the row
+                    // scrolled underneath it, and no tab's own tap handler
+                    // (LEGACY returned before its CLOSE check; HERO's stat
+                    // buttons sit under CLOSE in content coords once
+                    // scrolled) can swallow it first.
+                    if (!menuReplay1015 &&
+                        (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
+                        fun hit1017(r: RectF) = x >= r.left - 12f && x <= r.right + 12f &&
+                            y >= r.top - 16f && y <= r.bottom + 12f
+                        if (hit1017(continueRect())) {
+                            menuDragPointer1015 = -1
+                            menuOpen = false
+                            levelUpNote = ""
+                            traderArm993 = -1
+                            return true
+                        }
+                        if (hit1017(soundButtonRect())) { toggleSound(); return true }
+                        if (menuTab == 0 && heroClass != null && hit1017(statsOutfitRect())) {
+                            sound.play("click")
+                            openOutfit(if (state == GameState.SHOP) 0 else 2)
+                            return true
+                        }
+                        if ((menuTab == 4 || menuTab == 5) && hit1017(resetRect())) { resetTap(); return true }
+                    }
                     // v10.15: whole-menu scroll. A touch starting in the tab
                     // contents (below the fixed tab rows, above the fixed
                     // CLOSE/SOUND row) is held: dragging scrolls the whole
@@ -44466,13 +44575,14 @@ class GameView(context: Context) : View(context) {
                                 menuDragLastY1015 = y
                                 return true
                             }
-                            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP ||
+                                action == MotionEvent.ACTION_CANCEL) {
                                 val wasMoved1015 = menuDragMoved1015
                                 menuDragPointer1015 = -1
                                 menuDragMoved1015 = false
-                                if (!wasMoved1015 && action == MotionEvent.ACTION_UP) {
+                                if (!wasMoved1015 && action != MotionEvent.ACTION_CANCEL) {   // v10.17
                                     menuReplay1015 = true
-                                    val cy1015 = menuDragDownY1015 + menuScroll1015
+                                    val cy1015 = menuDragDownY1015 - menuContentShift1017() + menuScroll1015   // v10.17
                                     val t1015 = event.eventTime
                                     val d1015 = MotionEvent.obtain(t1015, t1015, MotionEvent.ACTION_DOWN, menuDragDownX1015, cy1015, 0)
                                     menuPanelTouch(d1015, MotionEvent.ACTION_DOWN, 0, menuDragDownX1015, cy1015)
@@ -44579,6 +44689,18 @@ class GameView(context: Context) : View(context) {
                         }
                         if (menuTabRect(14).contains(x, y) && menuTab != 14) {
                             menuTab = 14; menuScroll1015 = 0f; legacyNote1016 = ""; return true
+                        }
+                        // v10.17: a direct (non-replay) tap outside the
+                        // contents clip — tab-band gaps, the bottom band
+                        // beside CLOSE, side margins — is swallowed here.
+                        // Real contents taps are captured above and replayed
+                        // at content coords; dispatching a margin tap to a
+                        // tab handler at raw coords hit whatever row was
+                        // scrolled underneath it.
+                        if (!menuReplay1015) {
+                            val p1017 = statsPanelRect()
+                            if (y <= menuTabsBottom998() + 12f || y >= continueRect().top - 6f ||
+                                x <= p1017.left || x >= p1017.right) return true
                         }
                         if (menuTab == 14) { legacyTap1016(x, y); return true }
                         if (menuTab == 0) {

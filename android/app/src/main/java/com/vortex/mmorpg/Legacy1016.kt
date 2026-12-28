@@ -50,7 +50,7 @@ object Legacy1016 {
         Ach("gu5", "Guildmate", "Reach guild level 5", 6, 5, 800, 1000, "🏮"),
         Ach("gu15", "Guild Champion", "Reach guild level 15", 6, 15, 8000, 12000, "🏮"),
         Ach("v50", "Hoarder", "Store 50 items in the vault", 7, 50, 1000, 1000, "🏛"),
-        Ach("v150", "Dragon's Hoard", "Fill the 150-slot vault", 7, 150, 8000, 8000, "🏛")
+        Ach("v150", "Dragon's Hoard", "Fill the 100-slot vault", 7, 100, 8000, 8000, "🏛")   // v10.17
     )
 
     // output: 0 potion heal, 1 potion might, 2 scroll, 3 dust, 4 essence,

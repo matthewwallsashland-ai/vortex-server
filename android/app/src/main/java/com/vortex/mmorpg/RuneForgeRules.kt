@@ -252,7 +252,7 @@ object RuneForgeRules {
     /** All rune bonuses on one ability (or weapon) add up to at most this: two old slots could give
      *  +10; a Mythic can push it to +12, and the extra slots never stack past it. */
     const val ABILITY_CAP = 20
-    const val BAG_MAX = 150   // v10.16 (was 100)
+    const val BAG_MAX = 100   // v10.17: back to 100
 
     // ---- totals ----
     // Extra effect codes beyond the KitRules B_ stats.

@@ -2377,3 +2377,43 @@ Crafting: 8 recipes turning gathered resources into
 potions, enchantment scrolls (rank I/II), Shard Dust,
 Essence, Lantern Draughts and trade goods, on top of
 the existing salvage/gear crafting in the Armory.
+
+## v10.17 — Menu CLOSE fixed, three rows of tabs
+
+The menu CLOSE button now works on every tab, every
+time. The fixed bottom row (CLOSE, SOUND, OUTFIT,
+RESET POINTS) is handled before anything else in the
+menu, with a slightly larger hit area than drawn, so
+a tap on CLOSE can no longer be captured by the
+whole-menu scroll and replayed onto whatever row was
+scrolled underneath it, and no tab's own tap handler
+can swallow it first (the LEGACY tab never reached
+its CLOSE check, and on HERO the stat buttons sat
+under CLOSE once scrolled). Taps in the gaps around
+the tab rows or beside CLOSE are swallowed instead
+of clicking through to the contents underneath.
+
+The 15 menu tabs now sit in three rows of five
+instead of two cramped rows, so every tab is wider
+with its full label. Tab contents start below the
+taller tab band and the whole-menu scroll range grew
+to match, so the bottom of every tab can still be
+scrolled up clear of the CLOSE row.
+
+The whole menu got a visual overhaul with it: each
+tab row sits on its own backplate with a coloured
+edge (gear row, abilities/social row, world row),
+the open tab wears a gilded halo, inactive tabs get
+an accent stripe and underline, COUNCIL/BARTER pulse
+when they want attention, and labels are bigger.
+Tab contents scroll inside a framed viewport with
+soft shadows at its edges while scrolling, the
+scrollbar is chunkier and easier to read, and CLOSE /
+SOUND / OUTFIT / RESET sit on their own divided
+bottom bar, clearly separate from the contents.
+
+Backpack and vault capacities are back to 100 (the
+v10.16 raise to 150 is reversed): weapons, armor,
+runes, enchantment scrolls and potions each hold 100,
+and MENU > VAULT stores 100 items. The Dragon's Hoard
+achievement now asks for a full 100-slot vault.
