@@ -2263,3 +2263,24 @@ meet, and corridors laid with a runner carpet that follows
 the passage direction — inlay borders, stepping-stone
 medallions with glowing centres, and a soft accent glow
 where path meets wall.
+
+## v10.12 — Dungeon chest fixes
+
+Two dungeon chest bugs fixed. First, someone joining the
+room while you were underground re-sent the dungeon to
+everyone: guests were sent back to the entrance (revived
+if dead) and the chest was marked unopened again, so it
+could be looted over and over with zero kills. Now a
+re-send of the floor you are already on is ignored, and
+every chest you loot is remembered (saved), so leaving
+and rejoining can never re-loot it.
+
+Second, chest gear and runes dropped on the ground shared
+with the whole room — a pickup race instead of each
+player looting their own — and the ground-gear cap (6)
+silently deleted the oldest drops, so three players
+opening a deep chest could watch gear vanish. Chest gear
+and runes are now private to the player who opened the
+chest, are never deleted by the ground caps, and last
+ten times longer on the ground so a full bag cannot make
+them disappear.

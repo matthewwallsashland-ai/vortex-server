@@ -4381,17 +4381,34 @@ class GameView(context: Context) : View(context) {
         }
     }
     // Runes lying on the ground, waiting to be picked up.
-    private data class GroundRune(var x: Float, var y: Float, var t: Float, val rune: Rune, val phase: Float)
+    private data class GroundRune(var x: Float, var y: Float, var t: Float, val rune: Rune, val phase: Float, val priv1012: Boolean = false)   // v10.12: priv = dungeon-chest loot, never shared
     private val groundRunes = mutableListOf<GroundRune>()
     // v9.25: raw shards on the ground, glowing in their affinity color.
     private data class GroundShard(var x: Float, var y: Float, var t: Float, val affinity: String, val phase: Float, val boss992: Boolean = false)   // v9.92 boss shards corrupt more
     private val groundShards = mutableListOf<GroundShard>()
     // v7.54: gear a monster dropped (yours alone online).
-    private data class GroundGear(var x: Float, var y: Float, var t: Float, val weapon: Weapon?, val armor: Armor?, val lv: Int, val phase: Float, val rarity: Int = 0, val affixes: List<Pair<Int, Int>> = emptyList(), val setId: String = "")   // v8.38; v8.45 setId
+    private data class GroundGear(var x: Float, var y: Float, var t: Float, val weapon: Weapon?, val armor: Armor?, val lv: Int, val phase: Float, val rarity: Int = 0, val affixes: List<Pair<Int, Int>> = emptyList(), val setId: String = "", val priv1012: Boolean = false)   // v8.38; v8.45 setId; v10.12 priv = dungeon-chest loot, never shared
     private val groundGear = mutableListOf<GroundGear>()
     // v7.55: enchant scrolls a monster dropped (yours alone online).
     private data class GroundScroll(var x: Float, var y: Float, var t: Float, val ench: String, val phase: Float)
     private val groundScrolls = mutableListOf<GroundScroll>()
+    // v10.12: ground caps trim oldest SHARED drops first; private
+    // dungeon-chest loot is never silently deleted by the cap (it may
+    // sit past the cap until picked up).
+    private fun trimGroundGear1012() {
+        while (groundGear.size > GearRules.GROUND_MAX) {
+            val i = groundGear.indexOfFirst { !it.priv1012 }
+            if (i < 0) return
+            groundGear.removeAt(i)
+        }
+    }
+    private fun trimGroundRunes1012() {
+        while (groundRunes.size > RuneRules.GROUND_MAX) {
+            val i = groundRunes.indexOfFirst { !it.priv1012 }
+            if (i < 0) return
+            groundRunes.removeAt(i)
+        }
+    }
     // "Rune bag full" note cooldown, so it doesn't spam.
     private var runeBagFullT = 0f
     // Backpack RUNES tab: the rune armed for discard
@@ -4830,6 +4847,7 @@ class GameView(context: Context) : View(context) {
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("vault995", Vault995.encode(vault995))
             .putInt("dung_best1008", dungBest1008)   // v10.08 deepest dungeon floor
+            .putString("dung_looted1012", dungLooted1012.toList().takeLast(200).joinToString(","))   // v10.12 looted dungeon chests
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
             .putString("weapon_upgrades", WeaponUpgradeRules.encode(weaponUpgrades))
@@ -5379,7 +5397,7 @@ class GameView(context: Context) : View(context) {
             val rune = RuneRules.roll(RuneRules.rollKind(), level, own = heroClass?.name, corruption = corruption992)   // v10.06
             if (rune != null) {
                 groundRunes.add(GroundRune(hx + 30f, hz + 8f, RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
-                while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
+                trimGroundRunes1012()   // v10.12
                 drops.add("rune")
             }
         }
@@ -5396,7 +5414,7 @@ class GameView(context: Context) : View(context) {
             val armors = Armor.values().filter { !it.isNone }
             val k = Random.nextInt(ws.size + armors.size)
             groundGear.add(giGround(hx - 30f, hz + 8f, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], glv, level, 0))
-            while (groundGear.size > GearRules.GROUND_MAX) groundGear.removeAt(0)
+            trimGroundGear1012()   // v10.12
             drops.add("gear")
         }
         if (drops.isNotEmpty()) {
@@ -13843,6 +13861,11 @@ class GameView(context: Context) : View(context) {
     private var dungNextAway1010 = false
     private var dungNextArmT1010 = 0f
     private var dungChestFxT1010 = 0f        // v10.10: chest opening light
+    // v10.12: chests this player already looted, "seed:floor", persisted
+    // so leaving/rejoining (or a room re-sync) can never re-loot one.
+    private val dungLooted1012: MutableSet<String> =
+        (prefs.getString("dung_looted1012", "") ?: "").split(",").filter { it.isNotEmpty() }.toMutableSet()
+    private fun dungChestKey1012() = dungSeed1008.toString() + ":" + dungFloor1008
 
     private fun dungEntranceXY1008(): Pair<Float, Float> {
         val r = dungLayout1008?.entrance ?: return hx to hz
@@ -13896,6 +13919,12 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun dungGoRecv1008(o: JSONObject) {
+        // v10.12: the host re-sends dung_go to the whole room whenever
+        // someone joins (gmSyncToRoom). If we are already on that exact
+        // floor, ignore it — re-applying teleported guests to the
+        // entrance, revived the dead, and reset the chest for re-looting.
+        if (dungActive1008 && o.optLong("seed", 0L) == dungSeed1008 &&
+            o.optInt("floor", 1).coerceAtLeast(1) == dungFloor1008) return
         dungSeed1008 = o.optLong("seed", 0L)
         dungBaseLv1008 = o.optInt("base", 1).coerceAtLeast(1)
         dungTier1008 = o.optInt("tier", 0)
@@ -13920,7 +13949,7 @@ class GameView(context: Context) : View(context) {
         bolts.clear(); fireballs.clear(); fxShots.clear(); kitShots.clear(); gunBullets.clear(); corpses.clear()
         clearMonstersForPvp()
         dungCleared1008 = false
-        dungChestOpened1008 = false
+        dungChestOpened1008 = dungChestKey1012() in dungLooted1012   // v10.12: already looted stays looted
         dungExitArm1010 = false; dungExitAway1010 = false; dungExitArmT1010 = 0f
         dungNextArm1010 = false; dungNextAway1010 = false; dungNextArmT1010 = 0f
         dungChestFxT1010 = 0f
@@ -14022,6 +14051,7 @@ class GameView(context: Context) : View(context) {
         // Chest in the boss room: each player loots their own.
         if (dungCleared1008 && !dungChestOpened1008 && dist2(hx, hz, bx - 130f, by) < 85f * 85f) {
             dungChestOpened1008 = true
+            dungLooted1012.add(dungChestKey1012())   // v10.12: remember before paying out
             dungOpenChest1008(bx - 130f, by)
             return
         }
@@ -14070,13 +14100,15 @@ class GameView(context: Context) : View(context) {
                 Dungeons1008.floorLevel(dungBaseLv1008, f), own = heroClass?.name,
                 corruption = corruption992)
             if (rune != null) {
+                // v10.12: private (never shared/raceable) and long-lived,
+                // so a full rune bag cannot make chest runes vanish.
                 groundRunes.add(GroundRune(x + (Random.nextFloat() - 0.5f) * 200f,
                     y + 50f + (Random.nextFloat() - 0.5f) * 90f,
-                    RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
+                    RuneRules.GROUND_LIFE * 10f, rune, Random.nextFloat() * 6.28f, priv1012 = true))
                 runesGot++
             }
         }
-        while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
+        trimGroundRunes1012()   // v10.12
         // Enchantment scrolls, rank climbing with depth (bag cap respected).
         var scrollsGot = 0
         repeat(Dungeons1008.chestScrolls(f)) {
@@ -14106,7 +14138,7 @@ class GameView(context: Context) : View(context) {
         repeat(Dungeons1008.chestGear(f)) {
             dropGear(x + (Random.nextFloat() - 0.5f) * 190f, y + 40f + (Random.nextFloat() - 0.5f) * 130f,
                 force = true, bonus = f / 2, baseLv = Dungeons1008.floorLevel(dungBaseLv1008, f),
-                tier = Dungeons1008.chestTier(f))
+                tier = Dungeons1008.chestTier(f), priv1012 = true)   // v10.12: your chest, your gear
         }
         dungChestFxT1010 = 1.6f
         addChat("🕳 " + gradeName + " (Floor " + f + "): +" + coinGot + "c, +" +
@@ -18295,17 +18327,16 @@ class GameView(context: Context) : View(context) {
     }
 
     /** A monster's gear drop, at the kill spot (3% a kill). */
-    private fun dropGear(x: Float, y: Float, force: Boolean = false, bonus: Int = 0, baseLv: Int = level, tier: Int = if (bonus > 0) 2 else 0) {
+    private fun dropGear(x: Float, y: Float, force: Boolean = false, bonus: Int = 0, baseLv: Int = level, tier: Int = if (bonus > 0) 2 else 0, priv1012: Boolean = false) {   // v10.12 priv = dungeon-chest gear
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
         if (!force && Random.nextFloat() >= min(0.38f, min(0.22f, GearRules.DROP_CHANCE + 0.005f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.15->0.22, new-map loot
         val lv = GearRules.dropLevel(baseLv, Random.nextInt(3) - 1 + bonus + min(5, steps928 / 2) + min(5, steps928 / 10))   // v9.40: spree level bonus keeps growing to +10 at 250 kills (dropLevel still caps at the Smith max)
         val ws = Weapon.values()
         val armors = Armor.values().filter { !it.isNone }
         val k = Random.nextInt(ws.size + armors.size)
-        groundGear.add(
-            giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier + (if (steps928 >= 50) 3 else if (steps928 >= 25) 2 else if (steps928 >= 10) 1 else 0))   // v9.40: third spree rarity tier at 250 kills
-        )
-        while (groundGear.size > GearRules.GROUND_MAX) groundGear.removeAt(0)
+        val gg1012 = giGround(x, y, if (k < ws.size) ws[k] else null, if (k < ws.size) null else armors[k - ws.size], lv, baseLv, tier + (if (steps928 >= 50) 3 else if (steps928 >= 25) 2 else if (steps928 >= 10) 1 else 0))   // v9.40: third spree rarity tier at 250 kills
+        groundGear.add(if (priv1012) gg1012.copy(t = GearRules.GROUND_LIFE * 10f, priv1012 = true) else gg1012)   // v10.12: chest gear private + long-lived
+        trimGroundGear1012()   // v10.12
     }
 
     /** Walk over dropped gear: a new item joins your gear at its
@@ -19407,7 +19438,7 @@ class GameView(context: Context) : View(context) {
             if (alt != null && alt.slots.sumOf { it.bonus } > rune.slots.sumOf { it.bonus }) rune = alt
         }
         groundRunes.add(GroundRune(x, y, RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
-        while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
+        trimGroundRunes1012()   // v10.12
     }
 
     /** v7.69: a boss's Mythic rune (boss kills only, a modest chance). */
@@ -19415,7 +19446,7 @@ class GameView(context: Context) : View(context) {
         if (!isAnyBoss(c.type.name) || Random.nextFloat() >= min(0.35f, RuneForgeRules.MYTHIC_BOSS_CHANCE * Corruption992.runeDropMult(corruption992))) return   // v10.06: 6% clean, 18% at 100 Corruption
         val rune = RuneRules.withBonuses(RuneRules.rollKind(), RuneForgeRules.mythicBonuses(level), 0L, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
         groundRunes.add(GroundRune(c.x, c.y - 30f, RuneRules.GROUND_LIFE * 2f, rune, Random.nextFloat() * 6.28f))
-        while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
+        trimGroundRunes1012()   // v10.12
         netText(FloatText(c.x, c.y - 90f, "MYTHIC RUNE!", 1.6f, RuneForgeRules.MYTHIC_COLOR, true))
     }
     private fun unequipRune(id: Long) {
@@ -43777,9 +43808,9 @@ class GameView(context: Context) : View(context) {
             online.sendGame(JSONObject().put("t", "cast").put("ab", "LOOT_TAKE").put("sp", 1).put("lid", lid))
         }
         for (p in coinPiles) if (lootSeen.add(p)) send(p, "coin", p.x, p.y, p.amount.toString())
-        for (g in groundRunes) if (lootSeen.add(g)) send(g, "rune", g.x, g.y, g.rune.serialize())
+        for (g in groundRunes) if (!g.priv1012 && lootSeen.add(g)) send(g, "rune", g.x, g.y, g.rune.serialize())   // v10.12: chest runes stay private
         for (g in groundScrolls) if (lootSeen.add(g)) send(g, "scroll", g.x, g.y, g.ench)
-        for (g in groundGear) if (lootSeen.add(g)) send(g, "gear", g.x, g.y,
+        for (g in groundGear) if (!g.priv1012 && lootSeen.add(g)) send(g, "gear", g.x, g.y,
             (g.weapon?.name ?: "") + "|" + (g.armor?.name ?: "") + "|" + g.lv + "|" + g.rarity + "|" +
                 g.affixes.joinToString(",") { it.first.toString() + "." + it.second } + "|" + g.setId)
     }
@@ -43791,7 +43822,7 @@ class GameView(context: Context) : View(context) {
         val lid = o.optString("lid")
         when (o.optString("lk")) {
             "coin" -> CoinPile(x, y, d.toIntOrNull()?.coerceIn(1, 999999) ?: return).also { coinPiles.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
-            "rune" -> Rune.parse(d)?.let { r -> GroundRune(x, y, RuneRules.GROUND_LIFE, r, Random.nextFloat() * 6.28f).also { groundRunes.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid } }
+            "rune" -> Rune.parse(d)?.let { r -> GroundRune(x, y, RuneRules.GROUND_LIFE, r, Random.nextFloat() * 6.28f).also { groundRunes.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid; trimGroundRunes1012() } }   // v10.12
             "scroll" -> if (d.isNotEmpty()) GroundScroll(x, y, EnchantRules.GROUND_LIFE, d, Random.nextFloat() * 6.28f).also { groundScrolls.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
             "gear" -> {
                 val f = d.split("|")
@@ -43803,7 +43834,7 @@ class GameView(context: Context) : View(context) {
                     val kv = it.split("."); if (kv.size == 2) (kv[0].toIntOrNull() ?: return@mapNotNull null) to (kv[1].toIntOrNull() ?: return@mapNotNull null) else null
                 }
                 GroundGear(x, y, GearRules.GROUND_LIFE, w, a, f[2].toIntOrNull() ?: 0, Random.nextFloat() * 6.28f,
-                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid }
+                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid; trimGroundGear1012() }   // v10.12
             }
         }
     }
