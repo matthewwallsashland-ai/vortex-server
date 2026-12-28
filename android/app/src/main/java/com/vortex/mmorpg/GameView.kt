@@ -3808,6 +3808,16 @@ class GameView(context: Context) : View(context) {
 
     private var menuOpen = false
     private var menuTab = 0  // 0 = STATS, 1 = ARMORY, 2 = BACKPACK, 3 = MAGIC SHOP, 4 = SPELLS, 5 = SKILLS
+    // v10.15: whole-menu scroll — dragging anywhere in a tab's contents
+    // scrolls the ENTIRE tab (header, sub-tabs and list together) under
+    // the fixed tab rows; the tab's own list scroll chains after it.
+    private var menuScroll1015 = 0f
+    private var menuDragPointer1015 = -1
+    private var menuDragDownX1015 = 0f
+    private var menuDragDownY1015 = 0f
+    private var menuDragLastY1015 = 0f
+    private var menuDragMoved1015 = false
+    private var menuReplay1015 = false   // replaying a deferred tap at content coords
     private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70), 6 = CRAFT (v9.76)
     private var armoryScrollY = 0f
     private var armoryPointer = -1
@@ -5519,7 +5529,7 @@ class GameView(context: Context) : View(context) {
         mapVoteT = GameModeRules.VOTE_SECONDS
         mapVoteBallots.clear()
         if (state == GameState.ARENA) {
-            menuOpen = true
+            menuScroll1015 = 0f; menuOpen = true
             openCard("MV:0", 1)
         }
     }
@@ -5784,7 +5794,7 @@ class GameView(context: Context) : View(context) {
                 mapVoteBallots.clear()
                 clearMonstersForPvp()
                 addChat("✖ INVASION ENDED — Reached Wave $invWave! Vote for the next map!", Color.rgb(0xFF, 0x55, 0x55))
-                if (state == GameState.ARENA) { openCard("MV:0", 0); menuOpen = true }
+                if (state == GameState.ARENA) { openCard("MV:0", 0); menuScroll1015 = 0f; menuOpen = true }
             }
             "vs" -> {
                 val m = GameModeRules.byOrdinal(o.optInt("m", 0))
@@ -8759,7 +8769,7 @@ class GameView(context: Context) : View(context) {
         if (leveled) {
             sound.play("levelup")
             menuTab = 0
-            menuOpen = true
+            menuScroll1015 = 0f; menuOpen = true
         }
     }
 
@@ -37661,6 +37671,27 @@ class GameView(context: Context) : View(context) {
         if (menuOpen) drawMenuPanel(canvas)
     }
 
+    /** v10.15: fixed whole-menu scrollbar on the panel's right edge —
+     *  thumb covers whole-content + list scroll together. */
+    private fun drawMenuScrollBar1015(canvas: Canvas) {
+        val p = statsPanelRect()
+        val total = max(menuWholeMax1015(), menuScroll1015 + menuInnerMax1015())
+        if (total <= 0f) return
+        val trackTop = menuTabsBottom998() + 20f
+        val trackBottom = continueRect().top - 14f
+        val trackH = trackBottom - trackTop
+        if (trackH < 60f) return
+        val thumbH = max(44f, trackH * trackH / (trackH + total))
+        val frac = ((menuScroll1015 + menuInnerScroll1015()) / total).coerceIn(0f, 1f)
+        val thumbTop = trackTop + (trackH - thumbH) * frac
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(70, 0xD8, 0xC8, 0xF0)
+        canvas.drawRoundRect(RectF(p.right - 24f, trackTop, p.right - 18f, trackBottom), 3f, 3f, paint)
+        paint.color = Color.argb(200, 0xF2, 0xCC, 0x33)
+        canvas.drawRoundRect(RectF(p.right - 24f, thumbTop, p.right - 18f, thumbTop + thumbH), 3f, 3f, paint)
+        paint.alpha = 255
+    }
+
     private fun drawMenuPanel(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -37669,8 +37700,12 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         // v10.03: tab contents are clipped below the tab band, so scrolled
         // rows can never slide under (or over) the menu tabs.
+        // v10.15: contents also clip above the fixed CLOSE/SOUND row and
+        // translate by the whole-menu scroll — the entire tab scrolls.
+        menuScroll1015 = menuScroll1015.coerceIn(0f, menuWholeMax1015())
         val contentClip1003 = canvas.save()
-        canvas.clipRect(p.left + 2f, menuTabsBottom998() + 12f, p.right - 2f, p.bottom - 2f)
+        canvas.clipRect(p.left + 2f, menuTabsBottom998() + 12f, p.right - 2f, continueRect().top - 4f)
+        canvas.translate(0f, -menuScroll1015)
         if (menuTab == 0) {
             drawStatsTab853(canvas)   // v8.53 overhaul
         } else if (menuTab == 1) {
@@ -37937,6 +37972,7 @@ class GameView(context: Context) : View(context) {
         } else if (menuTab == 13) {
             drawDungeonTab1008(canvas)   // v10.08 dungeons
         }
+        if (menuTab == 0) drawStatResetButton(canvas)   // v10.15: banner content, scrolls with the tab
         canvas.restoreToCount(contentClip1003)
         // v10.03: tabs draw LAST on an opaque band — nothing in a tab's
         // contents can cover them, and they never cover the contents.
@@ -38010,7 +38046,8 @@ class GameView(context: Context) : View(context) {
         // v7.48: OUTFIT on the Stats tab, right of CLOSE.
         if (menuTab == 0 && heroClass != null) drawOutfitButton(canvas, statsOutfitRect())
         drawResetButton(canvas)   // v8.01
-        drawStatResetButton(canvas)   // v8.11
+        // v8.11 stat reset draws with the hero contents above (v10.15)
+        drawMenuScrollBar1015(canvas)
         if (cardKey.isNotEmpty()) drawCard(canvas)   // v7.86
         if (pickerCode != LoadoutRules.EMPTY) drawSlotPicker(canvas)
     }
@@ -40627,6 +40664,84 @@ class GameView(context: Context) : View(context) {
 
     private fun menuTabsBottom998() = statsPanelRect().top + 104f   // v10.03
 
+    /** v10.15: how far the whole tab contents can scroll up. List tabs
+     *  scroll their header/sub-tabs away (170) and then chain into the
+     *  list's own scroll; the fixed tabs (HERO/TRADER/DUNGEON) get a
+     *  generous range so their whole contents can be brought up clear
+     *  of the CLOSE row, even on shorter screens. */
+    private fun menuWholeMax1015(): Float {
+        val p = statsPanelRect()
+        return when (menuTab) {
+            13 -> max(240f, p.top + 722f - (continueRect().top - 8f))   // dungeon contents end ~p.top+714
+            0, 11 -> 240f
+            else -> 170f
+        }
+    }
+
+    /** v10.15: the current tab's own list scroll (0 on fixed tabs). */
+    private fun menuInnerScroll1015(): Float = when (menuTab) {
+        1 -> armoryScrollY
+        2 -> backpackScrollY
+        3 -> if (shopRuneTab == 1) shopRuneScrollY else armoryScrollY
+        4 -> spellScrollY
+        5 -> skillScrollY
+        8 -> questScrollY987
+        9 -> petScrollY988
+        10 -> corruptScrollY1000
+        12 -> vaultScrollY995
+        else -> 0f
+    }
+
+    private fun menuInnerMax1015(): Float = when (menuTab) {
+        1 -> armoryMaxScroll()
+        2 -> backpackMaxScroll()
+        3 -> if (shopRuneTab == 1) shopRuneMaxScroll() else pbShopMaxScroll()
+        4 -> spellMaxScroll()
+        5 -> skillMaxScroll()
+        8 -> questMaxScroll987()
+        9 -> petMaxScroll988()
+        10 -> corruptMaxScroll1000()
+        12 -> vaultMaxScroll995(vaultRows995().size)
+        else -> 0f
+    }
+
+    private fun setMenuInnerScroll1015(v: Float) {
+        val c = v.coerceIn(0f, menuInnerMax1015())
+        when (menuTab) {
+            1 -> armoryScrollY = c
+            2 -> backpackScrollY = c
+            3 -> if (shopRuneTab == 1) shopRuneScrollY = c else armoryScrollY = c
+            4 -> spellScrollY = c
+            5 -> skillScrollY = c
+            8 -> questScrollY987 = c
+            9 -> petScrollY988 = c
+            10 -> corruptScrollY1000 = c
+            12 -> vaultScrollY995 = c
+        }
+    }
+
+    /** v10.15: one drag step. Dragging up scrolls the whole contents
+     *  first (header away), then the tab's list; dragging back down
+     *  unwinds the list first, then brings the header back. */
+    private fun menuDragScroll1015(dy: Float) {
+        var delta = -dy   // drag up (dy < 0) scrolls contents up
+        if (delta > 0f) {
+            val take = min(delta, (menuWholeMax1015() - menuScroll1015).coerceAtLeast(0f))
+            menuScroll1015 += take
+            delta -= take
+            if (delta > 0f) setMenuInnerScroll1015(menuInnerScroll1015() + delta)
+        } else if (delta < 0f) {
+            var back = -delta
+            val take = min(back, menuInnerScroll1015())
+            if (take > 0f) setMenuInnerScroll1015(menuInnerScroll1015() - take)
+            back -= take
+            if (back > 0f) menuScroll1015 = (menuScroll1015 - back).coerceAtLeast(0f)
+        }
+        // Whole-scroll widens the list viewport (see armoryListBottom),
+        // so the list's own max shrinks as the header leaves.
+        setMenuInnerScroll1015(menuInnerScroll1015())
+    }
+
     private fun armoryTabRect(tab: Int): RectF {
         val p = statsPanelRect()
         val total = p.right - p.left - 48f
@@ -40637,7 +40752,10 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun armoryListTop() = statsPanelRect().top + 214f
-    private fun armoryListBottom() = statsPanelRect().bottom - 90f
+    // v10.15: in content coords the list viewport grows by the whole-menu
+    // scroll, so row culling/clips/tap bounds and list max-scrolls all
+    // account for the header having scrolled away.
+    private fun armoryListBottom() = statsPanelRect().bottom - 90f + menuScroll1015
     private fun armoryRowH() = 118f
 
     private fun armoryRowRect(i: Int): RectF {
@@ -44064,38 +44182,94 @@ class GameView(context: Context) : View(context) {
                     if (cardKey.isNotEmpty() && cardCtx != 1) closeCard()
                     if (pickerCode != LoadoutRules.EMPTY) return pickerTouch(action, event.getPointerId(event.actionIndex), x, y)
                     if (cardKey.isNotEmpty()) return cardTouch(action, event.getPointerId(event.actionIndex), x, y)
+                    // v10.15: whole-menu scroll. A touch starting in the tab
+                    // contents (below the fixed tab rows, above the fixed
+                    // CLOSE/SOUND row) is held: dragging scrolls the whole
+                    // tab contents, and a clean tap is replayed at content
+                    // coords (y + menuScroll1015) so every existing tap
+                    // handler sees the row/button actually drawn there.
+                    if (!menuReplay1015) {
+                        val p1015 = statsPanelRect()
+                        if (action == MotionEvent.ACTION_DOWN &&
+                            y > menuTabsBottom998() + 12f && y < continueRect().top - 6f &&
+                            x > p1015.left && x < p1015.right) {
+                            menuDragPointer1015 = pid
+                            menuDragDownX1015 = x
+                            menuDragDownY1015 = y
+                            menuDragLastY1015 = y
+                            menuDragMoved1015 = false
+                            return true
+                        }
+                        if (pid == menuDragPointer1015) {
+                            if (action == MotionEvent.ACTION_MOVE) {
+                                if (!menuDragMoved1015 &&
+                                    (abs(y - menuDragDownY1015) > 24f || abs(x - menuDragDownX1015) > 24f)) {
+                                    menuDragMoved1015 = true
+                                    menuDragScroll1015(y - menuDragDownY1015)
+                                } else if (menuDragMoved1015) {
+                                    menuDragScroll1015(y - menuDragLastY1015)
+                                }
+                                menuDragLastY1015 = y
+                                return true
+                            }
+                            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                                val wasMoved1015 = menuDragMoved1015
+                                menuDragPointer1015 = -1
+                                menuDragMoved1015 = false
+                                if (!wasMoved1015 && action == MotionEvent.ACTION_UP) {
+                                    menuReplay1015 = true
+                                    val cy1015 = menuDragDownY1015 + menuScroll1015
+                                    val t1015 = event.eventTime
+                                    val d1015 = MotionEvent.obtain(t1015, t1015, MotionEvent.ACTION_DOWN, menuDragDownX1015, cy1015, 0)
+                                    menuPanelTouch(d1015, MotionEvent.ACTION_DOWN, 0, menuDragDownX1015, cy1015)
+                                    d1015.recycle()
+                                    val u1015 = MotionEvent.obtain(t1015, t1015 + 10L, MotionEvent.ACTION_UP, menuDragDownX1015, cy1015, 0)
+                                    menuPanelTouch(u1015, MotionEvent.ACTION_UP, 0, menuDragDownX1015, cy1015)
+                                    u1015.recycle()
+                                    menuReplay1015 = false
+                                }
+                                return true
+                            }
+                        }
+                    }
                     if (action == MotionEvent.ACTION_DOWN) {
                         // SOUND on/off, works on every tab.
-                        if (soundButtonRect().contains(x, y)) {
+                        if (!menuReplay1015 && soundButtonRect().contains(x, y)) {
                             toggleSound()
                             return true
                         }
                         // The three main tabs.
                         if (menuTabRect(0).contains(x, y) && menuTab != 0) {
                             menuTab = 0
+                            menuScroll1015 = 0f   // v10.15
                             return true
                         }
                         if (menuTabRect(1).contains(x, y) && menuTab != 1) {
                             menuTab = 1
+                            menuScroll1015 = 0f   // v10.15
                             armoryScrollY = 0f
                             return true
                         }
                         if (menuTabRect(2).contains(x, y) && menuTab != 2) {
                             menuTab = 2
+                            menuScroll1015 = 0f   // v10.15
                             backpackScrollY = 0f
                             return true
                         }
                         if (menuTabRect(3).contains(x, y) && menuTab != 3) {
                             menuTab = 3
+                            menuScroll1015 = 0f   // v10.15
                             return true
                         }
                         if (menuTabRect(4).contains(x, y) && menuTab != 4) {
                             menuTab = 4
+                            menuScroll1015 = 0f   // v10.15
                             spellScrollY = 0f
                             return true
                         }
                         if (menuTabRect(5).contains(x, y) && menuTab != 5) {
                             menuTab = 5
+                            menuScroll1015 = 0f   // v10.15
                             skillScrollY = 0f
                             return true
                         }
@@ -44111,34 +44285,40 @@ class GameView(context: Context) : View(context) {
                         }
                         if (menuTabRect(8).contains(x, y) && menuTab != 8) {   // v9.87 QUESTS
                             menuTab = 8
+                            menuScroll1015 = 0f   // v10.15
                             questScrollY987 = 0f
                             questPrune987()
                             return true
                         }
                         if (menuTabRect(9).contains(x, y) && menuTab != 9) {   // v9.88 PETS
                             menuTab = 9
+                            menuScroll1015 = 0f   // v10.15
                             petScrollY988 = 0f
                             return true
                         }
                         if (menuTabRect(10).contains(x, y) && menuTab != 10) {   // v9.92 CORRUPT
                             menuTab = 10
+                            menuScroll1015 = 0f   // v10.15
                             corruptArm992 = ""
                             corruptScrollY1000 = 0f
                             return true
                         }
                         if (menuTabRect(11).contains(x, y) && menuTab != 11) {   // v9.93 TRADER
                             menuTab = 11
+                            menuScroll1015 = 0f   // v10.15
                             traderArm993 = -1
                             return true
                         }
                         if (menuTabRect(12).contains(x, y) && menuTab != 12) {
                             menuTab = 12
+                            menuScroll1015 = 0f   // v10.15
                             vaultScrollY995 = 0f
                             vaultNote995 = ""
                             return true
                         }
                         if (menuTabRect(13).contains(x, y) && menuTab != 13) {   // v10.08 DUNGEON
                             menuTab = 13
+                            menuScroll1015 = 0f   // v10.15
                             dungNote1008 = ""
                             dungTier1008 = Dungeons1008.suggestedTier(level)
                             return true
@@ -44155,11 +44335,11 @@ class GameView(context: Context) : View(context) {
                                     break
                                 }
                             }
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 levelUpNote = ""
                             }
-                            if (heroClass != null && statsOutfitRect().contains(x, y)) {
+                            if (!menuReplay1015 && heroClass != null && statsOutfitRect().contains(x, y)) {
                                 sound.play("click")
                                 openOutfit(if (state == GameState.SHOP) 0 else 2)   // v7.90: back to the shop menu when opened there
                                 return true
@@ -44168,16 +44348,19 @@ class GameView(context: Context) : View(context) {
                             // Armory sub-tabs.
                             if (armoryTabRect(0).contains(x, y) && armoryTab != 0) {
                                 armoryTab = 0
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 return true
                             }
                             if (armoryTabRect(1).contains(x, y) && armoryTab != 1) {
                                 armoryTab = 1
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 return true
                             }
                             if (armoryTabRect(2).contains(x, y) && armoryTab != 2) {
                                 armoryTab = 2
+                                menuScroll1015 = 0f   // v10.15
                                 enchNote = ""
                                 enchRemoveArm = ""
                                 armoryScrollY = 0f
@@ -44185,26 +44368,30 @@ class GameView(context: Context) : View(context) {
                             }
                             if (armoryTabRect(3).contains(x, y) && armoryTab != 3) {
                                 armoryTab = 3
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 smithNote = ""
                                 return true
                             }
                             if (armoryTabRect(4).contains(x, y) && armoryTab != 4) {
                                 armoryTab = 4
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 return true
                             }
                             if (armoryTabRect(5).contains(x, y) && armoryTab != 5) {
                                 armoryTab = 5
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 return true
                             }
                             if (armoryTabRect(6).contains(x, y) && armoryTab != 6) {
                                 armoryTab = 6
+                                menuScroll1015 = 0f   // v10.15
                                 armoryScrollY = 0f
                                 return true
                             }
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44218,13 +44405,14 @@ class GameView(context: Context) : View(context) {
                             for (bpT in backpackTabLabels().indices) {
                                 if (backpackSubTabRect(bpT).contains(x, y) && backpackTab != bpT) {
                                     backpackTab = bpT
+                            menuScroll1015 = 0f   // v10.15
                                     backpackScrollY = 0f
                                     if (bpT == 4) { runeDiscardId = -1L; runeSellId = -1L }
                                     bpSwitched = true
                                 }
                             }
                             if (bpSwitched) return true
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44236,10 +44424,10 @@ class GameView(context: Context) : View(context) {
                             // Magic shop: tap a potion to buy it. v8.01: drag to scroll, open on lift.
                             if (shopRuneSubTabRect(0).contains(x, y) || shopRuneSubTabRect(1).contains(x, y)) {   // v8.05
                                 val t = if (shopRuneSubTabRect(1).contains(x, y)) 1 else 0
-                                if (t != shopRuneTab) { shopRuneTab = t; armoryScrollY = 0f; shopRuneScrollY = 0f; sound.play("click") }
+                                if (t != shopRuneTab) { shopRuneTab = t; armoryScrollY = 0f; shopRuneScrollY = 0f; menuScroll1015 = 0f; sound.play("click") }
                                 return true
                             }
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44250,8 +44438,8 @@ class GameView(context: Context) : View(context) {
                         } else if (menuTab == 4) {
                             // Spells: tap a row to learn or
                             // upgrade it; drag to scroll.
-                            if (resetRect().contains(x, y)) { resetTap(); return true }   // v8.01
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && resetRect().contains(x, y)) { resetTap(); return true }   // v8.01
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44260,10 +44448,10 @@ class GameView(context: Context) : View(context) {
                             spellLastY = y
                             spellMoved = false
                         } else if (menuTab == 5) {
-                            if (resetRect().contains(x, y)) { resetTap(); return true }   // v8.01
+                            if (!menuReplay1015 && resetRect().contains(x, y)) { resetTap(); return true }   // v8.01
                             // Skills: tap a row to learn or
                             // upgrade it; drag to scroll.
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44272,7 +44460,7 @@ class GameView(context: Context) : View(context) {
                             skillLastY = y
                             skillMoved = false
                         } else if (menuTab == 8) {   // v9.87 QUESTS
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44281,7 +44469,7 @@ class GameView(context: Context) : View(context) {
                             questLastY987 = y
                             questMoved987 = false
                         } else if (menuTab == 10) {   // v10.00 CORRUPT: drag scrolls, tap cleanses
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44290,14 +44478,14 @@ class GameView(context: Context) : View(context) {
                             corruptLastY1000 = y
                             corruptMoved1000 = false
                         } else if (menuTab == 11) {   // v9.93 TRADER
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 traderArm993 = -1
                                 return true
                             }
                             traderTap993(x, y)
                         } else if (menuTab == 9) {   // v9.88 PETS
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44306,13 +44494,13 @@ class GameView(context: Context) : View(context) {
                             petLastY988 = y
                             petMoved988 = false
                         } else if (menuTab == 13) {   // v10.08 DUNGEON
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
                             dungeonTap1008(x, y)
                         } else if (menuTab == 12) {
-                            if (continueRect().contains(x, y)) {
+                            if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
                             }
@@ -44540,7 +44728,7 @@ class GameView(context: Context) : View(context) {
                             sound.play("click")
                             menuTab = 4
                             spellScrollY = 0f
-                            menuOpen = true
+                            menuScroll1015 = 0f; menuOpen = true
                             return true
                         }
                         if (shopStartRect().contains(x, y)) {
@@ -44609,7 +44797,7 @@ class GameView(context: Context) : View(context) {
                         } else if (menuButtonRect().contains(x, y)) {
                             sound.play("click")
                             menuTab = 0
-                            menuOpen = true
+                            menuScroll1015 = 0f; menuOpen = true
                         } else {
                             // v8.01 potion bar
                             val pbSlot = pbSlotAt(x, y)
@@ -44617,7 +44805,7 @@ class GameView(context: Context) : View(context) {
                                 val pid801 = pbBar[pbSlot]
                                 if (pid801.isNotEmpty()) pbDrink(pid801, true)
                                 else {   // v9.40: empty "+" slot opens the potion belt instead of swallowing the tap
-                                    sound.play("click"); menuTab = 2; backpackTab = 2; menuOpen = true
+                                    sound.play("click"); menuTab = 2; backpackTab = 2; menuScroll1015 = 0f; menuOpen = true
                                 }
                                 return true
                             }
@@ -44909,7 +45097,7 @@ class GameView(context: Context) : View(context) {
                                 floatTexts.add(FloatText(hx, hz - 100f, "INVASION ENDED · WAVE $invWave", 3.0f, Color.rgb(0xFF, 0x44, 0x44), true))
                                 gmSend(JSONObject().put("op", "inv_end").put("w", invWave))
                                 syncInvasionToRoom(0)
-                                if (state == GameState.ARENA) { openCard("MV:0", 0); menuOpen = true }
+                                if (state == GameState.ARENA) { openCard("MV:0", 0); menuScroll1015 = 0f; menuOpen = true }
                                 return
                             }
                         }

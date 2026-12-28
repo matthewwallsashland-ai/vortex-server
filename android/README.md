@@ -2324,3 +2324,23 @@ continuously, so a drop left standing where a map or
 dungeon floor change put a wall under it is pushed out
 too, and every phone in the room pushes a shared drop
 to the same spot.
+
+## v10.15 — Whole menu scrolls
+
+The whole menu now scrolls. Dragging anywhere in a tab's
+contents scrolls the entire tab — header, sub-tabs and
+list together — up under the fixed tab rows, so more of
+the contents are on screen at once and the bottom of
+every tab can be brought up clear of the CLOSE row.
+That includes the tabs that never scrolled before:
+HERO, TRADER and DUNGEON (the dungeon tab's ENTER
+button and notes included, even on shorter screens).
+Once the header has scrolled away, the same drag chains
+into the tab's own list scroll, and dragging back down
+unwinds the list first, then brings the header back.
+The tab rows, CLOSE, SOUND, OUTFIT and RESET POINTS
+stay fixed, contents clip above them, and a gold
+scrollbar on the panel's right edge shows the whole
+tab's scroll position. Taps still land on the row or
+button drawn under your finger at any scroll position,
+and switching tabs or sub-tabs starts back at the top.
