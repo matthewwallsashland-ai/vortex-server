@@ -9,7 +9,7 @@ import kotlin.random.Random
  *
  * A floor is the usual 80x48 tile arena: solid rock everywhere, carved
  * rooms joined by corridors. Entrance room first, boss room farthest,
- * chest + down-stairs in the boss room, exit portal by the entrance.
+ * chest + down-stairs in the boss room, exit stairs by the entrance.
  */
 object Dungeons1008 {
     const val W = 80
@@ -96,10 +96,14 @@ object Dungeons1008 {
         (10 + floor * 2 + (players - 1).coerceAtLeast(0) * 3).coerceAtMost(34)
     /** Boss HP multiplier, +25% per floor. */
     fun bossHpMult(floor: Int): Float = 1f + (floor - 1) * 0.25f
-    /** Chest coins: scales with floor level and depth. */
-    fun chestCoins(baseLv: Int, floor: Int): Int = 120 + floorLevel(baseLv, floor) * 25 + floor * 60
+    /** v10.10 chest overhaul: grade climbs with depth and tier
+     *  (1 Iron .. 4 Vortex, matching CrateRules grades). */
+    fun chestGrade(floor: Int, tier: Int): Int =
+        (1 + (floor - 1) / 2 + tier / 2).coerceIn(1, 4)
+    /** Chest coins: scales with floor level, depth and grade. */
+    fun chestCoins(baseLv: Int, floor: Int): Int = 180 + floorLevel(baseLv, floor) * 35 + floor * 90
     /** Chest XP. */
-    fun chestXp(baseLv: Int, floor: Int): Int = 150 + floorLevel(baseLv, floor) * 40 + floor * 80
+    fun chestXp(baseLv: Int, floor: Int): Int = 220 + floorLevel(baseLv, floor) * 55 + floor * 120
     /** Forced gear drops from the chest, better tier deeper. */
     fun chestGear(floor: Int): Int = if (floor >= 5) 3 else 2
     fun chestTier(floor: Int): Int = when {
@@ -110,8 +114,21 @@ object Dungeons1008 {
     }
     /** Raw shards in the chest. */
     fun chestShards(floor: Int): Int = 1 + floor / 3
-    fun chestEssence(floor: Int): Int = 1 + floor / 2
-    fun chestDust(floor: Int): Int = 10 + floor * 8
+    fun chestEssence(floor: Int): Int = 2 + floor / 2
+    fun chestDust(floor: Int): Int = 18 + floor * 12
+    /** v10.10: guaranteed rune drops from the chest, more deeper. */
+    fun chestRunes(floor: Int): Int = 1 + floor / 4
+    /** v10.10: enchantment scrolls, rank climbs with depth. */
+    fun chestScrolls(floor: Int): Int = 1 + floor / 3
+    fun chestScrollRank(floor: Int): Int = (1 + floor / 3).coerceAtMost(3)
+    /** v10.10: potion rolls from the chest. */
+    fun chestPotions(floor: Int): Int = 2 + floor / 2
+    /** v10.10: a Lantern Draught from floor 3, two from floor 7. */
+    fun chestDraughts(floor: Int): Int = when {
+        floor >= 7 -> 2
+        floor >= 3 -> 1
+        else -> 0
+    }
 
     /** Dungeon tiers: each starts at a different level. Floor 1 monsters
      *  are the tier's starting level, +2 per floor deeper. */

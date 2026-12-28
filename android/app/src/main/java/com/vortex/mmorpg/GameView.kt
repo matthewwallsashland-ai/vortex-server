@@ -13836,6 +13836,13 @@ class GameView(context: Context) : View(context) {
     private var dungStateT1008 = 0f
     private var dungBest1008 = prefs.getInt("dung_best1008", 0)
     private var dungNote1008 = ""
+    private var dungExitArm1010 = false      // v10.10: exit stairs confirm
+    private var dungExitAway1010 = false     // v10.10: stepped off after arming
+    private var dungExitArmT1010 = 0f
+    private var dungNextArm1010 = false      // v10.10: down-stairs confirm
+    private var dungNextAway1010 = false
+    private var dungNextArmT1010 = 0f
+    private var dungChestFxT1010 = 0f        // v10.10: chest opening light
 
     private fun dungEntranceXY1008(): Pair<Float, Float> {
         val r = dungLayout1008?.entrance ?: return hx to hz
@@ -13846,11 +13853,23 @@ class GameView(context: Context) : View(context) {
         return (r.cx + 0.5f) * TILE to (r.cy + 0.5f) * TILE
     }
 
-    /** MENU > DUNGEON button: enter at the chosen tier, or leave. */
+    /** v10.10: actually leave (after a confirm). Guests ask the host. */
+    private fun dungLeave1010() {
+        dungExitArm1010 = false; dungExitAway1010 = false; dungExitArmT1010 = 0f
+        if (netMirror()) { gmSend(JSONObject().put("op", "dung_leave_req")); dungNote1008 = "Asked the host to leave the dungeon…" }
+        else dungExit1008(true)
+    }
+
+    /** MENU > DUNGEON button: enter at the chosen tier, or leave (confirm first). */
     private fun dungEnterTap1008() {
         if (dungActive1008) {
-            if (netMirror()) { gmSend(JSONObject().put("op", "dung_leave_req")); dungNote1008 = "Asked the host to leave the dungeon…" }
-            else dungExit1008(true)
+            if (!dungExitArm1010) {
+                dungExitArm1010 = true; dungExitAway1010 = true; dungExitArmT1010 = 6f
+                dungNote1008 = "Leave the dungeon? Tap LEAVE again to confirm."
+                sound.play("click")
+                return
+            }
+            dungLeave1010()
             return
         }
         if (state != GameState.ARENA || gameMode != GameMode.PVM) {
@@ -13902,6 +13921,9 @@ class GameView(context: Context) : View(context) {
         clearMonstersForPvp()
         dungCleared1008 = false
         dungChestOpened1008 = false
+        dungExitArm1010 = false; dungExitAway1010 = false; dungExitArmT1010 = 0f
+        dungNextArm1010 = false; dungNextAway1010 = false; dungNextArmT1010 = 0f
+        dungChestFxT1010 = 0f
         dungCd1008 = 2f
         dungHostSpawned1008 = spawnMonsters
         val (ex, ey) = dungEntranceXY1008()
@@ -13974,27 +13996,61 @@ class GameView(context: Context) : View(context) {
                     .put("cleared", if (dungCleared1008) 1 else 0).put("floor", dungFloor1008))
             }
         }
-        if (state != GameState.ARENA || dead || menuOpen || dungCd1008 > 0f) return
+        if (dungChestFxT1010 > 0f) dungChestFxT1010 -= dt
+        if (dungExitArmT1010 > 0f) { dungExitArmT1010 -= dt; if (dungExitArmT1010 <= 0f) dungExitArm1010 = false }
+        if (dungNextArmT1010 > 0f) { dungNextArmT1010 -= dt; if (dungNextArmT1010 <= 0f) dungNextArm1010 = false }
+        if (state != GameState.ARENA || dead || menuOpen) return
         val (ex, ey) = dungEntranceXY1008()
         val (bx, by) = dungBossXY1008()
-        // Exit portal beside the entrance.
-        if (dist2(hx, hz, ex + 130f, ey) < 70f * 70f) { dungEnterTap1008(); dungCd1008 = 2f; return }
+        val onExit = dist2(hx, hz, ex + 130f, ey) < 70f * 70f
+        val onNext = dungCleared1008 && dist2(hx, hz, bx + 130f, by) < 75f * 75f
+        if (!onExit && dist2(hx, hz, ex + 130f, ey) > 130f * 130f) dungExitAway1010 = true
+        if (!onNext && dist2(hx, hz, bx + 130f, by) > 140f * 140f) dungNextAway1010 = true
+        if (dungCd1008 > 0f) return
+        // v10.10: exit stairs beside the entrance — step on to arm,
+        // step off and back on to confirm leaving.
+        if (onExit) {
+            if (dungExitArm1010 && dungExitAway1010) { dungLeave1010(); return }
+            if (!dungExitArm1010) {
+                dungExitArm1010 = true; dungExitAway1010 = false; dungExitArmT1010 = 8f
+                floatTexts.add(FloatText(ex + 130f, ey - 110f, "LEAVE? Step off and back on to confirm", 2.4f, Color.rgb(0xFF, 0xC8, 0x6A), true))
+                sound.play("click")
+            }
+            dungCd1008 = 0.6f
+            return
+        }
         // Chest in the boss room: each player loots their own.
         if (dungCleared1008 && !dungChestOpened1008 && dist2(hx, hz, bx - 130f, by) < 85f * 85f) {
             dungChestOpened1008 = true
             dungOpenChest1008(bx - 130f, by)
             return
         }
-        // Stairs down.
-        if (dungCleared1008 && dist2(hx, hz, bx + 130f, by) < 75f * 75f) {
-            dungCd1008 = 2f
-            if (netMirror()) gmSend(JSONObject().put("op", "dung_next_req"))
-            else dungNextFloor1008()
+        // v10.10: stairs down — same step-off-and-back confirm.
+        if (onNext) {
+            if (dungNextArm1010 && dungNextAway1010) {
+                dungNextArm1010 = false; dungNextAway1010 = false; dungNextArmT1010 = 0f
+                dungCd1008 = 2f
+                if (netMirror()) gmSend(JSONObject().put("op", "dung_next_req"))
+                else dungNextFloor1008()
+                return
+            }
+            if (!dungNextArm1010) {
+                dungNextArm1010 = true; dungNextAway1010 = false; dungNextArmT1010 = 8f
+                floatTexts.add(FloatText(bx + 130f, by - 110f, "DESCEND? Step off and back on to confirm", 2.4f, Color.rgb(0x9A, 0xC8, 0xFF), true))
+                sound.play("click")
+            }
+            dungCd1008 = 0.6f
         }
     }
 
+    /** v10.10 chest overhaul: graded chest (Iron..Vortex by depth/tier)
+     *  paying coins/XP/shards/Essence/Dust plus guaranteed runes, enchant
+     *  scrolls, potions, Lantern Draughts deeper down, forced gear, and a
+     *  restorative light. Each player loots their own. */
     private fun dungOpenChest1008(x: Float, y: Float) {
         val f = dungFloor1008
+        val grade = Dungeons1008.chestGrade(f, dungTier1008)
+        val gradeName = CrateRules.name(grade).replace(" Crate", " Chest")
         val coinGot = Dungeons1008.chestCoins(dungBaseLv1008, f)
         coins += coinGot
         addXp(Dungeons1008.chestXp(dungBaseLv1008, f))
@@ -14007,19 +14063,65 @@ class GameView(context: Context) : View(context) {
             shardNames.add(aff.name)
         }
         corruptGather992(shardNames.size, true)
+        // Guaranteed runes at floor level (corruption rarity applies).
+        var runesGot = 0
+        repeat(Dungeons1008.chestRunes(f)) {
+            val rune = RuneRules.roll(RuneRules.rollKind(),
+                Dungeons1008.floorLevel(dungBaseLv1008, f), own = heroClass?.name,
+                corruption = corruption992)
+            if (rune != null) {
+                groundRunes.add(GroundRune(x + (Random.nextFloat() - 0.5f) * 200f,
+                    y + 50f + (Random.nextFloat() - 0.5f) * 90f,
+                    RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
+                runesGot++
+            }
+        }
+        while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
+        // Enchantment scrolls, rank climbing with depth (bag cap respected).
+        var scrollsGot = 0
+        repeat(Dungeons1008.chestScrolls(f)) {
+            if (enchScrolls.size < EnchantRules.SCROLL_BAG_MAX) {
+                val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
+                enchScrolls.add(EnchantRules.encode(d.id, Dungeons1008.chestScrollRank(f)))
+                scrollsGot++
+            }
+        }
+        if (scrollsGot > 0)
+            prefs.edit().putString("enchant_scrolls", enchScrolls.joinToString(",")).apply()
+        // Potions rolled at floor level; bag-full converts to coins.
+        var potionsGot = 0
+        repeat(Dungeons1008.chestPotions(f)) {
+            for (id in PotionAlchemyRules.rollPotionDrops(
+                Dungeons1008.floorLevel(dungBaseLv1008, f), 2, Random)) {
+                if (totalPotions() >= potionCapacity()) coins += max(1, PotionAlchemyRules.sellValue(id))
+                else { pbAdd(id, 1); potionsGot++ }
+            }
+        }
+        pbSave(); savePotions()
+        val draughts = Dungeons1008.chestDraughts(f)
+        lanternDraught992 += draughts
+        // Restorative light: a quarter of HP and Magic back.
+        heroHp = min(maxHp(), heroHp + max(1, maxHp() / 4))
+        curMagic = min(magicPool(), curMagic + max(1f, magicPool() / 4f))
         repeat(Dungeons1008.chestGear(f)) {
-            dropGear(x + (Random.nextFloat() - 0.5f) * 160f, y + (Random.nextFloat() - 0.5f) * 160f,
+            dropGear(x + (Random.nextFloat() - 0.5f) * 190f, y + 40f + (Random.nextFloat() - 0.5f) * 130f,
                 force = true, bonus = f / 2, baseLv = Dungeons1008.floorLevel(dungBaseLv1008, f),
                 tier = Dungeons1008.chestTier(f))
         }
-        addChat("🕳 Dungeon chest (Floor " + f + "): +" + coinGot + "c, +" + Dungeons1008.chestXp(dungBaseLv1008, f) +
-            " XP, " + shardNames.joinToString(", ") + " shard(s), +" + Dungeons1008.chestEssence(f) +
-            " Essence, +" + Dungeons1008.chestDust(f) + " Dust, gear at your feet.",
-            Color.rgb(0xFF, 0xD7, 0x6A))
-        floatTexts.add(FloatText(x, y - 80f, "CHEST! +" + coinGot + "c", 2.2f, Color.rgb(0xFF, 0xD7, 0x6A), true))
-        spawnBurst(x, y, Color.rgb(0xFF, 0xD7, 0x6A), 36, 340f)
-        spawnRing(x, y, Color.rgb(0xFF, 0xD7, 0x6A), 220f, 1f)
-        sound.play("levelup", 0.9f)
+        dungChestFxT1010 = 1.6f
+        addChat("🕳 " + gradeName + " (Floor " + f + "): +" + coinGot + "c, +" +
+            Dungeons1008.chestXp(dungBaseLv1008, f) + " XP, " + shardNames.joinToString(", ") +
+            " shard(s), +" + Dungeons1008.chestEssence(f) + " Essence, +" + Dungeons1008.chestDust(f) +
+            " Dust, " + runesGot + " rune(s) and gear at your feet, " + scrollsGot + " scroll(s), " +
+            potionsGot + " potion(s)" + (if (draughts > 0) ", " + draughts + " Lantern Draught(s)" else "") +
+            ". Its light restores you.",
+            CrateRules.color(grade))
+        floatTexts.add(FloatText(x, y - 95f, gradeName.uppercase() + "! +" + coinGot + "c", 2.4f, CrateRules.color(grade), true))
+        spawnBurst(x, y, CrateRules.color(grade), 52, 420f)
+        spawnBurst(x, y, Color.rgb(0xFF, 0xE6, 0x96), 30, 300f)
+        spawnRing(x, y, CrateRules.color(grade), 260f, 1.1f)
+        spawnRing(x, y, Color.rgb(0xFF, 0xD7, 0x6A), 170f, 0.9f)
+        sound.play("levelup", 0.95f)
         saveGear()
     }
 
@@ -14036,6 +14138,7 @@ class GameView(context: Context) : View(context) {
     private fun dungExit1008(broadcast: Boolean) {
         if (!dungActive1008) return
         dungActive1008 = false
+        dungExitArm1010 = false; dungNextArm1010 = false
         dungLayout1008 = null
         dungCleared1008 = false
         if (broadcast && netOnline() && remotes.isNotEmpty())
@@ -14049,11 +14152,37 @@ class GameView(context: Context) : View(context) {
     /** Map/mode change while underground: dungeon ends, caller applies map. */
     private fun dungEndSilent1008() {
         dungActive1008 = false
+        dungExitArm1010 = false; dungNextArm1010 = false
         dungLayout1008 = null
         dungCleared1008 = false
     }
 
+    /** v10.10: deterministic per-tile hash so dungeon dressing is
+     *  identical on every phone and never flickers. */
+    private fun dungHash1010(tx: Int, ty: Int, salt: Int): Int {
+        var h = tx * 374761393 + ty * 668265263 + salt * 1274126177 + dungSeed1008.toInt() + dungFloor1008 * 974634
+        h = (h xor (h shr 13)) * 1274126177
+        return (h xor (h shr 16)) and 0x7FFFFFFF
+    }
+
+    /** v10.10: dungeon accent/flame colours themed on the entry map. */
+    private fun dungAccent1010(): Int = when (dungReturnMap1008) {
+        ArenaMap.DARK_FOREST -> Color.rgb(0x5A, 0xE8, 0x8A)
+        ArenaMap.ASHEN_WASTES, ArenaMap.EMBER_DEPTHS -> Color.rgb(0xFF, 0x7A, 0x3C)
+        ArenaMap.FROZEN_HOLLOW, ArenaMap.FROST_KINGS_TOMB -> Color.rgb(0x7E, 0xD8, 0xFF)
+        ArenaMap.SUNKEN_RUINS -> Color.rgb(0x3C, 0xE0, 0xC8)
+        ArenaMap.HAUNTED_MANOR -> Color.rgb(0xFF, 0xC8, 0x6A)
+        ArenaMap.THE_SCAR, ArenaMap.CRYSTAL_CAVERNS -> Color.rgb(0xC0, 0x7B, 0xFF)
+        ArenaMap.BLOOD_MIRE -> Color.rgb(0xFF, 0x4A, 0x5A)
+        ArenaMap.SKY_RUINS -> Color.rgb(0x9A, 0xC8, 0xFF)
+        else -> Color.rgb(0xC0, 0x7B, 0xFF)
+    }
+
+    /** v10.10 dungeon graphics: dressed stone floors, brick rock with lit
+     *  faces, torches, crystals, rubble, ritual circles in the boss room. */
     private fun drawDungFloor1008(canvas: Canvas, w: Float, h: Float) {
+        val layout = dungLayout1008
+        val accent = dungAccent1010()
         val tx0 = max(0, ((camX - w / 2f) / TILE).toInt() - 1)
         val tx1 = min(MAP_W - 1, ((camX + w / 2f) / TILE).toInt() + 1)
         val ty0 = max(0, ((camY - h / 2f) / TILE).toInt() - 1)
@@ -14061,65 +14190,295 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         for (ty in ty0..ty1) for (tx in tx0..tx1) {
             val x = tx * TILE; val y = ty * TILE
+            val hash = dungHash1010(tx, ty, 7)
             if (solid[ty][tx]) {
-                paint.color = Color.rgb(0x0D, 0x0B, 0x16)
+                // Deep rock with brick courses where it nears open floor.
+                paint.color = Color.rgb(0x0B, 0x09, 0x14)
                 canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                val nearOpen = (ty + 1 < MAP_H && !solid[ty + 1][tx]) ||
+                    (ty > 0 && !solid[ty - 1][tx]) || (tx + 1 < MAP_W && !solid[ty][tx + 1]) ||
+                    (tx > 0 && !solid[ty][tx - 1])
+                if (nearOpen) {
+                    paint.color = Color.rgb(0x16, 0x12, 0x24)
+                    canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                    paint.color = Color.argb(90, 0x3A, 0x30, 0x52)
+                    val off = if (ty % 2 == 0) 0f else TILE / 2f
+                    canvas.drawRect(x, y + TILE / 2f - 1f, x + TILE, y + TILE / 2f + 1f, paint)
+                    canvas.drawRect(x + off - 1f, y, x + off + 1f, y + TILE / 2f, paint)
+                    canvas.drawRect(x + ((off + TILE / 2f) % TILE) - 1f, y + TILE / 2f, x + ((off + TILE / 2f) % TILE) + 1f, y + TILE, paint)
+                    if (hash % 9 == 0) {
+                        paint.color = Color.argb(70, Color.red(accent), Color.green(accent), Color.blue(accent))
+                        canvas.drawCircle(x + 12f + hash % 36, y + 12f + (hash / 7) % 36, 2.4f, paint)
+                    }
+                }
                 // Lit wall face where rock meets open floor below.
                 if (ty + 1 < MAP_H && !solid[ty + 1][tx]) {
-                    paint.color = Color.rgb(0x3A, 0x30, 0x52)
-                    canvas.drawRect(x, y + TILE - 14f, x + TILE, y + TILE, paint)
-                    paint.color = Color.rgb(0x5A, 0x4A, 0x7A)
-                    canvas.drawRect(x, y + TILE - 14f, x + TILE, y + TILE - 10f, paint)
+                    paint.color = Color.rgb(0x2A, 0x22, 0x40)
+                    canvas.drawRect(x, y + TILE - 18f, x + TILE, y + TILE, paint)
+                    paint.color = Color.rgb(0x45, 0x3A, 0x60)
+                    canvas.drawRect(x, y + TILE - 18f, x + TILE, y + TILE - 12f, paint)
+                    paint.color = Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent))
+                    canvas.drawRect(x, y + TILE - 3f, x + TILE, y + TILE, paint)
                 }
             } else {
-                paint.color = if ((tx + ty) % 2 == 0) Color.rgb(0x24, 0x20, 0x33) else Color.rgb(0x1E, 0x1A, 0x2C)
+                val inRoom = layout?.rooms?.any { tx >= it.x && tx < it.x + it.w && ty >= it.y && ty < it.y + it.h } == true
+                paint.color = when {
+                    !inRoom -> if ((tx + ty) % 2 == 0) Color.rgb(0x1A, 0x16, 0x28) else Color.rgb(0x16, 0x12, 0x22)
+                    (tx + ty) % 2 == 0 -> Color.rgb(0x2B, 0x24, 0x3E)
+                    else -> Color.rgb(0x23, 0x1D, 0x34)
+                }
                 canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                // Stone slab grout + worn speckles.
+                paint.color = Color.argb(80, 0x0E, 0x0B, 0x18)
+                canvas.drawRect(x, y, x + TILE, y + 2f, paint)
+                canvas.drawRect(x, y, x + 2f, y + TILE, paint)
+                paint.color = Color.argb(46, 0xC8, 0xB8, 0xFF)
+                canvas.drawRect(x + 3f, y + 3f, x + TILE - 3f, y + 5f, paint)
+                if (hash % 5 == 0) {
+                    paint.color = Color.argb(60, 0x00, 0x00, 0x00)
+                    canvas.drawCircle(x + 10f + hash % 40, y + 12f + (hash / 11) % 36, 3f + hash % 4, paint)
+                }
+                if (hash % 13 == 0) {
+                    paint.color = Color.argb(85, Color.red(accent), Color.green(accent), Color.blue(accent))
+                    canvas.drawCircle(x + 14f + hash % 32, y + 14f + (hash / 13) % 32, 2f, paint)
+                }
+                // Occasional cracked slab.
+                if (hash % 17 == 0) {
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.6f
+                    paint.color = Color.argb(120, 0x0A, 0x08, 0x12)
+                    val cx0 = x + 12f + hash % 20; val cy0 = y + 10f + (hash / 17) % 18
+                    canvas.drawLine(cx0, cy0, cx0 + 14f, cy0 + 10f, paint)
+                    canvas.drawLine(cx0 + 14f, cy0 + 10f, cx0 + 22f, cy0 + 8f, paint)
+                    canvas.drawLine(cx0 + 14f, cy0 + 10f, cx0 + 17f, cy0 + 22f, paint)
+                    paint.style = Paint.Style.FILL
+                }
             }
         }
+        if (layout == null) return
+        // Room dressing: ritual circles, torches, crystals, rubble.
+        for (r in layout.rooms) {
+            val rcx = (r.cx + 0.5f) * TILE; val rcy = (r.cy + 0.5f) * TILE
+            if (abs(rcx - camX) > w / 2f + 520f || abs(rcy - camY) > h / 2f + 520f) continue
+            val isBoss = r === layout.bossRoom
+            val isEntrance = r === layout.entrance
+            if (isBoss || isEntrance) {
+                val ringCol = if (isBoss) Color.rgb(0xFF, 0x4A, 0x6A) else Color.rgb(0x3C, 0xE0, 0xC8)
+                val pulse = 0.8f + 0.2f * sin(time * 2.6f)
+                paint.style = Paint.Style.STROKE
+                for (k in 0..2) {
+                    paint.strokeWidth = 3f - k * 0.6f
+                    paint.color = Color.argb(((120 - k * 30) * pulse).toInt(), Color.red(ringCol), Color.green(ringCol), Color.blue(ringCol))
+                    val rr = 150f - k * 34f
+                    canvas.drawCircle(rcx, rcy, rr, paint)
+                }
+                paint.strokeWidth = 2.4f
+                for (k in 0 until 12) {
+                    val ang = time * 0.25f + k * 6.2832f / 12f
+                    paint.color = Color.argb(150, Color.red(ringCol), Color.green(ringCol), Color.blue(ringCol))
+                    canvas.drawLine(rcx + cos(ang) * 132f, rcy + sin(ang) * 132f,
+                        rcx + cos(ang) * 150f, rcy + sin(ang) * 150f, paint)
+                }
+                paint.style = Paint.Style.FILL
+            }
+            // Torches in the room corners.
+            val corners = listOf((r.x + 1) to (r.y + 1), (r.x + r.w - 2) to (r.y + 1),
+                (r.x + 1) to (r.y + r.h - 2), (r.x + r.w - 2) to (r.y + r.h - 2))
+            for ((ctx, cty) in corners) {
+                if (ctx !in 0 until MAP_W || cty !in 0 until MAP_H || solid[cty][ctx]) continue
+                val px = (ctx + 0.5f) * TILE; val py = (cty + 0.5f) * TILE
+                val flick = 0.82f + 0.18f * sin(time * 11f + ctx * 1.7f + cty * 2.3f)
+                paint.color = Color.argb((42 * flick).toInt(), 0xFF, 0x9A, 0x3C)
+                canvas.drawCircle(px, py - 14f, 74f * flick, paint)
+                paint.color = Color.argb((60 * flick).toInt(), 0xFF, 0xB8, 0x50)
+                canvas.drawCircle(px, py - 14f, 40f * flick, paint)
+                paint.color = Color.rgb(0x2A, 0x20, 0x18)
+                canvas.drawRect(px - 3f, py - 6f, px + 3f, py + 16f, paint)
+                paint.color = Color.rgb(0xFF, 0x7A, 0x2A)
+                canvas.drawCircle(px, py - 14f, 9f * flick, paint)
+                paint.color = Color.rgb(0xFF, 0xC8, 0x50)
+                canvas.drawCircle(px, py - 17f, 5.5f * flick, paint)
+                paint.color = Color.rgb(0xFF, 0xF0, 0xB8)
+                canvas.drawCircle(px, py - 19f, 2.6f * flick, paint)
+            }
+            // Crystal clusters + rubble, seeded per room.
+            for (k in 0 until 3) {
+                val hash = dungHash1010(r.x * 3 + k, r.y * 5 + k, 31)
+                val px = (r.x + 1.5f + (hash % max(1, r.w - 3))) * TILE
+                val py = (r.y + 1.5f + ((hash / 19) % max(1, r.h - 3))) * TILE
+                if (abs(px - rcx) < 120f && abs(py - rcy) < 120f) continue
+                if (k == 2) {
+                    paint.color = Color.argb(150, 0x3A, 0x32, 0x4E)
+                    canvas.drawOval(RectF(px - 20f, py - 7f, px + 20f, py + 8f), paint)
+                    paint.color = Color.argb(170, 0x54, 0x48, 0x6E)
+                    canvas.drawCircle(px - 8f, py - 4f, 6f, paint)
+                    canvas.drawCircle(px + 7f, py - 2f, 4.5f, paint)
+                } else {
+                    val glowPulse = 0.75f + 0.25f * sin(time * 2.2f + hash % 6)
+                    paint.color = Color.argb((46 * glowPulse).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent))
+                    canvas.drawCircle(px, py - 14f, 44f, paint)
+                    for (shard in -1..1) {
+                        val sh = 30f - abs(shard) * 9f + (hash % 7)
+                        val path = Path()
+                        path.moveTo(px + shard * 13f - 7f, py + 8f)
+                        path.lineTo(px + shard * 13f, py + 8f - sh)
+                        path.lineTo(px + shard * 13f + 7f, py + 8f)
+                        path.close()
+                        paint.color = Color.argb(215, Color.red(accent), Color.green(accent), Color.blue(accent))
+                        canvas.drawPath(path, paint)
+                        paint.color = Color.argb(120, 0xFF, 0xFF, 0xFF)
+                        canvas.drawLine(px + shard * 13f, py + 6f - sh, px + shard * 13f - 3f, py + 6f, paint)
+                    }
+                }
+            }
+        }
+    }
+
+    /** v10.10: grand stone stairs with pillars, flame orbs and animated
+     *  chevrons. [up] = exit stairs, otherwise the way down. */
+    private fun drawDungStairs1010(canvas: Canvas, cx: Float, cy: Float, up: Boolean, lit: Boolean, armed: Boolean) {
+        val accent = if (up) Color.rgb(0x3C, 0xE0, 0xC8) else Color.rgb(0x7E, 0xA8, 0xFF)
+        val pulse = 0.8f + 0.2f * sin(time * 3.2f)
+        paint.style = Paint.Style.FILL
+        if (lit) {
+            paint.color = Color.argb((52 * pulse).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawCircle(cx, cy, 92f * pulse, paint)
+            paint.color = Color.argb((40 * pulse).toInt(), 0xFF, 0xFF, 0xFF)
+            canvas.drawCircle(cx, cy - 10f, 52f * pulse, paint)
+        }
+        if (armed) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
+            paint.color = Color.argb((200 * pulse).toInt(), 0xFF, 0xC8, 0x6A)
+            canvas.drawCircle(cx, cy, 84f, paint)
+            paint.style = Paint.Style.FILL
+        }
+        // Shadow + stairwell mouth.
+        paint.color = Color.argb(110, 0, 0, 0)
+        canvas.drawOval(RectF(cx - 62f, cy + 34f, cx + 62f, cy + 52f), paint)
+        paint.color = if (up) Color.rgb(0x0E, 0x2A, 0x2E) else Color.rgb(0x05, 0x05, 0x12)
+        canvas.drawRoundRect(RectF(cx - 52f, cy - 46f, cx + 52f, cy + 42f), 12f, 12f, paint)
+        // Steps: bright at the top for exit, sinking into dark going down.
+        for (i in 0 until 6) {
+            val t = i / 5f
+            val halfW = 48f - i * 3.5f
+            val top = cy - 40f + i * 13.5f
+            val bright = if (up) 1f - t * 0.55f else 0.45f + t * 0.1f
+            val base = if (lit) 1f else 0.55f
+            paint.color = Color.rgb(
+                (0x5A * bright * base + 0x18).toInt().coerceAtMost(255),
+                (0x52 * bright * base + 0x14).toInt().coerceAtMost(255),
+                (0x7E * bright * base + 0x22).toInt().coerceAtMost(255))
+            canvas.drawRect(cx - halfW, top, cx + halfW, top + 11f, paint)
+            paint.color = Color.argb(if (lit) 170 else 80, Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawRect(cx - halfW, top, cx + halfW, top + 2.5f, paint)
+        }
+        // Pillars with flame orbs.
+        for (side in listOf(-1f, 1f)) {
+            val px = cx + side * 62f
+            paint.color = Color.rgb(0x2E, 0x26, 0x44)
+            canvas.drawRoundRect(RectF(px - 9f, cy - 52f, px + 9f, cy + 42f), 5f, 5f, paint)
+            paint.color = Color.rgb(0x4A, 0x3E, 0x68)
+            canvas.drawRect(px - 12f, cy - 58f, px + 12f, cy - 48f, paint)
+            canvas.drawRect(px - 12f, cy + 36f, px + 12f, cy + 46f, paint)
+            val flick = 0.85f + 0.15f * sin(time * 9f + side * 2f)
+            paint.color = Color.argb((70 * flick).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawCircle(px, cy - 70f, 26f * flick, paint)
+            paint.color = if (lit) accent else Color.rgb(0x3A, 0x3A, 0x4A)
+            canvas.drawCircle(px, cy - 70f, 9f * flick, paint)
+            paint.color = Color.argb(220, 0xFF, 0xFF, 0xFF)
+            canvas.drawCircle(px - 2f, cy - 73f, 3f, paint)
+        }
+        // Animated chevrons showing the way.
+        if (lit) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 4.5f
+            for (k in 0 until 3) {
+                val ph = ((time * 0.9f + k / 3f) % 1f)
+                val yy = if (up) cy + 26f - ph * 62f else cy - 36f + ph * 62f
+                paint.color = Color.argb((210 * (1f - ph)).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent))
+                val dir = if (up) -1f else 1f
+                canvas.drawLine(cx - 16f, yy - dir * 8f, cx, yy + dir * 8f, paint)
+                canvas.drawLine(cx, yy + dir * 8f, cx + 16f, yy - dir * 8f, paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+    }
+
+    private fun drawDungLabel1010(canvas: Canvas, x: Float, y: Float, text: String, color: Int) {
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 25f; paint.isFakeBoldText = true
+        val tw = paint.measureText(text) + 30f
+        paint.color = Color.argb(165, 0x08, 0x06, 0x14)
+        canvas.drawRoundRect(RectF(x - tw / 2f, y - 26f, x + tw / 2f, y + 10f), 14f, 14f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f
+        paint.color = Color.argb(190, Color.red(color), Color.green(color), Color.blue(color))
+        canvas.drawRoundRect(RectF(x - tw / 2f, y - 26f, x + tw / 2f, y + 10f), 14f, 14f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = color
+        canvas.drawText(text, x, y, paint)
+        paint.isFakeBoldText = false
     }
 
     private fun drawDungObjects1008(canvas: Canvas) {
         if (!dungActive1008) return
         val (ex, ey) = dungEntranceXY1008()
         val (bx, by) = dungBossXY1008()
-        val pulse = 0.75f + 0.25f * sin(time * 3.5f)
+        val pulse = 0.8f + 0.2f * sin(time * 3.5f)
         paint.style = Paint.Style.FILL
         paint.textAlign = Paint.Align.CENTER
-        // Exit portal.
-        paint.color = Color.argb((90 * pulse).toInt(), 0xC0, 0x7B, 0xFF)
-        canvas.drawCircle(ex + 130f, ey, 52f * pulse, paint)
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f
-        paint.color = Color.rgb(0xC0, 0x7B, 0xFF)
-        canvas.drawCircle(ex + 130f, ey, 44f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE; paint.textSize = 26f; paint.isFakeBoldText = true
-        canvas.drawText("⬆ EXIT", ex + 130f, ey - 64f, paint)
-        // Chest.
+        // v10.10: exit stairs (confirm to leave).
+        drawDungStairs1010(canvas, ex + 130f, ey, up = true, lit = true, armed = dungExitArm1010)
+        drawDungLabel1010(canvas, ex + 130f, ey - 108f,
+            if (dungExitArm1010) "⬆ LEAVE? step off & back" else "⬆ EXIT STAIRS",
+            if (dungExitArm1010) Color.rgb(0xFF, 0xC8, 0x6A) else Color.rgb(0x9A, 0xF0, 0xE0))
+        // v10.10: graded chest, ornate crate art, opening light.
         val cx = bx - 130f
+        val grade = Dungeons1008.chestGrade(dungFloor1008, dungTier1008)
+        val gradeCol = CrateRules.color(grade)
         if (dungCleared1008 && !dungChestOpened1008) {
-            paint.color = Color.argb((80 * pulse).toInt(), 0xFF, 0xD7, 0x6A)
-            canvas.drawCircle(cx, by, 70f * pulse, paint)
+            paint.color = Color.argb((64 * pulse).toInt(), Color.red(gradeCol), Color.green(gradeCol), Color.blue(gradeCol))
+            canvas.drawCircle(cx, by, 86f * pulse, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
+            paint.color = Color.argb((170 * pulse).toInt(), Color.red(gradeCol), Color.green(gradeCol), Color.blue(gradeCol))
+            canvas.drawCircle(cx, by + 6f, 72f, paint)
+            paint.style = Paint.Style.FILL
         }
-        paint.color = if (dungChestOpened1008) Color.rgb(0x4A, 0x3A, 0x22) else Color.rgb(0x8A, 0x5A, 0x1E)
-        canvas.drawRoundRect(RectF(cx - 42f, by - 30f, cx + 42f, by + 34f), 10f, 10f, paint)
-        paint.color = if (dungChestOpened1008) Color.rgb(0x6A, 0x5A, 0x3A) else Color.rgb(0xFF, 0xD7, 0x6A)
-        canvas.drawRect(cx - 42f, by - 8f, cx + 42f, by + 2f, paint)
-        canvas.drawCircle(cx, by + 8f, 9f, paint)
-        paint.color = Color.WHITE; paint.textSize = 26f
-        canvas.drawText(if (dungChestOpened1008) "CHEST OPEN" else if (dungCleared1008) "✦ CHEST" else "🔒 CHEST", cx, by - 52f, paint)
-        // Stairs down.
-        val sx = bx + 130f
-        if (dungCleared1008) {
-            paint.color = Color.argb((80 * pulse).toInt(), 0x7E, 0xA8, 0xFF)
-            canvas.drawCircle(sx, by, 66f * pulse, paint)
+        if (dungChestFxT1010 > 0f) {
+            val f = (dungChestFxT1010 / 1.6f).coerceIn(0f, 1f)
+            val beam = Path()
+            beam.moveTo(cx - 34f, by - 16f)
+            beam.lineTo(cx - 84f, by - 260f)
+            beam.lineTo(cx + 84f, by - 260f)
+            beam.lineTo(cx + 34f, by - 16f)
+            beam.close()
+            paint.color = Color.argb((90 * f).toInt(), 0xFF, 0xE6, 0x96)
+            canvas.drawPath(beam, paint)
+            paint.color = Color.argb((150 * f).toInt(), 0xFF, 0xFF, 0xFF)
+            canvas.drawCircle(cx, by - 24f, 44f * f + 10f, paint)
         }
-        for (i in 0..3) {
-            paint.color = if (dungCleared1008) Color.rgb(0x4A + i * 18, 0x5A + i * 18, 0x8A + i * 16)
-                          else Color.rgb(0x33, 0x30, 0x40)
-            canvas.drawRect(sx - 44f + i * 10f, by - 26f + i * 15f, sx + 44f - i * 10f, by - 12f + i * 15f, paint)
+        drawCrateChest(canvas, cx, by, 150f, grade)
+        if (dungChestOpened1008) {
+            // Open lid glow + spilled coins.
+            paint.color = Color.argb(190, 0xFF, 0xE6, 0x96)
+            canvas.drawOval(RectF(cx - 46f, by - 34f, cx + 46f, by - 8f), paint)
+            paint.color = Color.rgb(0xF2, 0xC8, 0x4B)
+            for (k in 0 until 9) {
+                val hash = dungHash1010(k, dungFloor1008, 53)
+                canvas.drawCircle(cx - 52f + hash % 104, by + 40f + (hash / 7) % 22, 5f, paint)
+            }
         }
-        paint.color = Color.WHITE
-        canvas.drawText(if (dungCleared1008) "▼ FLOOR " + (dungFloor1008 + 1) else "🔒 STAIRS", sx, by - 52f, paint)
+        drawDungLabel1010(canvas, cx, by - 96f,
+            if (dungChestOpened1008) "CHEST OPEN"
+            else if (dungCleared1008) "✦ " + CrateRules.name(grade).replace(" Crate", " Chest").uppercase()
+            else "🔒 " + CrateRules.name(grade).replace(" Crate", " Chest").uppercase(),
+            if (dungChestOpened1008) Color.rgb(0xB8, 0xA8, 0x8A) else gradeCol)
+        // Stairs down (confirm to descend).
+        drawDungStairs1010(canvas, bx + 130f, by, up = false, lit = dungCleared1008, armed = dungNextArm1010)
+        drawDungLabel1010(canvas, bx + 130f, by - 108f,
+            if (!dungCleared1008) "🔒 STAIRS DOWN"
+            else if (dungNextArm1010) "▼ DESCEND? step off & back"
+            else "▼ FLOOR " + (dungFloor1008 + 1),
+            if (dungNextArm1010) Color.rgb(0xFF, 0xC8, 0x6A)
+            else if (dungCleared1008) Color.rgb(0xB8, 0xD4, 0xFF) else Color.rgb(0x8A, 0x8A, 0x9A))
         paint.isFakeBoldText = false
     }
 
@@ -14186,12 +14545,13 @@ class GameView(context: Context) : View(context) {
         menuTabTextPaint.textSize = 32f
         menuTabTextPaint.color = Color.rgb(0x14, 0x12, 0x10)
         canvas.drawText(
-            if (dungActive1008) "⬆ LEAVE THE DUNGEON (Floor " + dungFloor1008 + ")"
+            if (dungActive1008 && dungExitArm1010) "⬆ LEAVE? TAP AGAIN TO CONFIRM (Floor " + dungFloor1008 + ")"
+            else if (dungActive1008) "⬆ LEAVE THE DUNGEON (Floor " + dungFloor1008 + ")"
             else "🕳 ENTER — Tier " + Dungeons1008.TIER_NAMES[dungTier1008] + ", Floor 1 Lv" + Dungeons1008.tierStart(dungTier1008),
             b.centerX(), b.centerY() + 11f, menuTabTextPaint)
         menuTabTextPaint.textSize = 23f
         menuTabTextPaint.color = Color.argb(215, 214, 222, 240)
-        canvas.drawText("Each floor: clear the rooms and the boss, loot the chest, take the stairs down (+2 levels a floor).",
+        canvas.drawText("Each floor: clear the rooms and the boss, loot the graded chest, confirm the stairs down (+2 levels a floor).",
             p.centerX(), b.bottom + 44f, menuTabTextPaint)
         canvas.drawText("Online: the host opens it and the whole room descends together. Death respawns at the entrance.",
             p.centerX(), b.bottom + 78f, menuTabTextPaint)
@@ -36728,6 +37088,15 @@ class GameView(context: Context) : View(context) {
             InvasionArt.drawTwilightOverlay(canvas, w, h)
         } else if (currentMap == ArenaMap.DARK_FOREST) {
             DarkForestArt.drawTwilightOverlay(canvas, w, h)
+        } else if (dungActive1008) {
+            // v10.10: dungeon darkness — torch-lit centre, deep violet edges.
+            paint.style = Paint.Style.FILL
+            paint.shader = RadialGradient(w / 2f, h / 2f, max(w, h) * 0.72f,
+                Color.argb(0, 0x10, 0x08, 0x20), Color.argb(150, 0x05, 0x03, 0x12), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(46, 0x2A, 0x16, 0x4A), Color.argb(70, 0x08, 0x05, 0x18), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
         } else {
             paint.style = Paint.Style.FILL
             paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(40, 0xC0, 0xD0, 0xFF), Color.argb(80, 0x10, 0x18, 0x30), Shader.TileMode.CLAMP)

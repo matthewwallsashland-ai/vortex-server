@@ -2202,3 +2202,33 @@ x2.5, 4-slot golden x4.5, 5-slot x8.5 and God x16.5
 (was x2/x4/x8/x16/x32) — a God rune is about 1 in 374
 rune drops at 100 instead of about 1 in 228. The rune
 drop-rate bonus itself is unchanged (x3 at 100).
+
+## v10.10 — Dungeon graphics, confirm stairs, chest overhaul
+
+Dungeons look the part now: dressed stone-slab floors with
+grout, cracks and speckles, brick rock walls with lit faces
+and accent trim themed on the map you entered from, torch
+corners with flickering light, glowing crystal clusters and
+rubble in every room, a teal ritual circle at the entrance
+and a red one in the boss room, and a dark violet vignette
+over the whole floor.
+
+The exit portal is gone — in its place are grand exit
+stairs with pillars, flame orbs and animated chevrons.
+Leaving takes a confirm: step on the exit stairs to arm
+them, step off and back on to actually leave (the menu
+LEAVE button likewise asks for a second tap). The stairs
+down work the same way: step on, step off, step back on
+to descend, so nobody falls a floor by accident.
+
+The dungeon chest is overhauled. It is now a graded chest
+— Iron on the shallow floors, climbing through Gilded and
+Obsidian to Vortex deep down or on high tiers — drawn with
+the ornate crate art, a pulsing ring, an opening light
+beam and spilled coins. Rewards are richer: more coins,
+XP, Essence and Dust, plus guaranteed rune drops at floor
+level, enchantment scrolls (rank climbing with depth),
+potions, Lantern Draughts from floor 3 (two from floor 7),
+the forced gear drops as before, and a restorative light
+that returns a quarter of your HP and Magic. Each player
+still loots their own chest.
