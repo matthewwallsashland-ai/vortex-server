@@ -2138,3 +2138,30 @@ trade picker, vault): 4 slots sort with Legendaries, 5
 slots between Legendary and Mythic, and a God rune above
 Mythic. The rune's real tier still drives fusing and
 forge/reroll costs.
+
+## v10.08 — Dungeons
+
+MENU > DUNGEON opens level-scaled dungeons in eight tiers,
+each starting at a different level: I Shallow Lv10, II Deep
+Lv25, III Dread Lv45, IV Abyssal Lv60, V Hollow Lv80,
+VI Kingfall Lv100, VII Starfall Lv125, VIII The End Lv150.
+The tab suggests the tier for your level; any tier can be
+entered.
+
+Each floor is a seeded set of rooms and corridors themed on
+the map you entered from: monsters at the tier level (+2 per
+floor deeper), a boss at floor level +3 with HP growing 25%
+a floor, and a locked chest and stairs down in the boss
+room. Clear the floor to open the chest (coins, XP, raw
+shards, Essence, Shard Dust and forced gear drops, better
+the deeper you go — every player loots their own) and take
+the stairs to the next, harder floor. An exit portal by the
+entrance leaves; death respawns at the entrance. Deepest
+floor reached is remembered.
+
+Online, the host opens the dungeon (guests can request a
+tier from the tab) and the whole room descends together:
+the layout is generated from the same seed on every phone,
+the host runs the monsters, and floor clears, stairs and
+leaving stay in sync. No Shardfall Storm, world boss or
+wandering monsters underground.

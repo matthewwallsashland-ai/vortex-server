@@ -4135,6 +4135,8 @@ class GameView(context: Context) : View(context) {
         var guard996 = false     // v9.96 Shard Guardian of a fallen storm shard
         var guardAff996 = ""    // v9.96 affinity of the shard it guards
         var hunt1001 = false     // v10.01 Hollow hunter (Wraith/Void Spawn sent by the King)
+        var dung1008 = false     // v10.08 dungeon monster
+        var dungBoss1008 = false // v10.08 dungeon floor boss
         var styleCd994 = 3f      // v9.94 fighting-style ability cooldown
         var fxT994 = -9f         // v9.94 last monster signature (dedupe)
         var wbSpecCd978 = 6f; var wbMoveCd978 = 5f; var wbCycle978 = 0
@@ -4191,7 +4193,7 @@ class GameView(context: Context) : View(context) {
             "CORRUPTION", "CLEANSED", "HOLLOW HUNT", "SHARD FALLEN",
             "INVASION", " BASE", "THORNMAW", "COLOSSUS WAKES",
             "STATUE CRACKS", "GRAVES OPEN", "UNBREAKABLE",
-            "PHOENIX MANTLE", "SECOND WIND", "SAVED BY AN ANGEL",
+            "PHOENIX MANTLE", "SECOND WIND", "SAVED BY AN ANGEL", "FLOOR", "CHEST",   // v10.08 dungeon floats
             "TRADE COMPLETE", "ARTIFACT FORGED", "INFUSED",
             "ENRAGED", "FURIOUS", "WHISPERS!", "MARKED!", "CLAIMED!", "LOST!")
         if (keep.any { u.contains(it) }) return false
@@ -4827,6 +4829,7 @@ class GameView(context: Context) : View(context) {
             .putString("pet_state991", Pets988.encodeStates(petStates991))   // v9.91
             .putString("enchant_scrolls", enchScrolls.joinToString(","))
             .putString("vault995", Vault995.encode(vault995))
+            .putInt("dung_best1008", dungBest1008)   // v10.08 deepest dungeon floor
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
             .putString("weapon_upgrades", WeaponUpgradeRules.encode(weaponUpgrades))
@@ -5512,6 +5515,7 @@ class GameView(context: Context) : View(context) {
 
     /** v8.14: switch to the winning map, reset match scores/sprees, and respawn everyone fresh in the same mode. */
     private fun startNextMatch(m: ArenaMap) {
+        dungEndSilent1008()   // v10.08: a map change ends any dungeon
         applyArenaMap(m)
         resetMatchScores()
         if (gameMode == GameMode.INVASION) resetInvasion()
@@ -5611,6 +5615,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun setGameMode(m: GameMode, announce: Boolean = true) {
+        dungEndSilent1008()   // v10.08: a mode change ends any dungeon
         gameMode = m
         voteActive = false
         voteBallots.clear()
@@ -5665,6 +5670,13 @@ class GameView(context: Context) : View(context) {
             .put("rk", rk).put("top", topPlayerId).put("rs", pvpRedKills).put("bs", pvpBlueKills)
             .put("mva", if (mapVoteActive) 1 else 0).put("mvt", r1(mapVoteT)))
         wbSendState980()   // v9.80: late joiner learns the active world boss + table
+        if (dungActive1008) {   // v10.08: late joiner descends with the room
+            gmSend(JSONObject().put("op", "dung_go").put("seed", dungSeed1008)
+                .put("floor", dungFloor1008).put("base", dungBaseLv1008)
+                .put("tier", dungTier1008).put("map", dungReturnMap1008.ordinal))
+            gmSend(JSONObject().put("op", "dung_state").put("left", dungLeft1008)
+                .put("cleared", if (dungCleared1008) 1 else 0).put("floor", dungFloor1008))
+        }
     }
 
     private fun castModeVote(m: GameMode) {
@@ -5830,6 +5842,13 @@ class GameView(context: Context) : View(context) {
             "tr_req", "tr_acc", "tr_offer", "tr_confirm", "tr_cancel", "tr_ack", "tr_done" -> tradeRecv(fromId, o)   // v9.39 ack ops
             "wb_alert" -> wbAlert978(o.optInt("id", 0), false)   // v9.78
             "storm996" -> stormRecv996(o)   // v9.96 host rolled a Shardfall Storm
+            "dung_req" -> if (netHost() && !dungActive1008 && gameMode == GameMode.PVM && state == GameState.ARENA) dungStart1008(o.optInt("tier", 0))   // v10.08
+            "dung_go" -> dungGoRecv1008(o)
+            "dung_clear" -> { if (dungActive1008 && o.optInt("floor", -1) == dungFloor1008) dungCleared1008 = true }
+            "dung_state" -> { if (dungActive1008) { dungLeft1008 = o.optInt("left", dungLeft1008); if (o.optInt("cleared", 0) == 1) dungCleared1008 = true } }
+            "dung_next_req" -> if (netHost()) dungNextFloor1008()
+            "dung_leave_req" -> if (netHost()) dungExit1008(true)
+            "dung_exit" -> if (dungActive1008) dungExit1008(false)
             "wb_heal" -> if (netHost()) wbAddHealPoints978(fromId, o.optDouble("pts", 0.0), o.optInt("amt", 0))
             "wb_heal_credit" -> if (netHost()) { val to = o.optString("to"); if (to == online.myId || remotes.containsKey(to)) wbAddHealPoints978(to, o.optDouble("pts", 0.0), o.optInt("amt", 0)) }   // v9.80 actual HP landed
             "wb_state" -> wbStateRecv980(o)   // v9.80 contribution sync / late join / host takeover
@@ -8159,7 +8178,8 @@ class GameView(context: Context) : View(context) {
     private fun respawnPlayer() {
         var sx = 0f
         var sy = 0f
-        for (i in 0 until 20) {
+        if (dungActive1008) { val e = dungEntranceXY1008(); sx = e.first; sy = e.second }   // v10.08
+        for (i in 0 until if (dungActive1008) 0 else 20) {   // v10.08: dungeon respawn = entrance
             val (rx, ry) = randomSpawn()
             sx = rx
             sy = ry
@@ -8211,6 +8231,14 @@ class GameView(context: Context) : View(context) {
     /** A random spawn point: the centre of a random open
      *  tile, so nobody spawns inside a wall. */
     private fun randomSpawn(): Pair<Float, Float> {
+        if (dungActive1008) {   // v10.08: openTiles is a stale surface snapshot — use the floor's rooms
+            val rooms1008 = dungLayout1008?.rooms
+            if (!rooms1008.isNullOrEmpty()) {
+                val r = rooms1008.random()
+                return Pair((r.x + 1 + Random.nextInt(max(1, r.w - 2)) + 0.5f) * TILE,
+                    (r.y + 1 + Random.nextInt(max(1, r.h - 2)) + 0.5f) * TILE)
+            }
+        }
         if (currentMap.isInvasionMap() && InvasionMap.baseSpawns.isNotEmpty()) {
             val (tx, ty) = InvasionMap.baseSpawns.random()
             return Pair((tx + 0.5f) * TILE, (ty + 0.5f) * TILE)
@@ -9991,6 +10019,7 @@ class GameView(context: Context) : View(context) {
     }
     private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
     private fun bossRoll(c: Crawler) {
+        if (dungActive1008) return   // v10.08: the floor boss is the only boss underground
         if (state != GameState.ARENA) return
         // v9.91: only PvM/FFA kills roll for a boss. Invasion (and PvP) kills
         // used to increment/reset boss pity while spawning nothing there.
@@ -10365,6 +10394,7 @@ class GameView(context: Context) : View(context) {
 
     /** v7.83 host/solo, every frame in the arena: a random timer spawns the set-piece bosses (SpawnPlan). */
     private fun setBossTick(dt: Float) {
+        if (dungActive1008) return   // v10.08: no set-piece bosses underground
         if (currentMap != ArenaMap.GRAVEYARD) return   // v9.38: Graveyard-only set-piece bosses stay in Graveyard (was: every map except Dark Forest)
         setBossRunT += dt
         val heroes = bossHeroPoints()
@@ -13785,6 +13815,398 @@ class GameView(context: Context) : View(context) {
     private var stormAge996 = 0f            // seconds since the sky darkened
     private val stormSites996 = mutableListOf<StormSite996>()
 
+    // ==================== v10.08 level-scaled dungeons ====================
+    // Entrance: MENU > DUNGEON, eight tiers starting at Lv10/25/45/60/80/100/125/150.
+    // Floors are seeded rooms/corridors (same layout on every phone),
+    // monsters at the tier level +2/floor, a boss and chest each floor,
+    // stairs down when cleared, exit portal by the entrance. Host runs
+    // the monsters; guests build the same floor from seed+floor.
+    private var dungActive1008 = false
+    private var dungFloor1008 = 1
+    private var dungSeed1008 = 0L
+    private var dungBaseLv1008 = 1
+    private var dungTier1008 = 0
+    private var dungReturnMap1008 = ArenaMap.THE_HULL
+    private var dungLayout1008: Dungeons1008.Floor? = null
+    private var dungCleared1008 = false
+    private var dungChestOpened1008 = false
+    private var dungCd1008 = 0f
+    private var dungHostSpawned1008 = false
+    private var dungLeft1008 = 0
+    private var dungStateT1008 = 0f
+    private var dungBest1008 = prefs.getInt("dung_best1008", 0)
+    private var dungNote1008 = ""
+
+    private fun dungEntranceXY1008(): Pair<Float, Float> {
+        val r = dungLayout1008?.entrance ?: return hx to hz
+        return (r.cx + 0.5f) * TILE to (r.cy + 0.5f) * TILE
+    }
+    private fun dungBossXY1008(): Pair<Float, Float> {
+        val r = dungLayout1008?.bossRoom ?: return hx to hz
+        return (r.cx + 0.5f) * TILE to (r.cy + 0.5f) * TILE
+    }
+
+    /** MENU > DUNGEON button: enter at the chosen tier, or leave. */
+    private fun dungEnterTap1008() {
+        if (dungActive1008) {
+            if (netMirror()) { gmSend(JSONObject().put("op", "dung_leave_req")); dungNote1008 = "Asked the host to leave the dungeon…" }
+            else dungExit1008(true)
+            return
+        }
+        if (state != GameState.ARENA || gameMode != GameMode.PVM) {
+            dungNote1008 = "Enter the PvM arena first, then descend."
+            sound.play("error", 0.6f)
+            return
+        }
+        if (netMirror()) {
+            gmSend(JSONObject().put("op", "dung_req").put("tier", dungTier1008))
+            dungNote1008 = "Asked the host to open the dungeon…"
+        } else dungStart1008(dungTier1008)
+    }
+
+    /** Host/solo: roll a dungeon at this tier and take the room in. */
+    private fun dungStart1008(tier: Int) {
+        dungTier1008 = tier.coerceIn(0, Dungeons1008.TIER_START.lastIndex)
+        dungSeed1008 = Random.nextLong()
+        dungBaseLv1008 = Dungeons1008.tierStart(dungTier1008)
+        dungReturnMap1008 = currentMap
+        if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "dung_go")
+            .put("seed", dungSeed1008).put("floor", 1).put("base", dungBaseLv1008)
+            .put("tier", dungTier1008).put("map", dungReturnMap1008.ordinal))
+        dungApplyFloor1008(1, true)
+    }
+
+    private fun dungGoRecv1008(o: JSONObject) {
+        dungSeed1008 = o.optLong("seed", 0L)
+        dungBaseLv1008 = o.optInt("base", 1).coerceAtLeast(1)
+        dungTier1008 = o.optInt("tier", 0)
+        dungReturnMap1008 = GameModeRules.mapByOrdinal(o.optInt("map", currentMap.ordinal))
+        currentMap = dungReturnMap1008   // theme: roster/floor/music of the map we entered from
+        dungApplyFloor1008(o.optInt("floor", 1).coerceAtLeast(1), false)
+    }
+
+    /** Build this floor's rooms and put the hero at the entrance. */
+    private fun dungApplyFloor1008(floor: Int, spawnMonsters: Boolean) {
+        dungActive1008 = true
+        dungFloor1008 = floor
+        val layout = Dungeons1008.generate(dungSeed1008, floor)
+        dungLayout1008 = layout
+        for (ty in 0 until MAP_H) for (tx in 0 until MAP_W) {
+            solid[ty][tx] = layout.solid[ty][tx]
+            scBlock[ty][tx] = false
+            cobbleWall[ty][tx] = false
+            noFoliage[ty][tx] = false
+        }
+        sparseProps964 = emptyList(); propFootprints982 = emptyList()
+        bolts.clear(); fireballs.clear(); fxShots.clear(); kitShots.clear(); gunBullets.clear(); corpses.clear()
+        clearMonstersForPvp()
+        dungCleared1008 = false
+        dungChestOpened1008 = false
+        dungCd1008 = 2f
+        dungHostSpawned1008 = spawnMonsters
+        val (ex, ey) = dungEntranceXY1008()
+        hx = ex; hz = ey; camX = ex; camY = ey
+        dead = false; respawnT = -1f
+        menuOpen = false
+        if (floor > dungBest1008) { dungBest1008 = floor; saveGear() }
+        val lv = Dungeons1008.floorLevel(dungBaseLv1008, floor)
+        addChat("🕳 " + Dungeons1008.name(dungSeed1008) + " — Floor " + floor +
+            " (Tier " + Dungeons1008.TIER_NAMES[dungTier1008] + ", monsters Lv" + lv +
+            ", boss Lv" + Dungeons1008.bossLevel(dungBaseLv1008, floor) + "). Clear it for the chest and stairs down.",
+            Color.rgb(0xC0, 0x7B, 0xFF))
+        floatTexts.add(FloatText(hx, hz - 90f, "🕳 FLOOR " + floor + " · Lv" + lv, 2.4f, Color.rgb(0xC0, 0x7B, 0xFF), true))
+        sound.play("levelup", 0.8f)
+        if (spawnMonsters) dungSpawnFloor1008()
+    }
+
+    /** Host/solo: fill the floor — regulars in the rooms, boss in his. */
+    private fun dungSpawnFloor1008() {
+        val layout = dungLayout1008 ?: return
+        val lv = Dungeons1008.floorLevel(dungBaseLv1008, dungFloor1008)
+        val tiles = layout.spawnTiles().shuffled(Random(dungSeed1008 + dungFloor1008 * 131L))
+        val count = Dungeons1008.monsterCount(dungFloor1008, remotes.size + 1)
+        var placed = 0
+        for ((tx, ty) in tiles) {
+            if (placed >= count) break
+            if (placed > 0 && tiles.size > count && Random.nextFloat() < 0.35f) continue   // spread them out
+            val c = spawnCrawler(pickSpawnType(), (tx + 0.5f) * TILE, (ty + 0.5f) * TILE,
+                (lv + Random.nextInt(3) - 1).coerceAtLeast(1))
+            c.x = (tx + 0.5f) * TILE; c.y = (ty + 0.5f) * TILE
+            c.spawnX = c.x; c.spawnY = c.y; c.wanderX = c.x; c.wanderY = c.y
+            c.dung1008 = true
+            placed++
+        }
+        val bossTypes = MonsterType.values().filter { isBoss765(it) }
+        val bt = bossTypes[Random(dungSeed1008 + dungFloor1008 * 17L).nextInt(bossTypes.size)]
+        val (bx, by) = dungBossXY1008()
+        val boss = spawnCrawler(bt, bx, by, Dungeons1008.bossLevel(dungBaseLv1008, dungFloor1008))
+        boss.x = bx; boss.y = by; boss.spawnX = bx; boss.spawnY = by; boss.wanderX = bx; boss.wanderY = by
+        boss.hpMax = max(1, (bossHpFor(boss) * Dungeons1008.bossHpMult(dungFloor1008)).toInt())
+        boss.hp = boss.hpMax
+        boss.dung1008 = true; boss.dungBoss1008 = true
+        boss.abilCd = 2.5f; boss.abil2Cd = 5.5f; boss.raiseCd = 9f
+        dungLeft1008 = crawlers.count { it.dung1008 && it.hp > 0 }
+    }
+
+    private fun dungTick1008(dt: Float) {
+        if (!dungActive1008) return
+        if (dungCd1008 > 0f) dungCd1008 -= dt
+        // Host takeover: a guest who became host spawns the floor fresh.
+        if (!dungHostSpawned1008 && !netMirror() && state == GameState.ARENA) {
+            dungHostSpawned1008 = true
+            dungSpawnFloor1008()
+        }
+        if (!netMirror()) {
+            dungLeft1008 = crawlers.count { it.dung1008 && it.hp > 0 }
+            if (!dungCleared1008 && dungHostSpawned1008 && dungLeft1008 == 0 && state == GameState.ARENA) {
+                dungCleared1008 = true
+                if (netOnline() && remotes.isNotEmpty())
+                    gmSend(JSONObject().put("op", "dung_clear").put("floor", dungFloor1008))
+                addChat("Floor " + dungFloor1008 + " cleared! The chest and the stairs down wait in the boss room.",
+                    Color.rgb(0xFF, 0xD7, 0x6A))
+                floatTexts.add(FloatText(hx, hz - 90f, "FLOOR CLEARED!", 2.4f, Color.rgb(0xFF, 0xD7, 0x6A), true))
+                sound.play("levelup", 0.9f)
+            }
+            dungStateT1008 -= dt
+            if (dungStateT1008 <= 0f && netOnline() && remotes.isNotEmpty()) {
+                dungStateT1008 = 2f
+                gmSend(JSONObject().put("op", "dung_state").put("left", dungLeft1008)
+                    .put("cleared", if (dungCleared1008) 1 else 0).put("floor", dungFloor1008))
+            }
+        }
+        if (state != GameState.ARENA || dead || menuOpen || dungCd1008 > 0f) return
+        val (ex, ey) = dungEntranceXY1008()
+        val (bx, by) = dungBossXY1008()
+        // Exit portal beside the entrance.
+        if (dist2(hx, hz, ex + 130f, ey) < 70f * 70f) { dungEnterTap1008(); dungCd1008 = 2f; return }
+        // Chest in the boss room: each player loots their own.
+        if (dungCleared1008 && !dungChestOpened1008 && dist2(hx, hz, bx - 130f, by) < 85f * 85f) {
+            dungChestOpened1008 = true
+            dungOpenChest1008(bx - 130f, by)
+            return
+        }
+        // Stairs down.
+        if (dungCleared1008 && dist2(hx, hz, bx + 130f, by) < 75f * 75f) {
+            dungCd1008 = 2f
+            if (netMirror()) gmSend(JSONObject().put("op", "dung_next_req"))
+            else dungNextFloor1008()
+        }
+    }
+
+    private fun dungOpenChest1008(x: Float, y: Float) {
+        val f = dungFloor1008
+        val coinGot = Dungeons1008.chestCoins(dungBaseLv1008, f)
+        coins += coinGot
+        addXp(Dungeons1008.chestXp(dungBaseLv1008, f))
+        essence976 += Dungeons1008.chestEssence(f)
+        shardDust976 += Dungeons1008.chestDust(f)
+        val shardNames = ArrayList<String>()
+        repeat(Dungeons1008.chestShards(f)) {
+            val aff = Shards925.roll()
+            shardCounts925[aff.name] = shardCount925(aff.name) + 1
+            shardNames.add(aff.name)
+        }
+        corruptGather992(shardNames.size, true)
+        repeat(Dungeons1008.chestGear(f)) {
+            dropGear(x + (Random.nextFloat() - 0.5f) * 160f, y + (Random.nextFloat() - 0.5f) * 160f,
+                force = true, bonus = f / 2, baseLv = Dungeons1008.floorLevel(dungBaseLv1008, f),
+                tier = Dungeons1008.chestTier(f))
+        }
+        addChat("🕳 Dungeon chest (Floor " + f + "): +" + coinGot + "c, +" + Dungeons1008.chestXp(dungBaseLv1008, f) +
+            " XP, " + shardNames.joinToString(", ") + " shard(s), +" + Dungeons1008.chestEssence(f) +
+            " Essence, +" + Dungeons1008.chestDust(f) + " Dust, gear at your feet.",
+            Color.rgb(0xFF, 0xD7, 0x6A))
+        floatTexts.add(FloatText(x, y - 80f, "CHEST! +" + coinGot + "c", 2.2f, Color.rgb(0xFF, 0xD7, 0x6A), true))
+        spawnBurst(x, y, Color.rgb(0xFF, 0xD7, 0x6A), 36, 340f)
+        spawnRing(x, y, Color.rgb(0xFF, 0xD7, 0x6A), 220f, 1f)
+        sound.play("levelup", 0.9f)
+        saveGear()
+    }
+
+    /** Host/solo: down to the next floor, harder and richer. */
+    private fun dungNextFloor1008() {
+        if (!dungActive1008 || !dungCleared1008) return
+        val next = dungFloor1008 + 1
+        if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "dung_go")
+            .put("seed", dungSeed1008).put("floor", next).put("base", dungBaseLv1008)
+            .put("tier", dungTier1008).put("map", dungReturnMap1008.ordinal))
+        dungApplyFloor1008(next, true)
+    }
+
+    private fun dungExit1008(broadcast: Boolean) {
+        if (!dungActive1008) return
+        dungActive1008 = false
+        dungLayout1008 = null
+        dungCleared1008 = false
+        if (broadcast && netOnline() && remotes.isNotEmpty())
+            gmSend(JSONObject().put("op", "dung_exit"))
+        applyArenaMap(dungReturnMap1008)
+        if (state == GameState.ARENA) respawnPlayer()
+        addChat("You leave the dungeon and return to " + dungReturnMap1008.label + ".", Color.rgb(0xC0, 0x7B, 0xFF))
+        sound.play("click", 0.8f)
+    }
+
+    /** Map/mode change while underground: dungeon ends, caller applies map. */
+    private fun dungEndSilent1008() {
+        dungActive1008 = false
+        dungLayout1008 = null
+        dungCleared1008 = false
+    }
+
+    private fun drawDungFloor1008(canvas: Canvas, w: Float, h: Float) {
+        val tx0 = max(0, ((camX - w / 2f) / TILE).toInt() - 1)
+        val tx1 = min(MAP_W - 1, ((camX + w / 2f) / TILE).toInt() + 1)
+        val ty0 = max(0, ((camY - h / 2f) / TILE).toInt() - 1)
+        val ty1 = min(MAP_H - 1, ((camY + h / 2f) / TILE).toInt() + 1)
+        paint.style = Paint.Style.FILL
+        for (ty in ty0..ty1) for (tx in tx0..tx1) {
+            val x = tx * TILE; val y = ty * TILE
+            if (solid[ty][tx]) {
+                paint.color = Color.rgb(0x0D, 0x0B, 0x16)
+                canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                // Lit wall face where rock meets open floor below.
+                if (ty + 1 < MAP_H && !solid[ty + 1][tx]) {
+                    paint.color = Color.rgb(0x3A, 0x30, 0x52)
+                    canvas.drawRect(x, y + TILE - 14f, x + TILE, y + TILE, paint)
+                    paint.color = Color.rgb(0x5A, 0x4A, 0x7A)
+                    canvas.drawRect(x, y + TILE - 14f, x + TILE, y + TILE - 10f, paint)
+                }
+            } else {
+                paint.color = if ((tx + ty) % 2 == 0) Color.rgb(0x24, 0x20, 0x33) else Color.rgb(0x1E, 0x1A, 0x2C)
+                canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+            }
+        }
+    }
+
+    private fun drawDungObjects1008(canvas: Canvas) {
+        if (!dungActive1008) return
+        val (ex, ey) = dungEntranceXY1008()
+        val (bx, by) = dungBossXY1008()
+        val pulse = 0.75f + 0.25f * sin(time * 3.5f)
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        // Exit portal.
+        paint.color = Color.argb((90 * pulse).toInt(), 0xC0, 0x7B, 0xFF)
+        canvas.drawCircle(ex + 130f, ey, 52f * pulse, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f
+        paint.color = Color.rgb(0xC0, 0x7B, 0xFF)
+        canvas.drawCircle(ex + 130f, ey, 44f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE; paint.textSize = 26f; paint.isFakeBoldText = true
+        canvas.drawText("⬆ EXIT", ex + 130f, ey - 64f, paint)
+        // Chest.
+        val cx = bx - 130f
+        if (dungCleared1008 && !dungChestOpened1008) {
+            paint.color = Color.argb((80 * pulse).toInt(), 0xFF, 0xD7, 0x6A)
+            canvas.drawCircle(cx, by, 70f * pulse, paint)
+        }
+        paint.color = if (dungChestOpened1008) Color.rgb(0x4A, 0x3A, 0x22) else Color.rgb(0x8A, 0x5A, 0x1E)
+        canvas.drawRoundRect(RectF(cx - 42f, by - 30f, cx + 42f, by + 34f), 10f, 10f, paint)
+        paint.color = if (dungChestOpened1008) Color.rgb(0x6A, 0x5A, 0x3A) else Color.rgb(0xFF, 0xD7, 0x6A)
+        canvas.drawRect(cx - 42f, by - 8f, cx + 42f, by + 2f, paint)
+        canvas.drawCircle(cx, by + 8f, 9f, paint)
+        paint.color = Color.WHITE; paint.textSize = 26f
+        canvas.drawText(if (dungChestOpened1008) "CHEST OPEN" else if (dungCleared1008) "✦ CHEST" else "🔒 CHEST", cx, by - 52f, paint)
+        // Stairs down.
+        val sx = bx + 130f
+        if (dungCleared1008) {
+            paint.color = Color.argb((80 * pulse).toInt(), 0x7E, 0xA8, 0xFF)
+            canvas.drawCircle(sx, by, 66f * pulse, paint)
+        }
+        for (i in 0..3) {
+            paint.color = if (dungCleared1008) Color.rgb(0x4A + i * 18, 0x5A + i * 18, 0x8A + i * 16)
+                          else Color.rgb(0x33, 0x30, 0x40)
+            canvas.drawRect(sx - 44f + i * 10f, by - 26f + i * 15f, sx + 44f - i * 10f, by - 12f + i * 15f, paint)
+        }
+        paint.color = Color.WHITE
+        canvas.drawText(if (dungCleared1008) "▼ FLOOR " + (dungFloor1008 + 1) else "🔒 STAIRS", sx, by - 52f, paint)
+        paint.isFakeBoldText = false
+    }
+
+    private fun drawDungHud1008(canvas: Canvas, w: Float) {
+        if (!dungActive1008 || state != GameState.ARENA) return
+        val lv = Dungeons1008.floorLevel(dungBaseLv1008, dungFloor1008)
+        val txt = "🕳 " + Dungeons1008.name(dungSeed1008) + " · Floor " + dungFloor1008 +
+            " · Lv" + lv + if (dungCleared1008) " · CLEARED — chest + stairs in the boss room"
+            else " · " + dungLeft1008 + " left (boss included)"
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 24f; paint.isFakeBoldText = true
+        val tw = paint.measureText(txt) + 44f
+        HudUiArt.drawPill(canvas, w / 2f - tw / 2f, 118f, w / 2f + tw / 2f, 158f)
+        paint.color = Color.rgb(0xE2, 0xC8, 0xFF)
+        canvas.drawText(txt, w / 2f, 146f, paint)
+        paint.isFakeBoldText = false
+    }
+
+    private fun dungTierRect1008(i: Int): RectF {
+        val p = statsPanelRect()
+        val cols = 4   // v10.08: eight tiers, 4 + 4
+        val gap = 12f
+        val tw = (p.right - p.left - 48f - gap * (cols - 1)) / cols
+        val row = i / cols; val col = i % cols
+        val left = p.left + 24f + col * (tw + gap)
+        val top = p.top + 300f + row * 108f
+        return RectF(left, top, left + tw, top + 96f)
+    }
+    private fun dungBtnRect1008(): RectF {
+        val p = statsPanelRect()
+        return RectF(p.left + 24f, p.top + 540f, p.right - 24f, p.top + 636f)
+    }
+
+    private fun drawDungeonTab1008(canvas: Canvas) {
+        val p = statsPanelRect()
+        val suggested = Dungeons1008.suggestedTier(level)
+        ui998Header(canvas, "🕳 DUNGEONS",
+            if (dungNote1008.isNotEmpty()) dungNote1008
+            else "Rooms, monsters and a boss scaled to the tier — deeper floors hit harder and pay better",
+            Color.rgb(0xC0, 0x7B, 0xFF), "🕳")
+        val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+        menuTabTextPaint.textSize = 24f
+        menuTabTextPaint.color = Color.argb(225, 238, 242, 252)
+        canvas.drawText("Pick a starting level — you are Lv" + level + ", suggested Tier " +
+            Dungeons1008.TIER_NAMES[suggested] + (if (dungBest1008 > 0) " · deepest floor reached: " + dungBest1008 else ""),
+            p.centerX(), p.top + 268f, menuTabTextPaint)
+        for (i in Dungeons1008.TIER_START.indices) {
+            val r = dungTierRect1008(i)
+            val active = dungTier1008 == i
+            MenuUiArt.drawTab(canvas, r, 16f, active, accentColor = Color.rgb(0xC0, 0x7B, 0xFF))
+            menuTabTextPaint.textSize = 27f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.WHITE
+            canvas.drawText("Tier " + Dungeons1008.TIER_NAMES[i], r.centerX(), r.top + 40f, menuTabTextPaint)
+            menuTabTextPaint.textSize = 23f
+            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 214, 222, 240)
+            canvas.drawText("starts Lv" + Dungeons1008.TIER_START[i] + " · boss Lv" + (Dungeons1008.TIER_START[i] + 3) +
+                if (i == suggested) " ★" else "", r.centerX(), r.top + 74f, menuTabTextPaint)
+        }
+        val b = dungBtnRect1008()
+        MenuUiArt.drawButton(canvas, b, 22f, Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xE2, 0xC8, 0xFF),
+            enabled = true, primary = true)
+        menuTabTextPaint.textSize = 32f
+        menuTabTextPaint.color = Color.rgb(0x14, 0x12, 0x10)
+        canvas.drawText(
+            if (dungActive1008) "⬆ LEAVE THE DUNGEON (Floor " + dungFloor1008 + ")"
+            else "🕳 ENTER — Tier " + Dungeons1008.TIER_NAMES[dungTier1008] + ", Floor 1 Lv" + Dungeons1008.tierStart(dungTier1008),
+            b.centerX(), b.centerY() + 11f, menuTabTextPaint)
+        menuTabTextPaint.textSize = 23f
+        menuTabTextPaint.color = Color.argb(215, 214, 222, 240)
+        canvas.drawText("Each floor: clear the rooms and the boss, loot the chest, take the stairs down (+2 levels a floor).",
+            p.centerX(), b.bottom + 44f, menuTabTextPaint)
+        canvas.drawText("Online: the host opens it and the whole room descends together. Death respawns at the entrance.",
+            p.centerX(), b.bottom + 78f, menuTabTextPaint)
+        menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
+    }
+
+    private fun dungeonTap1008(x: Float, y: Float) {
+        for (i in Dungeons1008.TIER_START.indices) {
+            if (dungTierRect1008(i).contains(x, y)) {
+                dungTier1008 = i; dungNote1008 = ""; sound.play("click"); return
+            }
+        }
+        if (dungBtnRect1008().contains(x, y)) dungEnterTap1008()
+    }
+
     private fun stormTick996(dt: Float) {
         // Sites keep ageing (craters fade) whatever the mode/state.
         val it996 = stormSites996.iterator()
@@ -13800,6 +14222,7 @@ class GameView(context: Context) : View(context) {
             return
         }
         if (netMirror()) return   // guests only storm when the host says so
+        if (dungActive1008) return   // v10.08: no shardfall underground
         if (state != GameState.ARENA || (gameMode != GameMode.PVM && gameMode != GameMode.FFA)) return
         stormTimer996 -= dt
         if (stormTimer996 <= 0f) {
@@ -14111,7 +14534,7 @@ class GameView(context: Context) : View(context) {
             // arena — if it comes due elsewhere it holds until you return.
             wbTimer978 = ((wbDue991 - System.currentTimeMillis()) / 1000f)
                 .coerceIn(0f, WorldBoss978.SPAWN_EVERY)
-            if (wbTimer978 <= 0f && gameMode == GameMode.PVM && state == GameState.ARENA) {
+            if (wbTimer978 <= 0f && gameMode == GameMode.PVM && state == GameState.ARENA && !dungActive1008) {
                 val def = WorldBoss978.DEFS[Random.nextInt(WorldBoss978.DEFS.size)]
                 if (netOnline() && remotes.isNotEmpty()) gmSend(JSONObject().put("op", "wb_alert").put("id", def.id))
                 wbAlert978(def.id, true)
@@ -31531,6 +31954,7 @@ class GameView(context: Context) : View(context) {
         petTick988(dt)   // v9.88 companion follow / fight / heal
         corruptTick992(dt)   // v9.92 hoarding / whispers / Hollow hunt
         stormTick996(dt)   // v9.96 Shardfall Storm
+        dungTick1008(dt)   // v10.08 dungeons
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
@@ -32665,7 +33089,7 @@ class GameView(context: Context) : View(context) {
         if (gameMode == GameMode.INVASION) updateInvasion(dt)
         lootShareTick(dt)   // v8.71: share new ground drops with the room
         // Replacements wander in, in packs (the host's job online).
-        if (!netMirror() && gameMode == GameMode.PVM && normalMonsterCount() < targetMonsterCount()) {   // v8.13
+        if (!netMirror() && gameMode == GameMode.PVM && !dungActive1008 && normalMonsterCount() < targetMonsterCount()) {   // v8.13/v10.08
             spawnTimer -= dt
             if (spawnTimer <= 0f) {
                 spawnPack()
@@ -36214,7 +36638,9 @@ class GameView(context: Context) : View(context) {
         // v7.38: Meteor, Thunderstrike and Earthquake shake the view.
         val shk = if (shakeT > 0f) min(1f, shakeT / 0.4f) * 10f else 0f
         canvas.translate(w / 2f - camX + (Random.nextFloat() - 0.5f) * 2f * shk, h / 2f - camY + (Random.nextFloat() - 0.5f) * 2f * shk)
-        if (currentMap.isInvasionMap()) {
+        if (dungActive1008) {
+            drawDungFloor1008(canvas, w, h)   // v10.08 dungeon rooms
+        } else if (currentMap.isInvasionMap()) {
             val hpFrac = (invBaseHp.toFloat() / invBaseMaxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
             InvasionArt.drawFloorAndWalls(canvas, camX, camY, w, h, time, hpFrac, invBaseFlash, currentMap, context.resources)
         } else if (NewMaps.isNew(currentMap)) {
@@ -36291,6 +36717,7 @@ class GameView(context: Context) : View(context) {
         drawV741Air(canvas)
         drawSwing(canvas)
         drawStorm996(canvas)   // v9.96 falling shards, blast craters
+        drawDungObjects1008(canvas)   // v10.08 exit portal / chest / stairs
         drawFloatTexts(canvas)
         canvas.restore()
         // Moonlight: a cool, even night light over the
@@ -36316,6 +36743,7 @@ class GameView(context: Context) : View(context) {
         // HUD (screen space).
         // v7.88: the "MMO RPG VORTEX  vX" title in the top-left corner is gone (the player asked for it).
         drawBossBar(canvas, w, h)   // v7.57
+        drawDungHud1008(canvas, w)   // v10.08 dungeon floor pill
         // v8.33: the top-left text block (equipped gear, "Left thumb: move", Lv / XP text and XP bar) is removed
         // so the corner is clean for the minimap (drawn top-left in drawModeHud).
         paint.style = Paint.Style.FILL
@@ -36831,6 +37259,8 @@ class GameView(context: Context) : View(context) {
             drawTraderTab993(canvas)   // v9.93 shard trader
         } else if (menuTab == 12) {
             drawVaultTab995(canvas)
+        } else if (menuTab == 13) {
+            drawDungeonTab1008(canvas)   // v10.08 dungeons
         }
         canvas.restoreToCount(contentClip1003)
         // v10.03: tabs draw LAST on an opaque band — nothing in a tab's
@@ -36845,8 +37275,8 @@ class GameView(context: Context) : View(context) {
             Color.rgb(0xF2, 0xCC, 0x33), MenuUiArt.VIOLET_ARCANE, Color.rgb(0x56, 0xCC, 0xF2),
             Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
             Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
-            Color.rgb(0x8A, 0xE0, 0xFF))
-        for (tab in 0..12) {
+            Color.rgb(0x8A, 0xE0, 0xFF), Color.rgb(0xC0, 0x7B, 0xFF))
+        for (tab in 0..13) {   // v10.08: + DUNGEON (7 + 7)
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             val accent = tabAccents998[tab]
@@ -36879,7 +37309,8 @@ class GameView(context: Context) : View(context) {
                 9 -> "🐾 PETS"   // v10.00: no pet count on the tab
                 10 -> "☠ CORRUPT·" + corruption992
                 11 -> "◆ TRADER"
-                else -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
+                12 -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
+                else -> if (dungActive1008) "🕳 DUNGEON·F" + dungFloor1008 else "🕳 DUNGEON"
             }
             canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
         }
@@ -39510,7 +39941,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val row = if (tab < 7) 0 else 1
         val col = if (row == 0) tab else tab - 7
-        val cols = if (row == 0) 7 else 6
+        val cols = 7   // v10.08: 7 + 7
         val total = p.right - p.left - 32f
         val gap = 8f
         val tabW = (total - gap * (cols - 1)) / cols
@@ -42043,6 +42474,7 @@ class GameView(context: Context) : View(context) {
         val gd996 = fx?.optString("gd", "") ?: ""   // v9.96
         c.guard996 = gd996.isNotEmpty(); if (c.guard996) c.guardAff996 = gd996
         c.hunt1001 = (fx?.optInt("hu", 0) ?: 0) == 1   // v10.01
+        c.dung1008 = (fx?.optInt("dg", 0) ?: 0) >= 1; c.dungBoss1008 = (fx?.optInt("dg", 0) ?: 0) == 2   // v10.08
     }
 
     // ==================== v7.50 shared battles ====================
@@ -42174,6 +42606,7 @@ class GameView(context: Context) : View(context) {
             if (c.wb978 > 0) put("wb", c.wb978)   // v9.78 world boss identity for guests
             if (c.guard996) put("gd", c.guardAff996)   // v9.96 Shard Guardian + affinity
             if (c.hunt1001) put("hu", 1)   // v10.01 Hollow hunter
+            if (c.dung1008) put("dg", if (c.dungBoss1008) 2 else 1)   // v10.08 dungeon monster
             // v7.68 kit marks (Hunter's Mark, Judgment, Savage Roar, Dirge, bleeds) for every phone.
             if (c.kVulnT > 0.05f || c.kWeakT > 0.05f || c.kDotT > 0.05f || c.netVisK > 0.05f) {
                 if (o == null) o = JSONObject()
@@ -43029,6 +43462,12 @@ class GameView(context: Context) : View(context) {
                             vaultNote995 = ""
                             return true
                         }
+                        if (menuTabRect(13).contains(x, y) && menuTab != 13) {   // v10.08 DUNGEON
+                            menuTab = 13
+                            dungNote1008 = ""
+                            dungTier1008 = Dungeons1008.suggestedTier(level)
+                            return true
+                        }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {
@@ -43191,6 +43630,12 @@ class GameView(context: Context) : View(context) {
                             petDownY988 = y
                             petLastY988 = y
                             petMoved988 = false
+                        } else if (menuTab == 13) {   // v10.08 DUNGEON
+                            if (continueRect().contains(x, y)) {
+                                menuOpen = false
+                                return true
+                            }
+                            dungeonTap1008(x, y)
                         } else if (menuTab == 12) {
                             if (continueRect().contains(x, y)) {
                                 menuOpen = false
