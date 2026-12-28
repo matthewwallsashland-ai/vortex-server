@@ -17,14 +17,18 @@ object RuneTabRules {
 
     fun matches(it: Item, filter: Int) = filter == FILTER_ALL || it.kind == filter
 
+    /** v10.07: rarity rank floored by slot count (golden/God runes). */
+    fun sortRank(it: Item): Int = RuneForgeRules.sortRank(it.tier, it.slots)
+
     /** Indices into the bag, filtered and sorted. v9.75: rarity order puts Mythic above Legendary
-     *  etc., then more slots, then higher total bonus first. */
+     *  etc., then more slots, then higher total bonus first.
+     *  v10.07: rank floors 4+ slot golden/God runes by slot count. */
     fun order(items: List<Item>, filter: Int, sort: Int): List<Int> {
         val f = items.filter { matches(it, filter) }
         val sorted = when (sort) {
-            SORT_TYPE -> f.sortedWith(compareBy<Item> { it.kind }.thenByDescending { it.tier }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.name })
-            SORT_NAME -> f.sortedWith(compareBy<Item> { it.name }.thenByDescending { it.tier })
-            else -> f.sortedWith(compareByDescending<Item> { it.tier }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.kind }.thenBy { it.name }.thenBy { it.idx })
+            SORT_TYPE -> f.sortedWith(compareBy<Item> { it.kind }.thenByDescending { sortRank(it) }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.name })
+            SORT_NAME -> f.sortedWith(compareBy<Item> { it.name }.thenByDescending { sortRank(it) }.thenByDescending { it.slots })
+            else -> f.sortedWith(compareByDescending<Item> { sortRank(it) }.thenByDescending { it.slots }.thenByDescending { it.total }.thenBy { it.kind }.thenBy { it.name }.thenBy { it.idx })
         }
         return sorted.map { it.idx }
     }

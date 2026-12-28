@@ -94,8 +94,32 @@ object RuneForgeRules {
     const val SELL_PER_OVER_MYTHIC = 60
     const val DUST_PER_OVER = 4
     val SELL_BASE = intArrayOf(10, 25, 60, 150, 400, 1200)
-    fun sellPrice(tier: Int, over: Int) = SELL_BASE[tier.coerceIn(0, T_MYTHIC)] + over * (if (tier >= T_MYTHIC) SELL_PER_OVER_MYTHIC else SELL_PER_OVER)
-    fun salvageDust(tier: Int, over: Int) = salvage(tier) + over * DUST_PER_OVER
+    /** v10.07: slot-count value floor. Tier comes from total bonus, so a
+     *  4/5-slot golden rune (or a 6-slot God rune) can total as low as
+     *  Rare and used to sell/salvage/sort like one. Golden runes are
+     *  worth at least Legendary, God runes at least Mythic, whatever
+     *  their total. This floors value and sorting only — the rune's
+     *  real tier still drives fusing and forge/reroll costs. */
+    fun slotValueTier(slots: Int): Int = when {
+        slots >= 6 -> T_MYTHIC
+        slots >= 4 -> T_LEGENDARY
+        else -> T_COMMON
+    }
+    fun valueTier(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_MYTHIC), slotValueTier(slots))
+    /** v10.07: rarity sort rank (x10): tier, floored by slot count —
+     *  4 slots sort with Legendaries, 5 slots between Legendary and
+     *  Mythic, a 6-slot God rune above Mythic. */
+    fun sortRank(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_MYTHIC) * 10, when {
+        slots >= 6 -> 60
+        slots == 5 -> 45
+        slots == 4 -> 40
+        else -> 0
+    })
+    fun sellPrice(tier: Int, over: Int, slots: Int = 0): Int {
+        val vt = valueTier(tier, slots)
+        return SELL_BASE[vt] + over * (if (vt >= T_MYTHIC) SELL_PER_OVER_MYTHIC else SELL_PER_OVER)
+    }
+    fun salvageDust(tier: Int, over: Int, slots: Int = 0) = salvage(valueTier(tier, slots)) + over * DUST_PER_OVER
     /** Weapon runes: +hit counts in full, but damage counts in full only to +10 (the old top) and half above (a +20 stack is +15 damage). */
     const val WEAPON_DMG_FULL = 10
     fun weaponDmg(b: Int) = if (b <= WEAPON_DMG_FULL) b else WEAPON_DMG_FULL + (b - WEAPON_DMG_FULL) / 2

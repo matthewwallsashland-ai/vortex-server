@@ -2118,3 +2118,23 @@ multiplies its weight by the square root of
 average slot bonus rises from about +2.12 to +3.40 and
 +5-or-better slots go from 8.0% to 27.9%. The Corruption
 tab gains a RUNES chip showing the drop multiplier.
+
+## v10.07 — Golden/God runes can't slip by silent
+
+Pickup text still only shows for Legendary-or-higher rarity,
+but a rune's tier comes from its total bonus — so a 4/5-slot
+golden rune, or even a 6-slot God rune, could total as low
+as Rare and be picked up in total silence. Now any 4+ slot
+rune announces on pickup regardless of tier: GOLDEN RUNE
+for 4/5 slots, GOD RUNE for 6, with a gold/silver burst.
+
+Golden and God runes also get a value floor so they are
+never treated as plain Rares: 4/5-slot runes sell and
+salvage for at least Legendary value (400 coins / 75 dust),
+God runes for at least Mythic value (1,200 coins / 200
+dust), plus the usual bonus for points above +5. Sorting
+floors the same way everywhere runes are listed (bag, forge,
+trade picker, vault): 4 slots sort with Legendaries, 5
+slots between Legendary and Mythic, and a God rune above
+Mythic. The rune's real tier still drives fusing and
+forge/reroll costs.

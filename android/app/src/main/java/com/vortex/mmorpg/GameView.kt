@@ -387,8 +387,11 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
     val totalBonus: Int get() = slots.sumOf { it.bonus }
     /** v7.70: bonus points above +5 (they add to the sell price and the salvage dust). */
     val overFive: Int get() = RuneForgeRules.overFive(slots.map { it.bonus })
-    val sellPrice: Int get() = RuneForgeRules.sellPrice(tier.ordinal, overFive)
-    val salvageDust: Int get() = RuneForgeRules.salvageDust(tier.ordinal, overFive)
+    // v10.07: golden/God runes floor at Legendary/Mythic value (see RuneForgeRules).
+    val sellPrice: Int get() = RuneForgeRules.sellPrice(tier.ordinal, overFive, slots.size)
+    val salvageDust: Int get() = RuneForgeRules.salvageDust(tier.ordinal, overFive, slots.size)
+    /** v10.07: rarity sort rank, floored by slot count. */
+    val sortRank: Int get() = RuneForgeRules.sortRank(tier.ordinal, slots.size)
     /** v7.69: a Mythic rune (mythic = its effect, 0..5) is Mythic whatever its total. */
     val isMythic: Boolean get() = mythic >= 0
     val tier: RuneTier get() = RuneTier.values()[RuneForgeRules.tierOf(totalBonus, isMythic)]
@@ -3470,9 +3473,11 @@ class GameView(context: Context) : View(context) {
             .thenBy { it.itemName }
             .thenBy { it.id }
     /** v9.75: runes organized by rarity, Mythic first; equipped lead their
-     *  rarity group, then more slots, then higher total bonus. */
+     *  rarity group, then more slots, then higher total bonus.
+     *  v10.07: sort rank floors golden/God runes by slot count, so a
+     *  low-total God rune never sorts below Epics. */
     private fun runeRarityOrder975(): Comparator<Rune> =
-        compareByDescending<Rune> { it.tier.ordinal }
+        compareByDescending<Rune> { it.sortRank }
             .thenByDescending { isRuneEquipped(it) }
             .thenByDescending { it.slots.size }
             .thenByDescending { it.totalBonus }
@@ -15758,7 +15763,8 @@ class GameView(context: Context) : View(context) {
             if (wanted(Vault995.RUNE)) {
                 val stored = vault995.filter { it.kind == Vault995.RUNE }
                     .mapNotNull { e -> Rune.parse(e.payload)?.let { e to it } }
-                    .sortedWith(compareByDescending<Pair<Vault995.Entry, Rune>> { it.second.tier.ordinal }
+                    .sortedWith(compareByDescending<Pair<Vault995.Entry, Rune>> { it.second.sortRank }
+                        .thenByDescending { it.second.slots.size }
                         .thenByDescending { it.second.totalBonus }.thenBy { it.second.name })
                 for ((e, r) in stored) {
                     out.add(VaultRow995(Vault995.RUNE, e.payload, e.payload, r.name,
@@ -32590,9 +32596,19 @@ class GameView(context: Context) : View(context) {
                 rit.remove()
                 sound.play("levelup", 0.6f)
                 // v10.02: pickup text only for Legendary-or-higher rarity (Legendary/Mythic runes).
-                if (picked.tier.ordinal >= RuneTier.LEGENDARY.ordinal)
-                    netText(FloatText(g.x, g.y - 50f, picked.tier.label.uppercase() + " RUNE: " + picked.name, 1.8f, runeTextColor1003(picked), true))
-                spawnBurst(g.x, g.y, picked.kind.color, 12, 220f)
+                // v10.07: 4+ slot golden/God runes always announce, whatever their
+                // total-bonus tier — a God rune can total Rare and used to be silent.
+                val pickupText1007 = when {
+                    picked.slots.size >= 6 -> "GOD RUNE: " + picked.name
+                    picked.slots.size >= 4 -> "GOLDEN RUNE: " + picked.name
+                    picked.tier.ordinal >= RuneTier.LEGENDARY.ordinal ->
+                        picked.tier.label.uppercase() + " RUNE: " + picked.name
+                    else -> null
+                }
+                if (pickupText1007 != null)
+                    netText(FloatText(g.x, g.y - 50f, pickupText1007,
+                        if (picked.slots.size >= 4) 2.4f else 1.8f, runeTextColor1003(picked), true))
+                spawnBurst(g.x, g.y, if (picked.slots.size >= 4) runeTextColor1003(picked) else picked.kind.color, 12, 220f)
                 saveGear()
             }
         }
