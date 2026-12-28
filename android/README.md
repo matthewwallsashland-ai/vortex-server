@@ -2307,3 +2307,20 @@ chest opens when you walk up to it after clearing the
 floor, and its loot — gear and runes — spills out onto the
 open floor in front of the chest in rows, with the spilled
 coins there too, instead of dropping under or behind it.
+
+## v10.14 — Dropped items pushed out of walls
+
+Any dropped item that lands in a wall is now pushed out
+onto the nearest open floor instead of staying buried
+where nobody can walk over it. That covers coin piles,
+gear, runes, enchantment scrolls, raw shards and your
+death-pile coins — from monsters, bosses, dungeon
+chests, or shared loot arriving from another phone —
+and it includes solid props and the dungeon chest and
+stairs footprints, not just map walls. A drop that only
+clips a wall face slides out along it; one buried deep
+in solid rock moves to the nearest open tile. It runs
+continuously, so a drop left standing where a map or
+dungeon floor change put a wall under it is pushed out
+too, and every phone in the room pushes a shared drop
+to the same spot.

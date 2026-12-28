@@ -4409,6 +4409,29 @@ class GameView(context: Context) : View(context) {
             groundRunes.removeAt(i)
         }
     }
+    // v10.14: a dropped item that lands in a wall (or inside a
+    // solid prop / dungeon chest / stairs footprint, or outside
+    // the arena) is pushed out onto the nearest open floor, so
+    // loot is never buried where nobody can walk over it. Reuses
+    // the v9.52 rescue: a shallow clip slides out along the wall
+    // face; a drop buried deep in solid rock takes the nearest
+    // open tile centre that fully fits it. Radius 22 matches the
+    // drawn size of a ground drop. Runs every update (and again
+    // right before drops are shared with the room), so it covers
+    // monster/boss/chest drops, shared loot arriving from another
+    // phone, and drops left standing where a map or dungeon floor
+    // change put a wall under them. Deterministic, so every phone
+    // in the room pushes a shared drop to the same spot.
+    private fun pushDropOut1014(x: Float, y: Float): Pair<Float, Float> =
+        rescuePos952(x, y, 22f) ?: Pair(x, y)
+    private fun dropsOutOfWalls1014() {
+        for (p in coinPiles) { val f = pushDropOut1014(p.x, p.y); p.x = f.first; p.y = f.second }
+        for (g in groundRunes) { val f = pushDropOut1014(g.x, g.y); g.x = f.first; g.y = f.second }
+        for (g in groundShards) { val f = pushDropOut1014(g.x, g.y); g.x = f.first; g.y = f.second }
+        for (g in groundScrolls) { val f = pushDropOut1014(g.x, g.y); g.x = f.first; g.y = f.second }
+        for (g in groundGear) { val f = pushDropOut1014(g.x, g.y); g.x = f.first; g.y = f.second }
+        if (deathPileOn) { val f = pushDropOut1014(deathPileX, deathPileY); deathPileX = f.first; deathPileY = f.second }
+    }
     // "Rune bag full" note cooldown, so it doesn't spam.
     private var runeBagFullT = 0f
     // Backpack RUNES tab: the rune armed for discard
@@ -32597,6 +32620,7 @@ class GameView(context: Context) : View(context) {
         stormTick996(dt)   // v9.96 Shardfall Storm
         dungTick1008(dt)   // v10.08 dungeons
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
+        dropsOutOfWalls1014()   // v10.14: no dropped item stays buried in a wall
         // v9.58: music must follow the map — re-assert every 2s so no
         // map-change path (vote, sync, mode, resume) can leave the
         // graveyard track playing on another arena.
@@ -33728,6 +33752,7 @@ class GameView(context: Context) : View(context) {
             }
         }
         if (gameMode == GameMode.INVASION) updateInvasion(dt)
+        dropsOutOfWalls1014()   // v10.14: push wall-buried drops out before sharing/pickup
         lootShareTick(dt)   // v8.71: share new ground drops with the room
         // Replacements wander in, in packs (the host's job online).
         if (!netMirror() && gameMode == GameMode.PVM && !dungActive1008 && normalMonsterCount() < targetMonsterCount()) {   // v8.13/v10.08
