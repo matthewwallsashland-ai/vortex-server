@@ -2165,3 +2165,40 @@ the layout is generated from the same seed on every phone,
 the host runs the monsters, and floor clears, stairs and
 leaving stay in sync. No Shardfall Storm, world boss or
 wandering monsters underground.
+
+## v10.09 — Corruption weakness capped, hunt scales
+
+Corruption weakness is now capped at 10% total instead of
+zeroing your stats. Every penalty scales at 0.1% per point
+and reaches its maximum only at 100 Corruption: -10% all
+stats, -10% damage dealt, -10% move speed, +10% damage
+taken, -10% healing received and +10% prices (2.5% at 25,
+5% at 50, 7.5% at 75). The Corruption tab chips and trait
+cards show the new numbers.
+
+In exchange the Hollow King hunts earlier and harder. The
+hunt now starts at Whispers instead of Claimed, and the
+Wraith/Void Spawn pack scales with depth: 1 hunter every
+240s at 25 Corruption, 2 every 210s at 50, 4 every 180s
+at 75, and 6 every 90s at 100 (was 3 at Claimed and 4 at
+Lost, none before). Hunter levels are unchanged where
+they existed (hero level +1 at Marked/Claimed, +3 at Lost;
+the lone Whispers hunter is at hero level), and hunters
+keep their v10.01 strength (HP x3, damage x1.75, +4
+attack/AC, double XP/coins, never carrying a shard).
+
+Corruption also moves 1 point per shard now instead of 5:
+gathering, hoarding, infusing and forging each mark +1
+(forging still has a 50% chance of a second +1), and the
+Shard Trader boosts +1/+2/+3 by bargain size. Cleanses
+scale the same way: Lanternbearer rite -3, Lantern
+Draught -2, destroying a shard (or stripping an infusion)
+-1, finishing a quest -1, slaying a world boss -2.
+
+The Corruption rune rarity bonus is halved: slot and
+bonus weight tilts keep only half their excess over x1,
+so at 100 Corruption the weights are 2-slot x1.5, 3-slot
+x2.5, 4-slot golden x4.5, 5-slot x8.5 and God x16.5
+(was x2/x4/x8/x16/x32) — a God rune is about 1 in 374
+rune drops at 100 instead of about 1 in 228. The rune
+drop-rate bonus itself is unchanged (x3 at 100).

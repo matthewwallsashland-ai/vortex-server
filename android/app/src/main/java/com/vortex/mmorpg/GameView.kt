@@ -8546,7 +8546,7 @@ class GameView(context: Context) : View(context) {
 
     // ---- progression (Veyra's rules, exact) ----
 
-    /** v10.04: effective stat after Corruption's -1% per point to all stats. */
+    /** v10.04/v10.09: effective stat after Corruption weakness (-0.1%/point, -10% max). */
     private fun effStat992(raw: Int): Float = Corruption992.effStat(raw, corruption992)
 
     /** Modifier: (effective score − 10) ÷ 2, rounded down. */
@@ -15785,11 +15785,12 @@ class GameView(context: Context) : View(context) {
         val chips = listOf(
             "DAMAGE" to Corruption992.multText(Corruption992.dmgMult(corruption992)),
             "HEALING" to Corruption992.multText(Corruption992.healMult(corruption992)),
-            "STATS" to "-" + corruption992 + "%",
+            "STATS" to "-" + Corruption992.weaknessText(corruption992),   // v10.09: -10% max
             "SPEED" to Corruption992.multText(Corruption992.speedMult(corruption992).toDouble()),
             "TAKEN" to Corruption992.multText(Corruption992.takenMult(corruption992)),
             "THE HUNT" to if (Corruption992.huntEvery(corruption992) > 0f)
-                "every " + Corruption992.huntEvery(corruption992).toInt() + "s" else "—",
+                Corruption992.huntCount(corruption992).toString() + " · " +
+                    Corruption992.huntEvery(corruption992).toInt() + "s" else "—",   // v10.09: count · cadence
             "RUNES" to Corruption992.multText(Corruption992.runeDropMult(corruption992).toDouble())   // v10.06: the temptation
         )
         val chipGap = 12f
@@ -15836,7 +15837,7 @@ class GameView(context: Context) : View(context) {
         menuTabTextPaint.textSize = 23f
         menuTabTextPaint.color = Color.rgb(0xFF, 0xE8, 0x9A)
         canvas.drawText(ellipsize(menuTabTextPaint,
-            "🕯 Cleanse: rite -15 · Lantern Draught -10 · destroy a raw shard -5 · finish quests -5 · slay a world boss -10",
+            "🕯 Cleanse: rite -3 · Lantern Draught -2 · destroy a raw shard -1 · finish quests -1 · slay a world boss -2",
             p.width() - 80f), p.centerX(), buttonsTop - 16f, menuTabTextPaint)
         // Cleansing buttons: title + sub-line.
         val pick = corruptDestroyPick992()
@@ -15846,10 +15847,10 @@ class GameView(context: Context) : View(context) {
             "DRINK DRAUGHT",
             if (corruptArm992 == "destroy") "SURE?" else "DESTROY SHARD")
         val subs = listOf(
-            "-15 · " + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " Ess",
-            corruptPrice992(Corruption992.DRAUGHT_PRICE).toString() + "c · drink for -10",
-            "x" + lanternDraught992 + " carried · -10",
-            (pick?.name ?: "none carried") + " · -5")
+            "-3 · " + Corruption992.riteCoins(corruption992, level) + "c + " + Corruption992.riteEssence(corruption992) + " Ess",
+            corruptPrice992(Corruption992.DRAUGHT_PRICE).toString() + "c · drink for -2",
+            "x" + lanternDraught992 + " carried · -2",
+            (pick?.name ?: "none carried") + " · -1")
         val enabled = listOf(
             corruption992 > 0 && coins >= Corruption992.riteCoins(corruption992, level) && essence976 >= Corruption992.riteEssence(corruption992),
             coins >= corruptPrice992(Corruption992.DRAUGHT_PRICE),
@@ -31192,7 +31193,7 @@ class GameView(context: Context) : View(context) {
             addChat("☠ WARPING TRAIT — " + tr.name + " (" + tr.at + "): " + tr.penalty + ". " + tr.detail, col)
             floatTexts.add(FloatText(hx, hz - 150f, tr.name.uppercase() + "!", 2.2f, col, true))
             sound.play("levelup", 0.7f)
-            if (afterStage >= 3) corruptHuntT992 = min(corruptHuntT992, 60f)   // the King notices soon
+            if (afterStage >= 1) corruptHuntT992 = min(corruptHuntT992, 60f)   // v10.09: hunt starts at Whispers; the King notices soon
         }
         saveGear()
     }
@@ -31235,7 +31236,7 @@ class GameView(context: Context) : View(context) {
                 gainCorruption992(Corruption992.HOARD_GAIN, "hoarding " + total + " raw shards")
         }
         // v10.00: corruption whispers no longer spam chat.
-        // The Hollow hunt: Claimed and Lost are hunted.
+        // The Hollow hunt: from Whispers up, 1/2/4/6 hunters (v10.09).
         val every = Corruption992.huntEvery(corruption992)
         if (every > 0f && gameMode != GameMode.PVP) {
             corruptHuntT992 -= dt
@@ -31246,12 +31247,12 @@ class GameView(context: Context) : View(context) {
                 floatTexts.add(FloatText(hx, hz - 140f, "THE HOLLOW HUNT!", 2.4f, Corruption992.color(corruption992), true))
                 sound.play("howl", 0.9f)
                 if (!netMirror()) {   // host/solo spawns; a guest's world is the host's
-                    val n = if (corruption992 >= Corruption992.MAX) 4 else 3
+                    val n = Corruption992.huntCount(corruption992)   // v10.09: 1/2/4/6 by stage
                     for (i in 0 until n) {
                         val a = i * 6.2832f / n + Random.nextFloat()
                         val type = if (i == 0) MonsterType.WRAITH else MonsterType.VOID_SPAWN
                         val c = spawnCrawler(type, hx + cos(a) * 430f, hz + sin(a) * 430f,
-                            max(1, level + if (corruption992 >= Corruption992.MAX) 3 else 1))
+                            max(1, level + Corruption992.huntLevelBonus(corruption992)))   // v10.09
                         c.shard994 = false; c.shardAff994 = ""   // hunters serve the King; they carry no shard
                         c.hunt1001 = true   // v10.01: much stronger than a plain Wraith/Void Spawn
                         applyMonLevel(c, c.lvl)   // reset any corrupted-carrier HP roll first
@@ -31264,7 +31265,7 @@ class GameView(context: Context) : View(context) {
         }
     }
 
-    /** Lanternbearer rite: coins + Essence for up to 15 Corruption removed. */
+    /** Lanternbearer rite: coins + Essence for up to 3 Corruption removed. */
     private fun corruptRite992() {
         if (corruption992 <= 0) { addChat("🕯 The Lanternbearers find no corruption to burn away.", Color.rgb(0xFF, 0xE8, 0x9A)); sound.play("click"); return }
         val coinsCost = Corruption992.riteCoins(corruption992, level)
@@ -31298,7 +31299,7 @@ class GameView(context: Context) : View(context) {
         saveGear()
     }
 
-    /** Destroy one raw shard: -5 Corruption, the shard is gone for good. */
+    /** Destroy one raw shard: -1 Corruption, the shard is gone for good. */
     private fun corruptDestroyShard992(aff: Shards925.Affinity) {
         if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
         shardCounts925[aff.name] = shardCount925(aff.name) - 1
@@ -31687,7 +31688,7 @@ class GameView(context: Context) : View(context) {
             Shards925.STRIP_COST + " coins and destroys the shard. Coins: " + coins,
             RuneViewRules.metaPx(u), RUNE_GREY, false, 10f * u))
         lines.add(RdLine("☠ Corruption " + corruption992 + "/100 (" + Corruption992.stageName(corruption992) +
-            "): gathering shards raises it and weakens you, infusing may nudge it. Destroying this shard sheds 5. See MENU > CORRUPT.",
+            "): gathering shards raises it and weakens you, infusing may nudge it. Destroying this shard sheds 1. See MENU > CORRUPT.",
             RuneViewRules.metaPx(u), Corruption992.color(corruption992), true, 6f * u))
         val btns = ArrayList<MBtn>()
         btns.add(MBtn("INFUSE WEAPON" + (if (w != null) " (" + w.label + ")" else ""), aff.color,
@@ -31701,8 +31702,8 @@ class GameView(context: Context) : View(context) {
         val sellPrice939 = if (aff.name == "Unbound") 250 else 100   // v9.39
         btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
             armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
-        btns.add(MBtn("DESTROY 1 SHARD (-5 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
-            armLabel = "DESTROY? SHARD GONE, -5 CORRUPTION", enabled = count > 0) { corruptDestroyShard992(aff) })   // v9.92
+        btns.add(MBtn("DESTROY 1 SHARD (-1 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
+            armLabel = "DESTROY? SHARD GONE, -1 CORRUPTION", enabled = count > 0) { corruptDestroyShard992(aff) })   // v9.92
         return MCard(aff.name + " Shard", "SHARD INFUSION", aff.color, lines, btns)
     }
 
@@ -40122,7 +40123,7 @@ class GameView(context: Context) : View(context) {
     private fun stat853Effect(i: Int): String {
         val sv = statValue(i)
         val m = statModF(sv)
-        val inv = (effStat992(sv) - STAT_BASE).coerceAtLeast(0f)   // v10.04: after Corruption's -1%/point
+        val inv = (effStat992(sv) - STAT_BASE).coerceAtLeast(0f)   // v10.04/v10.09: after Corruption weakness (-0.1%/point, -10% max)
         return when (i) {
             0 -> "Melee dmg & saves " + signedHalf(m) + " \u00b7 Power +" + fmtPool(inv / 3f) + " \u00b7 +" + fmtPool(0.05f * inv) + " Power regen/s"
             1 -> "AC " + signedHalf(m) + " (less in heavy) \u00b7 dodge +" + fmtPool(min(8f, 0.4f * inv)) + "% \u00b7 Power +" + fmtPool(inv / 3f)
