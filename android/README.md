@@ -2232,3 +2232,34 @@ potions, Lantern Draughts from floor 3 (two from floor 7),
 the forced gear drops as before, and a restorative light
 that returns a quarter of your HP and Magic. Each player
 still loots their own chest.
+
+## v10.11 — Dungeon theme tiles
+
+Dungeons now wear the tiles of the map you entered from.
+Every entry map has its own dungeon theme — palette and a
+motif stamped into the floor slabs: Crypt Tiles with
+bone-white crosses under the Graveyard, Rootwood root veins
+in the Dark Forest, Obsidian and Magma lava cracks in the
+Ashen Wastes and Ember Depths, Glacier and Rime Crypt ice
+cracks in the Frozen Hollow and Frost King's Tomb, Drowned
+Mosaic pools in the Sunken Ruins, Manor checker marble with
+gold diamonds, Shardfall and Crystal shard inlay on the
+Scar and in the Crystal Caverns, riveted Star-Iron Plates
+under the Hull, Mire pools and reeds in the Blood Mire, and
+Sky Marble with gold trim in the Sky Ruins. Walls, brick
+courses, lit faces, grout, room-border inlay, corridor
+runner dots, torches, crystals and rubble all follow the
+theme, and the boss room is tinted red over it.
+
+The tier deepens the theme: higher tiers darken the stone,
+brighten the accent trim, stamp the motif into more slabs,
+and from Tier V the inlay turns gilded gold. The HUD pill
+names the theme, and the dungeon tab tells you which tiles
+the map you are standing on will give you.
+Walls and paths got the same treatment: lit wall faces
+with brick joints and inlay studs, darker side faces with
+accent edges, corner pillars with pulsing cores where faces
+meet, and corridors laid with a runner carpet that follows
+the passage direction — inlay borders, stepping-stone
+medallions with glowing centres, and a soft accent glow
+where path meets wall.

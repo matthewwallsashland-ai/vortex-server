@@ -14165,24 +14165,128 @@ class GameView(context: Context) : View(context) {
         return (h xor (h shr 16)) and 0x7FFFFFFF
     }
 
-    /** v10.10: dungeon accent/flame colours themed on the entry map. */
-    private fun dungAccent1010(): Int = when (dungReturnMap1008) {
-        ArenaMap.DARK_FOREST -> Color.rgb(0x5A, 0xE8, 0x8A)
-        ArenaMap.ASHEN_WASTES, ArenaMap.EMBER_DEPTHS -> Color.rgb(0xFF, 0x7A, 0x3C)
-        ArenaMap.FROZEN_HOLLOW, ArenaMap.FROST_KINGS_TOMB -> Color.rgb(0x7E, 0xD8, 0xFF)
-        ArenaMap.SUNKEN_RUINS -> Color.rgb(0x3C, 0xE0, 0xC8)
-        ArenaMap.HAUNTED_MANOR -> Color.rgb(0xFF, 0xC8, 0x6A)
-        ArenaMap.THE_SCAR, ArenaMap.CRYSTAL_CAVERNS -> Color.rgb(0xC0, 0x7B, 0xFF)
-        ArenaMap.BLOOD_MIRE -> Color.rgb(0xFF, 0x4A, 0x5A)
-        ArenaMap.SKY_RUINS -> Color.rgb(0x9A, 0xC8, 0xFF)
-        else -> Color.rgb(0xC0, 0x7B, 0xFF)
+    /** v10.11: dungeon theme (tiles/palette/motif) from the entry map. */
+    private fun dungTheme1011() = DungeonThemes1011.forMap(dungReturnMap1008)
+    private fun dungAccent1010(): Int = dungTheme1011().accent
+    /** v10.11: shade a colour by a factor (tier deepening). */
+    private fun dungShade1011(col: Int, f: Float): Int = Color.rgb(
+        (Color.red(col) * f).toInt().coerceIn(0, 255),
+        (Color.green(col) * f).toInt().coerceIn(0, 255),
+        (Color.blue(col) * f).toInt().coerceIn(0, 255))
+    private fun dungAlpha1011(col: Int, a: Int): Int =
+        Color.argb(a.coerceIn(0, 255), Color.red(col), Color.green(col), Color.blue(col))
+
+    /** v10.11: stamp the theme motif into one floor slab. */
+    private fun drawDungMotif1011(canvas: Canvas, theme: DungeonThemes1011.Theme, x: Float, y: Float, hash: Int) {
+        val cx = x + TILE / 2f; val cy = y + TILE / 2f
+        when (theme.motif) {
+            DungeonThemes1011.MOTIF_BONE -> {
+                paint.color = dungAlpha1011(theme.accent2, 150)
+                canvasMotifRect(canvas, cx - 2f, cy - 13f, cx + 2f, cy + 13f)
+                canvasMotifRect(canvas, cx - 9f, cy - 6f, cx + 9f, cy - 2f)
+                paint.color = dungAlpha1011(theme.accent, 70)
+                canvas.drawCircle(x + 12f + hash % 36, y + 44f, 5f, paint)
+            }
+            DungeonThemes1011.MOTIF_ROOT -> {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
+                paint.color = dungAlpha1011(Color.rgb(0x2A, 0x1E, 0x12), 170)
+                canvas.drawLine(x + 6f, y + TILE - 8f, cx, cy, paint)
+                canvas.drawLine(cx, cy, x + TILE - 10f, y + 12f, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = dungAlpha1011(theme.accent2, 190)
+                canvas.drawCircle(cx + 12f, cy - 10f, 3.4f, paint)
+                canvas.drawCircle(cx - 14f, cy + 12f, 2.6f, paint)
+            }
+            DungeonThemes1011.MOTIF_LAVA -> {
+                val pulse = 0.75f + 0.25f * sin(time * 3f + hash % 6)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.4f
+                paint.color = dungAlpha1011(theme.accent, (190 * pulse).toInt())
+                canvas.drawLine(x + 8f, cy + 10f, cx - 6f, cy - 4f, paint)
+                canvas.drawLine(cx - 6f, cy - 4f, cx + 10f, cy + 6f, paint)
+                canvas.drawLine(cx + 10f, cy + 6f, x + TILE - 8f, cy - 8f, paint)
+                paint.strokeWidth = 1.6f
+                paint.color = dungAlpha1011(theme.accent2, (220 * pulse).toInt())
+                canvas.drawLine(x + 8f, cy + 10f, cx - 6f, cy - 4f, paint)
+                canvas.drawLine(cx + 10f, cy + 6f, x + TILE - 8f, cy - 8f, paint)
+                paint.style = Paint.Style.FILL
+            }
+            DungeonThemes1011.MOTIF_ICE -> {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.8f
+                paint.color = dungAlpha1011(theme.accent2, 170)
+                canvas.drawLine(cx, cy, cx - 16f, cy - 14f, paint)
+                canvas.drawLine(cx, cy, cx + 18f, cy - 8f, paint)
+                canvas.drawLine(cx, cy, cx + 4f, cy + 18f, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = dungAlpha1011(theme.accent2, 60)
+                canvas.drawOval(RectF(x + 8f, y + 6f, x + 34f, y + 18f), paint)
+            }
+            DungeonThemes1011.MOTIF_MOSAIC -> {
+                paint.color = dungAlpha1011(theme.accent, 90)
+                canvas.drawOval(RectF(x + 10f, y + 14f, x + TILE - 10f, y + TILE - 14f), paint)
+                paint.color = dungAlpha1011(theme.accent2, 150)
+                canvas.drawCircle(cx - 10f, cy - 4f, 3f, paint)
+                canvas.drawCircle(cx + 12f, cy + 8f, 2.4f, paint)
+                paint.color = dungAlpha1011(theme.inlay, 170)
+                canvas.drawCircle(cx + 4f, cy - 12f, 2.6f, paint)
+            }
+            DungeonThemes1011.MOTIF_CHECKER -> {
+                paint.color = dungAlpha1011(theme.inlay, 200)
+                val path = Path()
+                path.moveTo(cx, cy - 12f); path.lineTo(cx + 9f, cy); path.lineTo(cx, cy + 12f); path.lineTo(cx - 9f, cy); path.close()
+                canvas.drawPath(path, paint)
+                paint.color = dungAlpha1011(theme.accent2, 120)
+                canvas.drawCircle(cx, cy, 3f, paint)
+            }
+            DungeonThemes1011.MOTIF_SHARD -> {
+                val pulse = 0.8f + 0.2f * sin(time * 2.4f + hash % 6)
+                paint.color = dungAlpha1011(theme.accent, (170 * pulse).toInt())
+                val path = Path()
+                path.moveTo(cx, cy - 16f); path.lineTo(cx + 7f, cy + 10f); path.lineTo(cx - 7f, cy + 10f); path.close()
+                canvas.drawPath(path, paint)
+                paint.color = dungAlpha1011(theme.accent2, 200)
+                canvas.drawLine(cx, cy - 14f, cx - 3f, cy + 8f, paint)
+            }
+            DungeonThemes1011.MOTIF_PLATE -> {
+                paint.color = dungAlpha1011(theme.inlay, 190)
+                for ((rx, ry) in listOf(10f to 10f, TILE - 10f to 10f, 10f to TILE - 10f, TILE - 10f to TILE - 10f))
+                    canvas.drawCircle(x + rx, y + ry, 3.2f, paint)
+                paint.color = dungAlpha1011(theme.accent2, 70)
+                canvasMotifRect(canvas, x + 6f, cy - 2f, x + TILE - 6f, cy + 2f)
+            }
+            DungeonThemes1011.MOTIF_MIRE -> {
+                paint.color = dungAlpha1011(theme.inlay, 110)
+                canvas.drawOval(RectF(x + 8f, y + 16f, x + TILE - 8f, y + TILE - 12f), paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.4f
+                paint.color = dungAlpha1011(theme.accent2, 180)
+                canvas.drawLine(cx - 12f, y + TILE - 8f, cx - 16f, y + 18f, paint)
+                canvas.drawLine(cx + 14f, y + TILE - 8f, cx + 18f, y + 22f, paint)
+                paint.style = Paint.Style.FILL
+            }
+            else -> { // MARBLE
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.2f
+                paint.color = dungAlpha1011(theme.inlay, 190)
+                canvas.drawRect(RectF(x + 10f, y + 10f, x + TILE - 10f, y + TILE - 10f), paint)
+                paint.style = Paint.Style.FILL
+                paint.color = dungAlpha1011(theme.accent2, 55)
+                canvas.drawOval(RectF(x + 6f, y + 34f, x + 40f, y + 50f), paint)
+            }
+        }
+    }
+    private fun canvasMotifRect(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
+        canvas.drawRect(l, t, r, b, paint)
     }
 
-    /** v10.10 dungeon graphics: dressed stone floors, brick rock with lit
-     *  faces, torches, crystals, rubble, ritual circles in the boss room. */
+    /** v10.11 themed dungeon tiles: palette + motif from the entry map,
+     *  deepened by tier; torches, crystals, rubble, ritual circles. */
     private fun drawDungFloor1008(canvas: Canvas, w: Float, h: Float) {
         val layout = dungLayout1008
-        val accent = dungAccent1010()
+        val theme = dungTheme1011()
+        val accent = theme.accent
+        val stone = DungeonThemes1011.tierStone(dungTier1008)
+        val trimA = DungeonThemes1011.tierTrimAlpha(dungTier1008)
+        val motifEvery = DungeonThemes1011.tierMotifEvery(dungTier1008)
+        val gilded = DungeonThemes1011.tierGilded(dungTier1008)
+        val inlayCol = if (gilded) Color.rgb(0xFF, 0xD8, 0x6A) else theme.inlay
         val tx0 = max(0, ((camX - w / 2f) / TILE).toInt() - 1)
         val tx1 = min(MAP_W - 1, ((camX + w / 2f) / TILE).toInt() + 1)
         val ty0 = max(0, ((camY - h / 2f) / TILE).toInt() - 1)
@@ -14192,60 +14296,158 @@ class GameView(context: Context) : View(context) {
             val x = tx * TILE; val y = ty * TILE
             val hash = dungHash1010(tx, ty, 7)
             if (solid[ty][tx]) {
-                // Deep rock with brick courses where it nears open floor.
-                paint.color = Color.rgb(0x0B, 0x09, 0x14)
+                paint.color = dungShade1011(theme.wall, stone)
                 canvas.drawRect(x, y, x + TILE, y + TILE, paint)
                 val nearOpen = (ty + 1 < MAP_H && !solid[ty + 1][tx]) ||
                     (ty > 0 && !solid[ty - 1][tx]) || (tx + 1 < MAP_W && !solid[ty][tx + 1]) ||
                     (tx > 0 && !solid[ty][tx - 1])
                 if (nearOpen) {
-                    paint.color = Color.rgb(0x16, 0x12, 0x24)
+                    paint.color = dungShade1011(theme.wallNear, stone)
                     canvas.drawRect(x, y, x + TILE, y + TILE, paint)
-                    paint.color = Color.argb(90, 0x3A, 0x30, 0x52)
+                    paint.color = dungAlpha1011(theme.brick, 110)
                     val off = if (ty % 2 == 0) 0f else TILE / 2f
                     canvas.drawRect(x, y + TILE / 2f - 1f, x + TILE, y + TILE / 2f + 1f, paint)
                     canvas.drawRect(x + off - 1f, y, x + off + 1f, y + TILE / 2f, paint)
                     canvas.drawRect(x + ((off + TILE / 2f) % TILE) - 1f, y + TILE / 2f, x + ((off + TILE / 2f) % TILE) + 1f, y + TILE, paint)
                     if (hash % 9 == 0) {
-                        paint.color = Color.argb(70, Color.red(accent), Color.green(accent), Color.blue(accent))
+                        paint.color = dungAlpha1011(accent, 80)
                         canvas.drawCircle(x + 12f + hash % 36, y + 12f + (hash / 7) % 36, 2.4f, paint)
                     }
                 }
-                // Lit wall face where rock meets open floor below.
-                if (ty + 1 < MAP_H && !solid[ty + 1][tx]) {
-                    paint.color = Color.rgb(0x2A, 0x22, 0x40)
-                    canvas.drawRect(x, y + TILE - 18f, x + TILE, y + TILE, paint)
-                    paint.color = Color.rgb(0x45, 0x3A, 0x60)
-                    canvas.drawRect(x, y + TILE - 18f, x + TILE, y + TILE - 12f, paint)
-                    paint.color = Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent))
+                // v10.11 walls: lit face below, side faces, corner pillars.
+                val openBelow = ty + 1 < MAP_H && !solid[ty + 1][tx]
+                val openLeft = tx > 0 && !solid[ty][tx - 1]
+                val openRight = tx + 1 < MAP_W && !solid[ty][tx + 1]
+                val openAbove = ty > 0 && !solid[ty - 1][tx]
+                if (openBelow) {
+                    paint.color = dungShade1011(theme.face, stone)
+                    canvas.drawRect(x, y + TILE - 20f, x + TILE, y + TILE, paint)
+                    paint.color = dungShade1011(theme.faceTop, stone)
+                    canvas.drawRect(x, y + TILE - 20f, x + TILE, y + TILE - 13f, paint)
+                    // Brick joints + theme studs on the face.
+                    paint.color = dungAlpha1011(theme.grout, 150)
+                    val foff = if (tx % 2 == 0) TILE / 3f else 2f * TILE / 3f
+                    canvas.drawRect(x + foff - 1f, y + TILE - 13f, x + foff + 1f, y + TILE - 3f, paint)
+                    if (hash % 4 == 0) {
+                        paint.color = dungAlpha1011(inlayCol, trimA)
+                        canvas.drawCircle(x + TILE / 2f, y + TILE - 8f, 2.6f, paint)
+                    }
+                    paint.color = dungAlpha1011(accent, trimA)
                     canvas.drawRect(x, y + TILE - 3f, x + TILE, y + TILE, paint)
                 }
-            } else {
-                val inRoom = layout?.rooms?.any { tx >= it.x && tx < it.x + it.w && ty >= it.y && ty < it.y + it.h } == true
-                paint.color = when {
-                    !inRoom -> if ((tx + ty) % 2 == 0) Color.rgb(0x1A, 0x16, 0x28) else Color.rgb(0x16, 0x12, 0x22)
-                    (tx + ty) % 2 == 0 -> Color.rgb(0x2B, 0x24, 0x3E)
-                    else -> Color.rgb(0x23, 0x1D, 0x34)
+                if (openLeft) {
+                    paint.color = dungShade1011(theme.face, stone * 0.82f)
+                    canvas.drawRect(x, y, x + 10f, y + TILE, paint)
+                    paint.color = dungAlpha1011(accent, trimA * 2 / 3)
+                    canvas.drawRect(x, y, x + 3f, y + TILE, paint)
                 }
+                if (openRight) {
+                    paint.color = dungShade1011(theme.face, stone * 0.9f)
+                    canvas.drawRect(x + TILE - 10f, y, x + TILE, y + TILE, paint)
+                    paint.color = dungAlpha1011(accent, trimA * 2 / 3)
+                    canvas.drawRect(x + TILE - 3f, y, x + TILE, y + TILE, paint)
+                }
+                if (openAbove) {
+                    paint.color = dungAlpha1011(theme.grout, 170)
+                    canvas.drawRect(x, y, x + TILE, y + 5f, paint)
+                }
+                // Corner pillar where two faces meet: cap + glowing core.
+                if ((openBelow && (openLeft || openRight)) || (openAbove && (openLeft || openRight))) {
+                    val px = if (openLeft) x + 8f else x + TILE - 8f
+                    val py = if (openBelow) y + TILE - 10f else y + 10f
+                    paint.color = dungShade1011(theme.faceTop, stone)
+                    canvas.drawCircle(px, py, 8f, paint)
+                    paint.color = dungAlpha1011(inlayCol, 220)
+                    canvas.drawCircle(px, py, 4.6f, paint)
+                    val ppulse = 0.8f + 0.2f * sin(time * 2.8f + hash % 6)
+                    paint.color = dungAlpha1011(accent, (200 * ppulse).toInt())
+                    canvas.drawCircle(px, py, 2.4f, paint)
+                }
+            } else {
+                val room = layout?.rooms?.firstOrNull { tx >= it.x && tx < it.x + it.w && ty >= it.y && ty < it.y + it.h }
+                val inRoom = room != null
+                val isBossRoom = room != null && layout != null && room === layout.bossRoom
+                val isEntranceRoom = room != null && layout != null && room === layout.entrance
+                paint.color = dungShade1011(when {
+                    !inRoom -> if ((tx + ty) % 2 == 0) theme.corrA else theme.corrB
+                    (tx + ty) % 2 == 0 -> theme.floorA
+                    else -> theme.floorB
+                }, stone)
                 canvas.drawRect(x, y, x + TILE, y + TILE, paint)
-                // Stone slab grout + worn speckles.
-                paint.color = Color.argb(80, 0x0E, 0x0B, 0x18)
+                if (isBossRoom) {
+                    paint.color = dungAlpha1011(Color.rgb(0xFF, 0x2A, 0x4A), 26)
+                    canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                } else if (isEntranceRoom) {
+                    paint.color = dungAlpha1011(Color.rgb(0x3C, 0xE0, 0xC8), 18)
+                    canvas.drawRect(x, y, x + TILE, y + TILE, paint)
+                }
+                // Grout + top sheen.
+                paint.color = dungAlpha1011(theme.grout, 130)
                 canvas.drawRect(x, y, x + TILE, y + 2f, paint)
                 canvas.drawRect(x, y, x + 2f, y + TILE, paint)
-                paint.color = Color.argb(46, 0xC8, 0xB8, 0xFF)
+                paint.color = dungAlpha1011(theme.accent2, 34)
                 canvas.drawRect(x + 3f, y + 3f, x + TILE - 3f, y + 5f, paint)
+                // Room border inlay: edge tiles get a themed trim line.
+                if (room != null && (tx == room.x || tx == room.x + room.w - 1 || ty == room.y || ty == room.y + room.h - 1)) {
+                    paint.color = dungAlpha1011(inlayCol, trimA)
+                    if (ty == room.y) canvas.drawRect(x, y + 3f, x + TILE, y + 6f, paint)
+                    if (ty == room.y + room.h - 1) canvas.drawRect(x, y + TILE - 6f, x + TILE, y + TILE - 3f, paint)
+                    if (tx == room.x) canvas.drawRect(x + 3f, y, x + 6f, y + TILE, paint)
+                    if (tx == room.x + room.w - 1) canvas.drawRect(x + TILE - 6f, y, x + TILE - 3f, y + TILE, paint)
+                }
+                // v10.11 paths: runner carpet with inlay borders where the
+                // corridor runs, stepping-stone medallions, edge glow.
+                if (!inRoom) {
+                    val openN = ty > 0 && !solid[ty - 1][tx]
+                    val openS = ty + 1 < MAP_H && !solid[ty + 1][tx]
+                    val openW = tx > 0 && !solid[ty][tx - 1]
+                    val openE = tx + 1 < MAP_W && !solid[ty][tx + 1]
+                    // Carpet body follows the corridor direction.
+                    paint.color = dungAlpha1011(theme.inlay, 30)
+                    if (openN || openS) canvas.drawRect(x + 14f, y, x + TILE - 14f, y + TILE, paint)
+                    if (openW || openE) canvas.drawRect(x, y + 14f, x + TILE, y + TILE - 14f, paint)
+                    // Inlay border lines along the carpet edges.
+                    paint.color = dungAlpha1011(inlayCol, trimA * 3 / 4)
+                    if (openN || openS) {
+                        if (!openW) canvas.drawRect(x + 14f, y, x + 17f, y + TILE, paint)
+                        if (!openE) canvas.drawRect(x + TILE - 17f, y, x + TILE - 14f, y + TILE, paint)
+                    }
+                    if (openW || openE) {
+                        if (!openN) canvas.drawRect(x, y + 14f, x + TILE, y + 17f, paint)
+                        if (!openS) canvas.drawRect(x, y + TILE - 17f, x + TILE, y + TILE - 14f, paint)
+                    }
+                    // Stepping-stone medallion every few tiles.
+                    if (hash % 4 == 0) {
+                        paint.color = dungShade1011(theme.faceTop, stone)
+                        canvas.drawCircle(x + TILE / 2f, y + TILE / 2f, 11f, paint)
+                        paint.color = dungAlpha1011(inlayCol, trimA)
+                        canvas.drawCircle(x + TILE / 2f, y + TILE / 2f, 7f, paint)
+                        paint.color = dungAlpha1011(accent, 210)
+                        canvas.drawCircle(x + TILE / 2f, y + TILE / 2f, 3.2f, paint)
+                    } else if (hash % 3 == 0) {
+                        paint.color = dungAlpha1011(inlayCol, 60)
+                        canvas.drawCircle(x + TILE / 2f, y + TILE / 2f, 4f, paint)
+                    }
+                    // Soft glow where path meets wall.
+                    if (!openN) { paint.color = dungAlpha1011(accent, 36); canvas.drawRect(x, y, x + TILE, y + 8f, paint) }
+                    if (!openS) { paint.color = dungAlpha1011(accent, 36); canvas.drawRect(x, y + TILE - 8f, x + TILE, y + TILE, paint) }
+                    if (!openW) { paint.color = dungAlpha1011(accent, 36); canvas.drawRect(x, y, x + 8f, y + TILE, paint) }
+                    if (!openE) { paint.color = dungAlpha1011(accent, 36); canvas.drawRect(x + TILE - 8f, y, x + TILE, y + TILE, paint) }
+                }
                 if (hash % 5 == 0) {
-                    paint.color = Color.argb(60, 0x00, 0x00, 0x00)
+                    paint.color = Color.argb(55, 0, 0, 0)
                     canvas.drawCircle(x + 10f + hash % 40, y + 12f + (hash / 11) % 36, 3f + hash % 4, paint)
                 }
+                // Themed motif stamped into the slab (denser on high tiers).
+                if (inRoom && hash % motifEvery == 0) drawDungMotif1011(canvas, theme, x, y, hash)
+                else if (!inRoom && hash % (motifEvery * 2) == 0) drawDungMotif1011(canvas, theme, x, y, hash)
                 if (hash % 13 == 0) {
-                    paint.color = Color.argb(85, Color.red(accent), Color.green(accent), Color.blue(accent))
+                    paint.color = dungAlpha1011(accent, 95)
                     canvas.drawCircle(x + 14f + hash % 32, y + 14f + (hash / 13) % 32, 2f, paint)
                 }
-                // Occasional cracked slab.
                 if (hash % 17 == 0) {
                     paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.6f
-                    paint.color = Color.argb(120, 0x0A, 0x08, 0x12)
+                    paint.color = dungAlpha1011(theme.grout, 150)
                     val cx0 = x + 12f + hash % 20; val cy0 = y + 10f + (hash / 17) % 18
                     canvas.drawLine(cx0, cy0, cx0 + 14f, cy0 + 10f, paint)
                     canvas.drawLine(cx0 + 14f, cy0 + 10f, cx0 + 22f, cy0 + 8f, paint)
@@ -14287,13 +14489,13 @@ class GameView(context: Context) : View(context) {
                 if (ctx !in 0 until MAP_W || cty !in 0 until MAP_H || solid[cty][ctx]) continue
                 val px = (ctx + 0.5f) * TILE; val py = (cty + 0.5f) * TILE
                 val flick = 0.82f + 0.18f * sin(time * 11f + ctx * 1.7f + cty * 2.3f)
-                paint.color = Color.argb((42 * flick).toInt(), 0xFF, 0x9A, 0x3C)
+                paint.color = dungAlpha1011(theme.torch, (42 * flick).toInt())
                 canvas.drawCircle(px, py - 14f, 74f * flick, paint)
-                paint.color = Color.argb((60 * flick).toInt(), 0xFF, 0xB8, 0x50)
+                paint.color = dungAlpha1011(theme.torch, (60 * flick).toInt())
                 canvas.drawCircle(px, py - 14f, 40f * flick, paint)
                 paint.color = Color.rgb(0x2A, 0x20, 0x18)
                 canvas.drawRect(px - 3f, py - 6f, px + 3f, py + 16f, paint)
-                paint.color = Color.rgb(0xFF, 0x7A, 0x2A)
+                paint.color = theme.torch
                 canvas.drawCircle(px, py - 14f, 9f * flick, paint)
                 paint.color = Color.rgb(0xFF, 0xC8, 0x50)
                 canvas.drawCircle(px, py - 17f, 5.5f * flick, paint)
@@ -14307,9 +14509,9 @@ class GameView(context: Context) : View(context) {
                 val py = (r.y + 1.5f + ((hash / 19) % max(1, r.h - 3))) * TILE
                 if (abs(px - rcx) < 120f && abs(py - rcy) < 120f) continue
                 if (k == 2) {
-                    paint.color = Color.argb(150, 0x3A, 0x32, 0x4E)
+                    paint.color = dungAlpha1011(theme.face, 150)
                     canvas.drawOval(RectF(px - 20f, py - 7f, px + 20f, py + 8f), paint)
-                    paint.color = Color.argb(170, 0x54, 0x48, 0x6E)
+                    paint.color = dungAlpha1011(theme.faceTop, 170)
                     canvas.drawCircle(px - 8f, py - 4f, 6f, paint)
                     canvas.drawCircle(px + 7f, py - 2f, 4.5f, paint)
                 } else {
@@ -14485,7 +14687,7 @@ class GameView(context: Context) : View(context) {
     private fun drawDungHud1008(canvas: Canvas, w: Float) {
         if (!dungActive1008 || state != GameState.ARENA) return
         val lv = Dungeons1008.floorLevel(dungBaseLv1008, dungFloor1008)
-        val txt = "🕳 " + Dungeons1008.name(dungSeed1008) + " · Floor " + dungFloor1008 +
+        val txt = "🕳 " + Dungeons1008.name(dungSeed1008) + " · " + dungTheme1011().name + " · Floor " + dungFloor1008 +
             " · Lv" + lv + if (dungCleared1008) " · CLEARED — chest + stairs in the boss room"
             else " · " + dungLeft1008 + " left (boss included)"
         paint.style = Paint.Style.FILL
@@ -14518,7 +14720,7 @@ class GameView(context: Context) : View(context) {
         val suggested = Dungeons1008.suggestedTier(level)
         ui998Header(canvas, "🕳 DUNGEONS",
             if (dungNote1008.isNotEmpty()) dungNote1008
-            else "Rooms, monsters and a boss scaled to the tier — deeper floors hit harder and pay better",
+            else "Themed on the map you enter from (" + DungeonThemes1011.forMap(currentMap).name + ") — deeper floors hit harder and pay better",
             Color.rgb(0xC0, 0x7B, 0xFF), "🕳")
         val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
         menuTabTextPaint.textAlign = Paint.Align.CENTER
