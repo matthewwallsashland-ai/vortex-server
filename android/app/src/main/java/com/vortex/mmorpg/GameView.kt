@@ -13876,6 +13876,32 @@ class GameView(context: Context) : View(context) {
         return (r.cx + 0.5f) * TILE to (r.cy + 0.5f) * TILE
     }
 
+    /** v10.13: centre of a chest/stairs corner footprint. */
+    private fun dungSpotXY1013(spot: Dungeons1008.Spot): Pair<Float, Float> =
+        spot.cxTiles * TILE to spot.cyTiles * TILE
+
+    /** v10.13: distance from the hero to a solid footprint's edge
+     *  (the body stops HERO_R short of it, so touching reads ~26). */
+    private fun dungSpotDist1013(spot: Dungeons1008.Spot): Float {
+        val nx = hx.coerceIn(spot.tx * TILE, (spot.tx + spot.w) * TILE)
+        val ny = hz.coerceIn(spot.ty * TILE, (spot.ty + spot.h) * TILE)
+        return sqrt(dist2(hx, hz, nx, ny))
+    }
+
+    /** v10.13: where the [index]-th piece of chest loot lands —
+     *  spilled on the open floor in front of the chest, spread in
+     *  rows across its front, never in a wall or under the chest. */
+    private fun dungSpillXY1013(spot: Dungeons1008.Spot, index: Int): Pair<Float, Float> {
+        val (cx, _) = dungSpotXY1013(spot)
+        val col = index % 5
+        val row = (index / 5) % 3
+        val x = cx + (col - 2) * 36f + (Random.nextFloat() - 0.5f) * 14f
+        val dist = 46f + row * 38f + (Random.nextFloat() - 0.5f) * 12f
+        val y = spot.frontRowTiles * TILE + spot.frontDirY * dist
+        if (solidAt(x, y)) return cx to (spot.frontRowTiles * TILE + spot.frontDirY * 55f)
+        return x to y
+    }
+
     /** v10.10: actually leave (after a confirm). Guests ask the host. */
     private fun dungLeave1010() {
         dungExitArm1010 = false; dungExitAway1010 = false; dungExitArmT1010 = 0f
@@ -13945,6 +13971,12 @@ class GameView(context: Context) : View(context) {
             cobbleWall[ty][tx] = false
             noFoliage[ty][tx] = false
         }
+        // v10.13: chest + both stairs are solid — their corner
+        // footprints block movement, pathing and shots like walls.
+        for (spot in layout.spots)
+            for (ty in spot.ty until spot.ty + spot.h)
+                for (tx in spot.tx until spot.tx + spot.w)
+                    scBlock[ty][tx] = true
         sparseProps964 = emptyList(); propFootprints982 = emptyList()
         bolts.clear(); fireballs.clear(); fxShots.clear(); kitShots.clear(); gunBullets.clear(); corpses.clear()
         clearMonstersForPvp()
@@ -14013,7 +14045,7 @@ class GameView(context: Context) : View(context) {
                 dungCleared1008 = true
                 if (netOnline() && remotes.isNotEmpty())
                     gmSend(JSONObject().put("op", "dung_clear").put("floor", dungFloor1008))
-                addChat("Floor " + dungFloor1008 + " cleared! The chest and the stairs down wait in the boss room.",
+                addChat("Floor " + dungFloor1008 + " cleared! The chest and the stairs down wait in the boss-room corners.",
                     Color.rgb(0xFF, 0xD7, 0x6A))
                 floatTexts.add(FloatText(hx, hz - 90f, "FLOOR CLEARED!", 2.4f, Color.rgb(0xFF, 0xD7, 0x6A), true))
                 sound.play("levelup", 0.9f)
@@ -14029,33 +14061,35 @@ class GameView(context: Context) : View(context) {
         if (dungExitArmT1010 > 0f) { dungExitArmT1010 -= dt; if (dungExitArmT1010 <= 0f) dungExitArm1010 = false }
         if (dungNextArmT1010 > 0f) { dungNextArmT1010 -= dt; if (dungNextArmT1010 <= 0f) dungNextArm1010 = false }
         if (state != GameState.ARENA || dead || menuOpen) return
-        val (ex, ey) = dungEntranceXY1008()
-        val (bx, by) = dungBossXY1008()
-        val onExit = dist2(hx, hz, ex + 130f, ey) < 70f * 70f
-        val onNext = dungCleared1008 && dist2(hx, hz, bx + 130f, by) < 75f * 75f
-        if (!onExit && dist2(hx, hz, ex + 130f, ey) > 130f * 130f) dungExitAway1010 = true
-        if (!onNext && dist2(hx, hz, bx + 130f, by) > 140f * 140f) dungNextAway1010 = true
+        val layout = dungLayout1008 ?: return
+        // v10.13: chest/stairs are solid corner footprints, so
+        // interaction is walking up to them, not stepping on them.
+        val onExit = dungSpotDist1013(layout.exitSpot) <= 40f
+        val onNext = dungCleared1008 && dungSpotDist1013(layout.stairsSpot) <= 40f
+        if (!onExit && dungSpotDist1013(layout.exitSpot) > 115f) dungExitAway1010 = true
+        if (!onNext && dungSpotDist1013(layout.stairsSpot) > 115f) dungNextAway1010 = true
         if (dungCd1008 > 0f) return
-        // v10.10: exit stairs beside the entrance — step on to arm,
-        // step off and back on to confirm leaving.
+        // Exit stairs in the entrance corner — walk up to arm,
+        // step back and return to confirm leaving.
         if (onExit) {
             if (dungExitArm1010 && dungExitAway1010) { dungLeave1010(); return }
             if (!dungExitArm1010) {
                 dungExitArm1010 = true; dungExitAway1010 = false; dungExitArmT1010 = 8f
-                floatTexts.add(FloatText(ex + 130f, ey - 110f, "LEAVE? Step off and back on to confirm", 2.4f, Color.rgb(0xFF, 0xC8, 0x6A), true))
+                val (sx, sy) = dungSpotXY1013(layout.exitSpot)
+                floatTexts.add(FloatText(sx, sy - 110f, "LEAVE? Step back and return to confirm", 2.4f, Color.rgb(0xFF, 0xC8, 0x6A), true))
                 sound.play("click")
             }
             dungCd1008 = 0.6f
             return
         }
-        // Chest in the boss room: each player loots their own.
-        if (dungCleared1008 && !dungChestOpened1008 && dist2(hx, hz, bx - 130f, by) < 85f * 85f) {
+        // Chest in the boss-room corner: each player loots their own.
+        if (dungCleared1008 && !dungChestOpened1008 && dungSpotDist1013(layout.chestSpot) <= 48f) {
             dungChestOpened1008 = true
             dungLooted1012.add(dungChestKey1012())   // v10.12: remember before paying out
-            dungOpenChest1008(bx - 130f, by)
+            dungOpenChest1008(layout.chestSpot)
             return
         }
-        // v10.10: stairs down — same step-off-and-back confirm.
+        // Stairs down — same step-back-and-return confirm.
         if (onNext) {
             if (dungNextArm1010 && dungNextAway1010) {
                 dungNextArm1010 = false; dungNextAway1010 = false; dungNextArmT1010 = 0f
@@ -14066,7 +14100,8 @@ class GameView(context: Context) : View(context) {
             }
             if (!dungNextArm1010) {
                 dungNextArm1010 = true; dungNextAway1010 = false; dungNextArmT1010 = 8f
-                floatTexts.add(FloatText(bx + 130f, by - 110f, "DESCEND? Step off and back on to confirm", 2.4f, Color.rgb(0x9A, 0xC8, 0xFF), true))
+                val (sx, sy) = dungSpotXY1013(layout.stairsSpot)
+                floatTexts.add(FloatText(sx, sy - 110f, "DESCEND? Step back and return to confirm", 2.4f, Color.rgb(0x9A, 0xC8, 0xFF), true))
                 sound.play("click")
             }
             dungCd1008 = 0.6f
@@ -14077,7 +14112,9 @@ class GameView(context: Context) : View(context) {
      *  paying coins/XP/shards/Essence/Dust plus guaranteed runes, enchant
      *  scrolls, potions, Lantern Draughts deeper down, forced gear, and a
      *  restorative light. Each player loots their own. */
-    private fun dungOpenChest1008(x: Float, y: Float) {
+    private fun dungOpenChest1008(spot: Dungeons1008.Spot) {
+        val (x, y) = dungSpotXY1013(spot)
+        var spill1013 = 0   // v10.13: loot spills out in front, in rows
         val f = dungFloor1008
         val grade = Dungeons1008.chestGrade(f, dungTier1008)
         val gradeName = CrateRules.name(grade).replace(" Crate", " Chest")
@@ -14102,8 +14139,9 @@ class GameView(context: Context) : View(context) {
             if (rune != null) {
                 // v10.12: private (never shared/raceable) and long-lived,
                 // so a full rune bag cannot make chest runes vanish.
-                groundRunes.add(GroundRune(x + (Random.nextFloat() - 0.5f) * 200f,
-                    y + 50f + (Random.nextFloat() - 0.5f) * 90f,
+                // v10.13: spilled on the floor in front of the chest.
+                val (lx, ly) = dungSpillXY1013(spot, spill1013++)
+                groundRunes.add(GroundRune(lx, ly,
                     RuneRules.GROUND_LIFE * 10f, rune, Random.nextFloat() * 6.28f, priv1012 = true))
                 runesGot++
             }
@@ -14136,7 +14174,8 @@ class GameView(context: Context) : View(context) {
         heroHp = min(maxHp(), heroHp + max(1, maxHp() / 4))
         curMagic = min(magicPool(), curMagic + max(1f, magicPool() / 4f))
         repeat(Dungeons1008.chestGear(f)) {
-            dropGear(x + (Random.nextFloat() - 0.5f) * 190f, y + 40f + (Random.nextFloat() - 0.5f) * 130f,
+            val (lx, ly) = dungSpillXY1013(spot, spill1013++)   // v10.13: in front of the chest
+            dropGear(lx, ly,
                 force = true, bonus = f / 2, baseLv = Dungeons1008.floorLevel(dungBaseLv1008, f),
                 tier = Dungeons1008.chestTier(f), priv1012 = true)   // v10.12: your chest, your gear
         }
@@ -14144,7 +14183,7 @@ class GameView(context: Context) : View(context) {
         addChat("🕳 " + gradeName + " (Floor " + f + "): +" + coinGot + "c, +" +
             Dungeons1008.chestXp(dungBaseLv1008, f) + " XP, " + shardNames.joinToString(", ") +
             " shard(s), +" + Dungeons1008.chestEssence(f) + " Essence, +" + Dungeons1008.chestDust(f) +
-            " Dust, " + runesGot + " rune(s) and gear at your feet, " + scrollsGot + " scroll(s), " +
+            " Dust, " + runesGot + " rune(s) and gear spilled in front of the chest, " + scrollsGot + " scroll(s), " +
             potionsGot + " potion(s)" + (if (draughts > 0) ", " + draughts + " Lantern Draught(s)" else "") +
             ". Its light restores you.",
             CrateRules.color(grade))
@@ -14519,6 +14558,7 @@ class GameView(context: Context) : View(context) {
                 (r.x + 1) to (r.y + r.h - 2), (r.x + r.w - 2) to (r.y + r.h - 2))
             for ((ctx, cty) in corners) {
                 if (ctx !in 0 until MAP_W || cty !in 0 until MAP_H || solid[cty][ctx]) continue
+                if (layout.spots.any { it.contains(ctx, cty) }) continue   // v10.13: no torch under chest/stairs
                 val px = (ctx + 0.5f) * TILE; val py = (cty + 0.5f) * TILE
                 val flick = 0.82f + 0.18f * sin(time * 11f + ctx * 1.7f + cty * 2.3f)
                 paint.color = dungAlpha1011(theme.torch, (42 * flick).toInt())
@@ -14540,6 +14580,8 @@ class GameView(context: Context) : View(context) {
                 val px = (r.x + 1.5f + (hash % max(1, r.w - 3))) * TILE
                 val py = (r.y + 1.5f + ((hash / 19) % max(1, r.h - 3))) * TILE
                 if (abs(px - rcx) < 120f && abs(py - rcy) < 120f) continue
+                if (layout.spots.any { px > it.tx * TILE - 30f && px < (it.tx + it.w) * TILE + 30f &&
+                        py > it.ty * TILE - 30f && py < (it.ty + it.h) * TILE + 30f }) continue   // v10.13
                 if (k == 2) {
                     paint.color = dungAlpha1011(theme.face, 150)
                     canvas.drawOval(RectF(px - 20f, py - 7f, px + 20f, py + 8f), paint)
@@ -14654,18 +14696,20 @@ class GameView(context: Context) : View(context) {
 
     private fun drawDungObjects1008(canvas: Canvas) {
         if (!dungActive1008) return
-        val (ex, ey) = dungEntranceXY1008()
-        val (bx, by) = dungBossXY1008()
+        val layout = dungLayout1008 ?: return
         val pulse = 0.8f + 0.2f * sin(time * 3.5f)
         paint.style = Paint.Style.FILL
         paint.textAlign = Paint.Align.CENTER
-        // v10.10: exit stairs (confirm to leave).
-        drawDungStairs1010(canvas, ex + 130f, ey, up = true, lit = true, armed = dungExitArm1010)
-        drawDungLabel1010(canvas, ex + 130f, ey - 108f,
-            if (dungExitArm1010) "⬆ LEAVE? step off & back" else "⬆ EXIT STAIRS",
+        // v10.13: exit stairs flush in the entrance-room corner,
+        // label on the room side of the footprint.
+        val (ex, ey) = dungSpotXY1013(layout.exitSpot)
+        drawDungStairs1010(canvas, ex, ey, up = true, lit = true, armed = dungExitArm1010)
+        drawDungLabel1010(canvas, ex, ey + layout.exitSpot.frontDirY * 108f,
+            if (dungExitArm1010) "⬆ LEAVE? step back & return" else "⬆ EXIT STAIRS",
             if (dungExitArm1010) Color.rgb(0xFF, 0xC8, 0x6A) else Color.rgb(0x9A, 0xF0, 0xE0))
         // v10.10: graded chest, ornate crate art, opening light.
-        val cx = bx - 130f
+        // v10.13: flush in the boss-room corner, lined up with the stairs.
+        val (cx, by) = dungSpotXY1013(layout.chestSpot)
         val grade = Dungeons1008.chestGrade(dungFloor1008, dungTier1008)
         val gradeCol = CrateRules.color(grade)
         if (dungCleared1008 && !dungChestOpened1008) {
@@ -14697,19 +14741,22 @@ class GameView(context: Context) : View(context) {
             paint.color = Color.rgb(0xF2, 0xC8, 0x4B)
             for (k in 0 until 9) {
                 val hash = dungHash1010(k, dungFloor1008, 53)
-                canvas.drawCircle(cx - 52f + hash % 104, by + 40f + (hash / 7) % 22, 5f, paint)
+                // v10.13: spilled coins on the floor in front of the chest.
+                canvas.drawCircle(cx - 52f + hash % 104,
+                    layout.chestSpot.frontRowTiles * TILE + layout.chestSpot.frontDirY * (66f + (hash / 7) % 26), 5f, paint)
             }
         }
-        drawDungLabel1010(canvas, cx, by - 96f,
+        drawDungLabel1010(canvas, cx, by + layout.chestSpot.frontDirY * 104f,
             if (dungChestOpened1008) "CHEST OPEN"
             else if (dungCleared1008) "✦ " + CrateRules.name(grade).replace(" Crate", " Chest").uppercase()
             else "🔒 " + CrateRules.name(grade).replace(" Crate", " Chest").uppercase(),
             if (dungChestOpened1008) Color.rgb(0xB8, 0xA8, 0x8A) else gradeCol)
-        // Stairs down (confirm to descend).
-        drawDungStairs1010(canvas, bx + 130f, by, up = false, lit = dungCleared1008, armed = dungNextArm1010)
-        drawDungLabel1010(canvas, bx + 130f, by - 108f,
+        // Stairs down (confirm to descend), opposite corner.
+        val (stx, sty) = dungSpotXY1013(layout.stairsSpot)
+        drawDungStairs1010(canvas, stx, sty, up = false, lit = dungCleared1008, armed = dungNextArm1010)
+        drawDungLabel1010(canvas, stx, sty + layout.stairsSpot.frontDirY * 108f,
             if (!dungCleared1008) "🔒 STAIRS DOWN"
-            else if (dungNextArm1010) "▼ DESCEND? step off & back"
+            else if (dungNextArm1010) "▼ DESCEND? step back & return"
             else "▼ FLOOR " + (dungFloor1008 + 1),
             if (dungNextArm1010) Color.rgb(0xFF, 0xC8, 0x6A)
             else if (dungCleared1008) Color.rgb(0xB8, 0xD4, 0xFF) else Color.rgb(0x8A, 0x8A, 0x9A))

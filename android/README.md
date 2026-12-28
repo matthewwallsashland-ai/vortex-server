@@ -2284,3 +2284,26 @@ and runes are now private to the player who opened the
 chest, are never deleted by the ground caps, and last
 ten times longer on the ground so a full bag cannot make
 them disappear.
+
+## v10.13 — Dungeon chest and stairs in the corners
+
+The dungeon chest and stairs no longer sit in the middle of
+their rooms. The exit stairs sit flush in a corner of the
+entrance room, and the chest and stairs down sit in opposite
+corners of the boss room, lined up along the same wall where
+the layout allows (bottom corners first, then the top wall,
+then the sides). Each is a solid 3x2-tile footprint backed
+against both corner walls, so you cannot walk over the chest
+or either set of stairs — they block movement, monster
+pathing and shots like a wall, and monsters never spawn
+inside them. Placement never seals a corridor mouth or
+disconnects the floor, and it is seeded, so every phone in
+the room puts them in the same corners.
+
+Interaction is walking up to them now instead of stepping
+on them: walk up to the exit or down stairs to arm them,
+step back and return to confirm leaving or descending. The
+chest opens when you walk up to it after clearing the
+floor, and its loot — gear and runes — spills out onto the
+open floor in front of the chest in rows, with the spilled
+coins there too, instead of dropping under or behind it.
