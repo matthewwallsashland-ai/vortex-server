@@ -3029,7 +3029,7 @@ class GameView(context: Context) : View(context) {
     }
 
     /** How many potions you can carry in total. */
-    private fun potionCapacity() = 100   // v8.48 (was 6)
+    private fun potionCapacity() = 150   // v10.16 (was 100)
     private fun totalPotions() = potionHeal + potionMight + potionSwift + potionStone + pbNewTotal()   // v8.01: new potions share the bag
     private var ownedWeapons: MutableSet<String> =
         prefs.getString("owned_weapons", null)?.split(",")?.filter { it.isNotEmpty() }?.toMutableSet()
@@ -3104,7 +3104,7 @@ class GameView(context: Context) : View(context) {
     private var corruptHuntT992 = 120f
     private var corruptArm992 = ""
     private var traderArm993 = -1   // v9.93 shard trader: armed offer index
-    // v9.95 vault: 100 stored items (gear/runes/scrolls/shards/potions)
+    // v9.95 vault: 150 stored items (v10.16, was 100) (gear/runes/scrolls/shards/potions)
     private val vault995: MutableList<Vault995.Entry> = Vault995.decode(prefs.getString("vault995", null))
     private var vaultMode995 = 0
     private var vaultFilter995 = 0
@@ -3113,6 +3113,21 @@ class GameView(context: Context) : View(context) {
     private var vaultDownY995 = 0f
     private var vaultLastY995 = 0f
     private var vaultMoved995 = false
+    // v10.16 achievements / guild / gathering / crafting
+    private var legacySub1016 = 0
+    private var achKills1016 = prefs.getInt("ach_kills1016", 0).coerceAtLeast(0)
+    private var achBoss1016 = prefs.getInt("ach_boss1016", 0).coerceAtLeast(0)
+    private var achDung1016 = prefs.getInt("ach_dung1016", 0).coerceAtLeast(0)
+    private var achGather1016 = prefs.getInt("ach_gather1016", 0).coerceAtLeast(0)
+    private var achCraft1016 = prefs.getInt("ach_craft1016", 0).coerceAtLeast(0)
+    private val achClaimed1016: MutableSet<String> = (prefs.getString("ach_claimed1016", "") ?: "").split(",").filter { it.isNotEmpty() }.toMutableSet()
+    private var guild1016 = prefs.getInt("guild1016", -1).coerceIn(-1, 3)
+    private var guildXp1016 = prefs.getInt("guild_xp1016", 0).coerceAtLeast(0)
+    private val res1016 = IntArray(4) { prefs.getInt("res1016_" + it, 0).coerceAtLeast(0) }
+    private val nodeRespawn1016 = HashMap<String, Float>()
+    private val nodePos1016 = HashMap<String, Pair<Float, Float>>()
+    private var legacyNote1016 = ""
+
     private var vaultNote995 = ""
     // v10.00 quests: 3 endless random slots + 3 daily + 2 weekly, always
     // filled and tracked. questActive987 holds the slots in that fixed
@@ -4881,6 +4896,11 @@ class GameView(context: Context) : View(context) {
             .putString("vault995", Vault995.encode(vault995))
             .putInt("dung_best1008", dungBest1008)   // v10.08 deepest dungeon floor
             .putString("dung_looted1012", dungLooted1012.toList().takeLast(200).joinToString(","))   // v10.12 looted dungeon chests
+            .putInt("ach_kills1016", achKills1016).putInt("ach_boss1016", achBoss1016)
+            .putInt("ach_dung1016", achDung1016).putInt("ach_gather1016", achGather1016)
+            .putInt("ach_craft1016", achCraft1016).putString("ach_claimed1016", achClaimed1016.joinToString(","))
+            .putInt("guild1016", guild1016).putInt("guild_xp1016", guildXp1016)
+            .also { ed -> for (i in 0..3) ed.putInt("res1016_" + i, res1016[i]) }
             .putString("gear_levels", gearLevels.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("gear_enchants", gearEnchants.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + "=" + it.value.joinToString("/") })
             .putString("weapon_upgrades", WeaponUpgradeRules.encode(weaponUpgrades))
@@ -8746,6 +8766,7 @@ class GameView(context: Context) : View(context) {
 
     private fun addXp(amount0: Int) {
         var amount = if (pbXpT > 0f) (amount0 * PotionBarRules.xpMult(pbXpTier)).toInt() else amount0   // v8.01 XP potion
+        if (guild1016 == 2 && amount > 0) amount += amount * Legacy1016.guildLevel(guildXp1016) / 100
         if (amount0 > 0 && setT().xpPct > 0f) { val f = amount * setT().xpPct / 100f + setXpFrac; val add = f.toInt(); setXpFrac = f - add; amount += add }   // v8.45 Seeker, fractional carry
         // v7.60: no level cap.
         xp = (xp.toLong() + max(0, amount)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -14118,6 +14139,7 @@ class GameView(context: Context) : View(context) {
         // Chest in the boss-room corner: each player loots their own.
         if (dungCleared1008 && !dungChestOpened1008 && dungSpotDist1013(layout.chestSpot) <= 48f) {
             dungChestOpened1008 = true
+            achDung1016++; guildXp1016 += 15
             dungLooted1012.add(dungChestKey1012())   // v10.12: remember before paying out
             dungOpenChest1008(layout.chestSpot)
             return
@@ -15676,7 +15698,8 @@ class GameView(context: Context) : View(context) {
         if (c.wb978 > 0) return   // world bosses count through the contribution reward instead
         if (gameMode == GameMode.PVM && questExploreMap991 == currentMap.ordinal) questExploreKills991++   // v9.91
         questEvent987(Quests987.Kind.KILL, 1)
-        if (isAnyBoss(c.type.name) || isBoss765(c.type)) questEvent987(Quests987.Kind.BOSS, 1)
+        achKills1016++; guildXp1016 += 1
+        if (isAnyBoss(c.type.name) || isBoss765(c.type)) { questEvent987(Quests987.Kind.BOSS, 1); achBoss1016++; guildXp1016 += 10 }
     }
 
     /** Returns true if any slot progressed (v9.91 explore re-earn gate). */
@@ -16707,8 +16730,233 @@ class GameView(context: Context) : View(context) {
     }
 
 
+    // ==================== v10.16 ACHIEVEMENTS / GUILD / GATHERING / CRAFTING ====================
+    private fun guildLv1016() = if (guild1016 < 0) 0 else Legacy1016.guildLevel(guildXp1016)
+    private fun achMetric1016(m: Int): Int = when (m) {
+        0 -> achKills1016; 1 -> achBoss1016; 2 -> achDung1016; 3 -> achGather1016
+        4 -> achCraft1016; 5 -> level; 6 -> guildLv1016(); 7 -> vault995.size
+        else -> achClaimed1016.size
+    }
+    private fun legacyRows1016(): Int = when (legacySub1016) {
+        0 -> Legacy1016.ACHIEVEMENTS.size; 1 -> Legacy1016.GUILDS.size
+        2 -> 5; else -> Legacy1016.RECIPES.size
+    }
+    private fun legacyContentH1016(): Float = 300f + legacyRows1016() * 96f + 60f
+    private fun legacySubRect1016(i: Int): RectF {
+        val p = statsPanelRect(); val w = (p.width() - 48f - 24f) / 4f
+        return RectF(p.left + 24f + i * (w + 8f), p.top + 208f, p.left + 24f + i * (w + 8f) + w, p.top + 264f)
+    }
+    private fun legacyRowRect1016(i: Int): RectF {
+        val p = statsPanelRect(); val top = p.top + 280f + i * 96f
+        return RectF(p.left + 24f, top, p.right - 24f, top + 86f)
+    }
+    private fun drawLegacyTab1016(canvas: Canvas) {
+        val p = statsPanelRect()
+        val claimable = Legacy1016.ACHIEVEMENTS.count { it.id !in achClaimed1016 && achMetric1016(it.metric) >= it.target }
+        ui998Header(canvas, "LEGACY",
+            (if (guild1016 >= 0) Legacy1016.GUILDS[guild1016].name + " Lv" + guildLv1016() else "No guild yet") +
+                " · " + achClaimed1016.size + "/" + Legacy1016.ACHIEVEMENTS.size + " achievements" +
+                (if (claimable > 0) " · " + claimable + " to claim!" else ""),
+            Color.rgb(0xFF, 0xD7, 0x6A), "🏆")
+        val subs = arrayOf("🏆 ACHIEVE", "🏮 GUILD", "🌿 GATHER", "⚒ CRAFT")
+        for (i in 0..3) {
+            val r = legacySubRect1016(i)
+            MenuUiArt.drawButton(canvas, r, 16f,
+                if (legacySub1016 == i) Color.rgb(0x4A, 0x3A, 0x10) else Color.rgb(0x18, 0x1E, 0x32),
+                MenuUiArt.GOLD_BRIGHT, enabled = true, primary = legacySub1016 == i)
+            menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 22f
+            menuTabTextPaint.color = Color.WHITE
+            canvas.drawText(ellipsize(menuTabTextPaint, subs[i], r.width() - 12f), r.centerX(), r.centerY() + 8f, menuTabTextPaint)
+        }
+        if (legacyNote1016.isNotEmpty()) {
+            menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 21f
+            menuTabTextPaint.color = Color.rgb(0x8A, 0xE0, 0xFF)
+            canvas.drawText(ellipsize(menuTabTextPaint, legacyNote1016, p.width() - 60f), p.centerX(), p.top + 278f, menuTabTextPaint)
+        }
+        when (legacySub1016) {
+            0 -> for (i in Legacy1016.ACHIEVEMENTS.indices) {
+                val a = Legacy1016.ACHIEVEMENTS[i]; val r = legacyRowRect1016(i)
+                val done = achMetric1016(a.metric) >= a.target; val claimed = a.id in achClaimed1016
+                MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = if (claimed) Color.rgb(0x5A, 0xE0, 0x8A) else MenuUiArt.GOLD_BRIGHT, highlighted = done && !claimed)
+                legacyRowText1016(canvas, r, a.glyph + " " + a.title, a.desc,
+                    when { claimed -> "✓ CLAIMED"; done -> "TAP TO CLAIM +" + a.coins + "c" + (if (a.xp > 0) " +" + a.xp + " XP" else "")
+                        else -> min(achMetric1016(a.metric), a.target).toString() + " / " + a.target })
+                ui998Bar(canvas, RectF(r.left + 28f, r.bottom - 16f, r.right - 28f, r.bottom - 8f),
+                    achMetric1016(a.metric).toFloat() / a.target.coerceAtLeast(1), MenuUiArt.GOLD_BRIGHT)
+            }
+            1 -> for (i in Legacy1016.GUILDS.indices) {
+                val g = Legacy1016.GUILDS[i]; val r = legacyRowRect1016(i)
+                MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = g.color, highlighted = guild1016 == i)
+                legacyRowText1016(canvas, r, g.glyph + " " + g.name, g.perk,
+                    if (guild1016 == i) "Lv" + guildLv1016() + " · " + guildXp1016 + " guild XP" else "TAP TO JOIN")
+                if (guild1016 == i) {
+                    val lv = guildLv1016(); val next = Legacy1016.guildXpForNext(lv)
+                    val prev = if (lv <= 1) 0 else (lv - 1) * (lv - 1) * 100
+                    ui998Bar(canvas, RectF(r.left + 28f, r.bottom - 16f, r.right - 28f, r.bottom - 8f),
+                        if (next == 0) 1f else (guildXp1016 - prev).toFloat() / (next - prev).coerceAtLeast(1), g.color)
+                }
+            }
+            2 -> {
+                val info = legacyRowRect1016(0)
+                MenuUiArt.drawRowCard(canvas, info, 18f, accentColor = Color.rgb(0x4A, 0xDE, 0x80), highlighted = false)
+                legacyRowText1016(canvas, info, "🌿 Gathering nodes",
+                    "Walk up to a glowing node in the arena to gather it. Nodes regrow in 45s.", "12 nodes per map")
+                for (i in 0..3) {
+                    val r = legacyRowRect1016(i + 1)
+                    MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = Legacy1016.RES_COLORS[i], highlighted = false)
+                    legacyRowText1016(canvas, r, Legacy1016.RES_GLYPHS[i] + " " + Legacy1016.RES_NAMES[i],
+                        "Used in CRAFT recipes", "×" + res1016[i])
+                }
+            }
+            else -> for (i in Legacy1016.RECIPES.indices) {
+                val rec = Legacy1016.RECIPES[i]; val r = legacyRowRect1016(i)
+                val can = (0..3).all { res1016[it] >= rec.cost[it] }
+                MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = if (can) Color.rgb(0xFF, 0x9A, 0x4A) else Color.rgb(0x55, 0x5A, 0x6A), highlighted = can)
+                val cost = (0..3).filter { rec.cost[it] > 0 }
+                    .joinToString(" + ") { rec.cost[it].toString() + " " + Legacy1016.RES_NAMES[it] + " (" + res1016[it] + ")" }
+                legacyRowText1016(canvas, r, rec.glyph + " " + rec.name, rec.desc, if (can) "TAP TO CRAFT · " + cost else cost)
+            }
+        }
+    }
+    private fun legacyRowText1016(canvas: Canvas, r: RectF, title: String, desc: String, right: String) {
+        shopNamePaint.textAlign = Paint.Align.LEFT; shopNamePaint.color = Color.WHITE
+        canvas.drawText(ellipsize(shopNamePaint, title, r.width() - 56f), r.left + 28f, r.top + 34f, shopNamePaint)
+        shopDescPaint.textAlign = Paint.Align.LEFT; shopDescPaint.color = Color.argb(230, 214, 222, 240)
+        canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 56f), r.left + 28f, r.top + 60f, shopDescPaint)
+        menuTabTextPaint.textAlign = Paint.Align.RIGHT; menuTabTextPaint.textSize = 20f
+        menuTabTextPaint.color = Color.rgb(0xF2, 0xCC, 0x33)
+        canvas.drawText(ellipsize(menuTabTextPaint, right, r.width() - 56f), r.right - 28f, r.top + 34f, menuTabTextPaint)
+        menuTabTextPaint.textAlign = Paint.Align.CENTER
+    }
+    private fun legacyTap1016(x: Float, y: Float) {
+        for (i in 0..3) if (legacySubRect1016(i).contains(x, y)) {
+            if (legacySub1016 != i) { legacySub1016 = i; menuScroll1015 = 0f; sound.play("click") }
+            return
+        }
+        val row = ((y - (statsPanelRect().top + 280f)) / 96f).toInt()
+        if (row < 0 || row >= legacyRows1016() || !legacyRowRect1016(row).contains(x, y)) return
+        when (legacySub1016) {
+            0 -> {
+                val a = Legacy1016.ACHIEVEMENTS[row]
+                if (a.id in achClaimed1016) { legacyNote1016 = a.title + " already claimed."; return }
+                if (achMetric1016(a.metric) < a.target) { legacyNote1016 = a.title + ": " + achMetric1016(a.metric) + "/" + a.target; return }
+                achClaimed1016.add(a.id); guildXp1016 += 20
+                var coinReward = a.coins
+                if (guild1016 == 3) coinReward += coinReward * guildLv1016() * 2 / 100
+                coins += coinReward
+                legacyNote1016 = "🏆 " + a.title + " claimed: +" + coinReward + " coins" + (if (a.xp > 0) ", +" + a.xp + " XP" else "")
+                sound.play("coin"); addChat(legacyNote1016, MenuUiArt.GOLD_BRIGHT)
+                saveGear()
+                if (a.xp > 0) addXp(a.xp)
+            }
+            1 -> {
+                if (guild1016 == row) { legacyNote1016 = "You are in the " + Legacy1016.GUILDS[row].name + "."; return }
+                guild1016 = row
+                legacyNote1016 = "Joined the " + Legacy1016.GUILDS[row].name + "! Guild XP from kills, gathering, crafting."
+                sound.play("click"); addChat(legacyNote1016, Legacy1016.GUILDS[row].color); saveGear()
+            }
+            3 -> craftLegacy1016(row)
+            else -> { }
+        }
+    }
+    private fun craftLegacy1016(i: Int) {
+        val rec = Legacy1016.RECIPES[i]
+        if (!(0..3).all { res1016[it] >= rec.cost[it] }) {
+            legacyNote1016 = "Not enough resources for " + rec.name + " — gather more nodes."
+            sound.play("error"); return
+        }
+        if ((rec.output == 0 || rec.output == 1) && totalPotions() >= potionCapacity()) {
+            legacyNote1016 = "Potion bag full (" + potionCapacity() + ")."; sound.play("error"); return
+        }
+        if (rec.output == 2 && enchScrolls.size >= EnchantRules.SCROLL_BAG_MAX) {
+            legacyNote1016 = "Scroll bag full (" + EnchantRules.SCROLL_BAG_MAX + ")."; sound.play("error"); return
+        }
+        for (k in 0..3) res1016[k] -= rec.cost[k]
+        val bonus = guild1016 == 1 && Random.nextFloat() < 0.05f + guildLv1016() * 0.01f
+        repeat(if (bonus) 2 else 1) {
+            when (rec.output) {
+                0 -> pbAdd("heal", 1)
+                1 -> pbAdd("might", 1)
+                2 -> { val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
+                       if (enchScrolls.size < EnchantRules.SCROLL_BAG_MAX) enchScrolls.add(EnchantRules.encode(d.id, rec.amount)) }
+                3 -> shardDust976 += rec.amount
+                4 -> essence976 += rec.amount
+                5 -> lanternDraught992 += 1
+                else -> coins += rec.amount
+            }
+        }
+        achCraft1016++; guildXp1016 += 5
+        legacyNote1016 = "⚒ Crafted " + rec.name + (if (bonus) " ×2 (Hullguard bonus!)" else "")
+        sound.play("coin"); saveGear(); pbSave()
+    }
+    private fun nodePos1016(mapOrd: Int, i: Int): Pair<Float, Float> {
+        val key = mapOrd.toString() + ":" + i
+        nodePos1016[key]?.let { return it }
+        val rnd = Random(mapOrd * 100003L + i * 7919L + 1016L)
+        var tx = 4 + rnd.nextInt(MAP_W - 8); var ty = 4 + rnd.nextInt(MAP_H - 8)
+        var guard = 0
+        while (!isOpenTile(tx, ty) && guard++ < 400) { tx = (tx + 1) % MAP_W; if (tx == 0) ty = (ty + 1) % MAP_H }
+        val pos = (tx * TILE + TILE / 2f) to (ty * TILE + TILE / 2f)
+        nodePos1016[key] = pos
+        return pos
+    }
+    private fun nodesActive1016() = state == GameState.ARENA && !dungActive1008 && !currentMap.isInvasionMap()
+    private fun legacyTick1016(dt: Float) {
+        if (nodeRespawn1016.isNotEmpty()) {
+            val iter = nodeRespawn1016.entries.iterator()
+            while (iter.hasNext()) { val e = iter.next(); e.setValue(e.value - dt); if (e.value <= 0f) iter.remove() }
+        }
+        if (!nodesActive1016() || dead || menuOpen) return
+        for (i in 0 until Legacy1016.NODE_COUNT) {
+            val key = currentMap.ordinal.toString() + ":" + i
+            if (nodeRespawn1016.containsKey(key)) continue
+            val (nx, ny) = nodePos1016(currentMap.ordinal, i)
+            val dx = hx - nx; val dy = hz - ny
+            if (dx * dx + dy * dy > 80f * 80f) continue
+            val res = i % 4
+            var yieldAmt = 2 + Random.nextInt(3)
+            if (guild1016 == 0) yieldAmt += guildLv1016() / 5
+            res1016[res] += yieldAmt
+            achGather1016++; guildXp1016 += 3
+            nodeRespawn1016[key] = Legacy1016.NODE_RESPAWN
+            floatTexts.add(FloatText(nx, ny - 60f, Legacy1016.RES_GLYPHS[res] + " +" + yieldAmt + " " + Legacy1016.RES_NAMES[res], 1.6f, Legacy1016.RES_COLORS[res], true))
+            sound.play("coin"); saveGear()
+        }
+    }
+    private fun drawNodes1016(canvas: Canvas) {
+        if (!nodesActive1016()) return
+        for (i in 0 until Legacy1016.NODE_COUNT) {
+            val key = currentMap.ordinal.toString() + ":" + i
+            if (nodeRespawn1016.containsKey(key)) continue
+            val (nx, ny) = nodePos1016(currentMap.ordinal, i)
+            if (nx < camX - width / 2f - 80f || nx > camX + width / 2f + 80f ||
+                ny < camY - height / 2f - 80f || ny > camY + height / 2f + 80f) continue
+            val res = i % 4; val col = Legacy1016.RES_COLORS[res]
+            val pulse = 1f + 0.12f * sin(time * 3f + i)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(70, Color.red(col), Color.green(col), Color.blue(col))
+            canvas.drawCircle(nx, ny, 42f * pulse, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = col
+            canvas.drawCircle(nx, ny, 34f * pulse, paint)
+            paint.style = Paint.Style.FILL; paint.color = col
+            when (res) {
+                0 -> { canvas.drawRect(RectF(nx - 6f, ny - 6f, nx + 6f, ny + 24f), paint)
+                       canvas.drawCircle(nx, ny - 22f, 24f, paint); canvas.drawCircle(nx - 18f, ny - 8f, 16f, paint); canvas.drawCircle(nx + 18f, ny - 8f, 16f, paint) }
+                1 -> { val path = Path(); path.moveTo(nx - 26f, ny + 22f); path.lineTo(nx - 8f, ny - 20f)
+                       path.lineTo(nx + 10f, ny - 28f); path.lineTo(nx + 26f, ny + 22f); path.close(); canvas.drawPath(path, paint) }
+                2 -> { for (k in -1..1) canvas.drawOval(RectF(nx + k * 14f - 7f, ny - 30f, nx + k * 14f + 7f, ny + 22f), paint) }
+                else -> { val path = Path(); path.moveTo(nx, ny - 34f); path.lineTo(nx + 16f, ny - 4f)
+                          path.lineTo(nx + 8f, ny + 26f); path.lineTo(nx - 8f, ny + 26f); path.lineTo(nx - 16f, ny - 4f)
+                          path.close(); canvas.drawPath(path, paint) }
+            }
+            menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 19f
+            menuTabTextPaint.color = Color.WHITE
+            canvas.drawText(Legacy1016.RES_NAMES[res], nx, ny + 52f, menuTabTextPaint)
+        }
+    }
+
     // ==================== v9.95 VAULT ====================
-    // 100 slots for anything carried: gear copies, runes, enchantment
+    // 150 slots for anything carried (v10.16, was 100): gear copies, runes, enchantment
     // scrolls, raw shards and potions (Mixed Elixirs and Lantern Draughts
     // included). Every single item takes one slot. Equipped gear/runes
     // stay on the hero until unequipped; withdrawing respects every bag
@@ -16992,7 +17240,7 @@ class GameView(context: Context) : View(context) {
             menuTabTextPaint.textSize = 22f
             menuTabTextPaint.color = Color.argb(210, 214, 222, 240)
             canvas.drawText(ellipsize(menuTabTextPaint,
-                if (vaultMode995 == 0) "Gear, runes, scrolls, shards and potions can all be stored — 100 slots."
+                if (vaultMode995 == 0) "Gear, runes, scrolls, shards and potions can all be stored — 150 slots."
                 else "Deposit gear, runes, scrolls, shards or potions and they will wait here safely.",
                 r.width() - 60f), r.centerX(), r.top + 92f, menuTabTextPaint)
         }
@@ -32629,6 +32877,7 @@ class GameView(context: Context) : View(context) {
         corruptTick992(dt)   // v9.92 hoarding / whispers / Hollow hunt
         stormTick996(dt)   // v9.96 Shardfall Storm
         dungTick1008(dt)   // v10.08 dungeons
+        legacyTick1016(dt)   // v10.16
         stuckRescueTick952(dt)   // v9.52: nobody stays in a wall / outside the map
         dropsOutOfWalls1014()   // v10.14: no dropped item stays buried in a wall
         // v9.58: music must follow the map — re-assert every 2s so no
@@ -37328,7 +37577,8 @@ class GameView(context: Context) : View(context) {
             drawArena(canvas)
             drawSceneryGround(canvas)   // v7.74 flat scenery
         }
-        drawSparsePropShadows983(canvas)   // v9.83: prop shadows/footprints; art is depth-sorted with bodies
+        drawSparsePropShadows983(canvas)
+        drawNodes1016(canvas)   // v10.16   // v9.83: prop shadows/footprints; art is depth-sorted with bodies
         drawHazards(canvas)
         drawBearTraps(canvas)
         drawBurnPatches(canvas)
@@ -37971,6 +38221,8 @@ class GameView(context: Context) : View(context) {
             drawVaultTab995(canvas)
         } else if (menuTab == 13) {
             drawDungeonTab1008(canvas)   // v10.08 dungeons
+        } else if (menuTab == 14) {
+            drawLegacyTab1016(canvas)   // v10.16
         }
         if (menuTab == 0) drawStatResetButton(canvas)   // v10.15: banner content, scrolls with the tab
         canvas.restoreToCount(contentClip1003)
@@ -37986,8 +38238,8 @@ class GameView(context: Context) : View(context) {
             Color.rgb(0xF2, 0xCC, 0x33), MenuUiArt.VIOLET_ARCANE, Color.rgb(0x56, 0xCC, 0xF2),
             Color.rgb(0x7E, 0xA8, 0xFF), Color.rgb(0x3E, 0xD0, 0xC8), Color.rgb(0xFF, 0xD7, 0x6A),
             Color.rgb(0xFF, 0x8A, 0xC8), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xB0, 0x8A, 0xFF),
-            Color.rgb(0x8A, 0xE0, 0xFF), Color.rgb(0xC0, 0x7B, 0xFF))
-        for (tab in 0..13) {   // v10.08: + DUNGEON (7 + 7)
+            Color.rgb(0x8A, 0xE0, 0xFF), Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xFF, 0xD7, 0x6A))
+        for (tab in 0..14) {   // v10.08: + DUNGEON (7 + 7)
             val r = menuTabRect(tab)
             val active = (tab < 6 || tab >= 8) && menuTab == tab
             val accent = tabAccents998[tab]
@@ -38021,7 +38273,8 @@ class GameView(context: Context) : View(context) {
                 10 -> "☠ CORRUPT·" + corruption992
                 11 -> "◆ TRADER"
                 12 -> "🏛 VAULT·" + vault995.size + "/" + Vault995.CAP
-                else -> if (dungActive1008) "🕳 DUNGEON·F" + dungFloor1008 else "🕳 DUNGEON"
+                13 -> if (dungActive1008) "🕳 DUNGEON·F" + dungFloor1008 else "🕳 DUNGEON"
+                else -> "🏆 LEGACY"
             }
             canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 14f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
         }
@@ -40651,9 +40904,9 @@ class GameView(context: Context) : View(context) {
      *  one cramped strip — full labels, bigger touch targets. */
     private fun menuTabRect(tab: Int): RectF {
         val p = statsPanelRect()
-        val row = if (tab < 7) 0 else 1
-        val col = if (row == 0) tab else tab - 7
-        val cols = 7   // v10.08: 7 + 7
+        val row = if (tab < 8) 0 else 1
+        val col = if (row == 0) tab else tab - 8
+        val cols = if (row == 0) 8 else 7   // v10.16: 8 + 7
         val total = p.right - p.left - 32f
         val gap = 8f
         val tabW = (total - gap * (cols - 1)) / cols
@@ -40673,6 +40926,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         return when (menuTab) {
             13 -> max(240f, p.top + 722f - (continueRect().top - 8f))   // dungeon contents end ~p.top+714
+            14 -> max(240f, legacyContentH1016() - (continueRect().top - 8f - p.top))
             0, 11 -> 240f
             else -> 170f
         }
@@ -44323,6 +44577,10 @@ class GameView(context: Context) : View(context) {
                             dungTier1008 = Dungeons1008.suggestedTier(level)
                             return true
                         }
+                        if (menuTabRect(14).contains(x, y) && menuTab != 14) {
+                            menuTab = 14; menuScroll1015 = 0f; legacyNote1016 = ""; return true
+                        }
+                        if (menuTab == 14) { legacyTap1016(x, y); return true }
                         if (menuTab == 0) {
                             if (statResetRect().let { it.width() >= 80f && it.contains(x, y) }) { statResetTap(); return true }   // v8.11
                             for (i in 0 until 8) {

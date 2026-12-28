@@ -1,7 +1,7 @@
 package com.vortex.mmorpg
 
 /**
- * v9.95: the Vault — 100 storage slots for anything the hero can carry:
+ * v9.95: the Vault — 150 storage slots (v10.16, was 100) for anything the hero can carry:
  * gear copies, runes, enchantment scrolls, raw shards and potions
  * (including Mixed Elixirs). Every single item takes one slot, stackables
  * included, so a stack of 10 shards fills 10 slots.
@@ -16,7 +16,7 @@ package com.vortex.mmorpg
  * newline escaped in the payload. Pure data, no Android types.
  */
 object Vault995 {
-    const val CAP = 100
+    const val CAP = 150   // v10.16 (was 100)
 
     const val GEAR = "GEAR"
     const val RUNE = "RUNE"
@@ -37,7 +37,7 @@ object Vault995 {
     fun encode(list: List<Entry>): String =
         list.take(CAP).joinToString("\n") { it.kind + "\t" + esc(it.payload) }
 
-    /** Decode a saved vault. Unknown kinds and blank payloads are dropped; over-cap saves keep the first 100. */
+    /** Decode a saved vault. Unknown kinds and blank payloads are dropped; over-cap saves keep the first 150. */
     fun decode(s: String?): MutableList<Entry> {
         val out = ArrayList<Entry>()
         if (s.isNullOrEmpty()) return out

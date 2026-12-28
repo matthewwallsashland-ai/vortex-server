@@ -29,7 +29,7 @@ object EnchantRules {
     /** Chance per kill of an enchant scroll (2.5%); 15% of those are rank II. */
     const val SCROLL_DROP_CHANCE = 0.025f
     const val SCROLL_RANK2_CHANCE = 0.15f
-    const val SCROLL_BAG_MAX = 100   // v8.48 (was 40)
+    const val SCROLL_BAG_MAX = 150   // v10.16 (was 100)
     const val GROUND_LIFE = 60f
     const val GROUND_MAX = 6
 

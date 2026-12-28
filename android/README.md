@@ -2344,3 +2344,36 @@ scrollbar on the panel's right edge shows the whole
 tab's scroll position. Taps still land on the row or
 button drawn under your finger at any scroll position,
 and switching tabs or sub-tabs starts back at the top.
+
+
+## v10.16 — Backpack and vault expanded to 150
+
+The backpack and the vault now hold 150 items. Each
+backpack bag holds 150 — weapons, armor, runes,
+enchantment scrolls and potions (each was 100) — and
+MENU > VAULT stores 150 items (was 100), with every
+single item still taking one slot. Existing saves keep
+everything they had; the extra room is just there.
+
+Also new in v10.16 — MENU > LEGACY (15th tab):
+
+Achievements: 19 milestones (kills, bosses, dungeon
+chests, gathering, crafting, hero level, guild level,
+vault size) with progress bars; tap a finished one to
+claim coins and XP.
+
+Guilds: join the Lanternbearers, Hullguard,
+Shardrunners or Hollowcallers. Guild XP from kills,
+bosses, dungeon chests, gathering, crafting and
+achievements; guild level 1-20 with a perk per guild
+(gather yield, craft bonus copies, +XP%, +achievement
+coins%).
+
+Gathering: 12 glowing resource nodes on every surface
+map — Timber, Star Ore, Moon Herb and Shard Crystal.
+Walk up to gather 2-4; nodes regrow in 45 seconds.
+
+Crafting: 8 recipes turning gathered resources into
+potions, enchantment scrolls (rank I/II), Shard Dust,
+Essence, Lantern Draughts and trade goods, on top of
+the existing salvage/gear crafting in the Armory.

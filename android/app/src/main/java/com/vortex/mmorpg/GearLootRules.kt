@@ -20,8 +20,8 @@ class GearInstance(
 )
 
 object GearLootRules {
-    const val BAG_WEAPONS = 100   // v8.48 (was 40)
-    const val BAG_ARMOR = 100   // v8.48 (was 40)
+    const val BAG_WEAPONS = 150   // v10.16 (was 100)
+    const val BAG_ARMOR = 150   // v10.16 (was 100)
     val RARITY_NAMES = arrayOf("Common", "Uncommon", "Rare", "Epic", "Legendary")
     // Same palette as the rune tiers.
     val RARITY_COLORS = intArrayOf(
