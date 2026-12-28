@@ -2090,3 +2090,31 @@ blue scaled, transparency untouched), so dark floors and
 dim sprites read clearly while colours stay true. Bright
 whites and glows clip to white sooner, which is the
 trade-off of a lift this strong.
+
+## v10.06 — Corruption draws runes
+
+The one thing Corruption gives back: the deeper it goes,
+the more often runes drop and the rarer they roll — best
+at 100, where every stat is worth nothing. Rune drop
+chance rises +2% per Corruption point (x1.5 at 25, x2 at
+50, x2.5 at 75, x3 at 100), so a plain kill goes from
+6.66% clean to about 20% at 100 before spree, Luck and
+map loot (the overall cap rises 55% -> 75% so the bonus
+still shows on a spree). Boss Mythic runes scale the
+same way, 6% clean to 18% at 100. PvP kill runes too.
+Guests roll with their own Corruption, like their other
+loot. Shop-bought runes are not drops and get none of it.
+
+Rarity tilts with it: each extra slot's weight is
+multiplied by (1 + Corruption/100) per slot past the
+first, so at 100 the weights are 2-slot x2, 3-slot x4,
+4-slot golden x8, 5-slot x16 and 6-slot God x32. A
+dropped rune at 100 Corruption is 4+ slots (golden or
+God) about 4.27% of the time instead of 0.62%, and a
+God rune is about 1 in 228 rune drops instead of about
+1 in 5,031. Slot bonuses tilt too: each +1 past +1
+multiplies its weight by the square root of
+(1 + Corruption/100), so at 100 (with +10 unlocked) the
+average slot bonus rises from about +2.12 to +3.40 and
++5-or-better slots go from 8.0% to 27.9%. The Corruption
+tab gains a RUNES chip showing the drop multiplier.

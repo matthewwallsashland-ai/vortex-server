@@ -93,6 +93,23 @@ object Corruption992 {
     fun price(c: Int, base: Int): Int =
         if (base <= 0) base else max(base, (base * priceMult(c)).roundToInt())
 
+    // ---- v10.06: the temptation — Corruption draws runes ----
+    // The one thing Corruption gives back: rune drops get more common
+    // and rarer as it deepens, best at 100 (where every stat is worth
+    // nothing). Drop chance +2% per point (x1.5 at 25, x2 at 50,
+    // x2.5 at 75, x3 at 100). Rarity: each extra slot's weight is
+    // multiplied by (1 + c/100) per slot past the first, so at 100 a
+    // 2-slot rune's weight doubles, 3-slot x4, 4-slot (golden) x8,
+    // 5-slot x16 and a 6-slot God rune x32; each +1 of slot bonus
+    // past +1 multiplies its weight by sqrt(1 + c/100), so big
+    // bonuses roll far more often too. Shop-bought runes are not
+    // drops and get none of this.
+    fun runeDropMult(c: Int): Float = 1f + 0.02f * c.coerceIn(0, MAX)
+    fun runeSlotWeightMult(c: Int, slots: Int): Double =
+        Math.pow(1.0 + c.coerceIn(0, MAX) / 100.0, (slots - 1).coerceAtLeast(0).toDouble())
+    fun runeBonusWeightMult(c: Int, bonus: Int): Double =
+        Math.pow(1.0 + c.coerceIn(0, MAX) / 100.0, (bonus - 1).coerceAtLeast(0) / 2.0)
+
     /** "x0.93" style text for the stat chips (no long binary tails). */
     fun multText(m: Double): String = "x" + ((m * 100).roundToInt() / 100.0)
 

@@ -570,6 +570,17 @@ object RuneRules {
         return count - 1
     }
 
+    /** v10.06: a weighted pick over corruption-tilted (double) weights. */
+    private fun weightedIndexD(weights: DoubleArray): Int {
+        val total = weights.sum()
+        var r = Random.nextDouble() * total
+        for (i in weights.indices) {
+            r -= weights[i]
+            if (r < 0) return i
+        }
+        return weights.size - 1
+    }
+
     /** The kind of a new drop (see KIND_WEIGHTS). */
     fun rollKind(): RuneKind {
         val kinds = RuneKind.values()
@@ -648,14 +659,14 @@ object RuneRules {
         return r.copy(slots = r.slots.toMutableList().also { it[slot] = slotFor(cat, o, old.bonus) })
     }
 
-    fun roll(kind: RuneKind, level: Int, id: Long = 0L, own: String? = null): Rune? {
+    fun roll(kind: RuneKind, level: Int, id: Long = 0L, own: String? = null, corruption: Int = 0): Rune? {   // v10.06: corruption tilts slot/bonus weights toward rare
         val pool = pool(kind)
         val spells = pool.filter { it.first == 0 }
         val skills = pool.filter { it.first == 1 }
         val weapons = pool.filter { it.first == 2 || it.first == POOL_WEAPON_KIND }
         val armors = pool.filter { it.first == POOL_ARMOR_PIECE }
         if (pool.isEmpty()) return null
-        val slotCount = 1 + weightedIndex(SLOT_WEIGHTS, min(MAX_SLOTS, pool.size))
+        val slotCount = 1 + weightedIndexD(DoubleArray(min(MAX_SLOTS, pool.size)) { SLOT_WEIGHTS[it] * Corruption992.runeSlotWeightMult(corruption, it + 1) })   // v10.06
         val groups = listOf(spells, skills, weapons, armors).filter { it.isNotEmpty() }.ifEmpty { listOf(pool) }
         val picks = if (kind == RuneKind.COMBO && slotCount >= 2 && groups.size >= 2) {
             // Two different kinds first, then anything left.
@@ -667,7 +678,7 @@ object RuneRules {
             pool.shuffled().take(slotCount)
         }
         val maxB = maxBonusFor(level)
-        val slots = dupSlots(picks).map { (cat, o) -> slotFor(cat, o, 1 + weightedIndex(BONUS_WEIGHTS, maxB)) }   // v8.06
+        val slots = dupSlots(picks).map { (cat, o) -> slotFor(cat, o, 1 + weightedIndexD(DoubleArray(maxB) { BONUS_WEIGHTS[it] * Corruption992.runeBonusWeightMult(corruption, it + 1) })) }   // v8.06, v10.06 corruption rarity
         return Rune(id, kind, slots, -1, if (kind == RuneKind.CLASS) rollClass(own) else "")
     }
 }
@@ -5356,8 +5367,8 @@ class GameView(context: Context) : View(context) {
         }
         // Drops: half a normal monster's chance, times total multiplier (capped at 100%). Awarded at killer's feet.
         val drops = ArrayList<String>()
-        if (Random.nextFloat() < min(1f, 0.5f * RuneRules.DROP_CHANCE * mult)) {
-            val rune = RuneRules.roll(RuneRules.rollKind(), level, own = heroClass?.name)
+        if (Random.nextFloat() < min(1f, 0.5f * RuneRules.DROP_CHANCE * mult * Corruption992.runeDropMult(corruption992))) {   // v10.06
+            val rune = RuneRules.roll(RuneRules.rollKind(), level, own = heroClass?.name, corruption = corruption992)   // v10.06
             if (rune != null) {
                 groundRunes.add(GroundRune(hx + 30f, hz + 8f, RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
                 while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
@@ -15350,10 +15361,11 @@ class GameView(context: Context) : View(context) {
             "SPEED" to Corruption992.multText(Corruption992.speedMult(corruption992).toDouble()),
             "TAKEN" to Corruption992.multText(Corruption992.takenMult(corruption992)),
             "THE HUNT" to if (Corruption992.huntEvery(corruption992) > 0f)
-                "every " + Corruption992.huntEvery(corruption992).toInt() + "s" else "—"
+                "every " + Corruption992.huntEvery(corruption992).toInt() + "s" else "—",
+            "RUNES" to Corruption992.multText(Corruption992.runeDropMult(corruption992).toDouble())   // v10.06: the temptation
         )
         val chipGap = 12f
-        val chipW = (mw - chipGap * 5f) / 6f
+        val chipW = (mw - chipGap * 6f) / 7f
         for (i in chips.indices) {
             val r = RectF(mx + i * (chipW + chipGap), my + 56f, mx + i * (chipW + chipGap) + chipW, my + 118f)
             ui998Chip(canvas, r, chips[i].first, chips[i].second,
@@ -18395,11 +18407,11 @@ class GameView(context: Context) : View(context) {
     /** A monster's rune drop, at the kill spot. */
     private fun dropRune(x: Float, y: Float) {
         val steps928 = spreeSteps928()   // v9.28 spree loot scaling
-        if (Random.nextFloat() >= min(0.55f, min(0.35f, RuneRules.DROP_CHANCE + 0.0075f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.25->0.35, new-map loot
+        if (Random.nextFloat() >= min(0.75f, min(0.35f, RuneRules.DROP_CHANCE + 0.0075f * steps928) * luckLoot937() * mapLoot940() * Corruption992.runeDropMult(corruption992))) return   // v9.40 spree/map loot; v10.06 corruption x1..x3, cap 0.55->0.75 so 100 Corruption still shows
         // v9.28: higher effective level (bigger bonuses) and extra rolls, keep the best total
-        var rune = RuneRules.roll(RuneRules.rollKind(), level + steps928 * 2, own = heroClass?.name) ?: return
+        var rune = RuneRules.roll(RuneRules.rollKind(), level + steps928 * 2, own = heroClass?.name, corruption = corruption992) ?: return   // v10.06
         repeat(min(5, steps928 / 10)) {   // v9.40: extra rune rolls keep growing to 250 kills
-            val alt = RuneRules.roll(rune.kind, level + steps928 * 2, own = heroClass?.name)
+            val alt = RuneRules.roll(rune.kind, level + steps928 * 2, own = heroClass?.name, corruption = corruption992)   // v10.06
             if (alt != null && alt.slots.sumOf { it.bonus } > rune.slots.sumOf { it.bonus }) rune = alt
         }
         groundRunes.add(GroundRune(x, y, RuneRules.GROUND_LIFE, rune, Random.nextFloat() * 6.28f))
@@ -18408,7 +18420,7 @@ class GameView(context: Context) : View(context) {
 
     /** v7.69: a boss's Mythic rune (boss kills only, a modest chance). */
     private fun dropMythic(c: Crawler) {
-        if (!isAnyBoss(c.type.name) || Random.nextFloat() >= RuneForgeRules.MYTHIC_BOSS_CHANCE) return
+        if (!isAnyBoss(c.type.name) || Random.nextFloat() >= min(0.35f, RuneForgeRules.MYTHIC_BOSS_CHANCE * Corruption992.runeDropMult(corruption992))) return   // v10.06: 6% clean, 18% at 100 Corruption
         val rune = RuneRules.withBonuses(RuneRules.rollKind(), RuneForgeRules.mythicBonuses(level), 0L, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
         groundRunes.add(GroundRune(c.x, c.y - 30f, RuneRules.GROUND_LIFE * 2f, rune, Random.nextFloat() * 6.28f))
         while (groundRunes.size > RuneRules.GROUND_MAX) groundRunes.removeAt(0)
