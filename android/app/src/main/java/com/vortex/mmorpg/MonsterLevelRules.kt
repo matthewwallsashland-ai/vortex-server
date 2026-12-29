@@ -118,8 +118,9 @@ object MonsterLevelRules {
         // at Lv10/15/20 (same values reached at Lv14/19/24).
         lv <= 14 -> 1.0 + 0.03 * (lv - 9)
         lv <= 19 -> 1.15 + 0.03 * (lv - 14)
-        lv <= 24 -> 1.30 + 0.03 * (lv - 19)
-        else -> 1.45
+        // v10.22 balance: ease caps at 1.30 (was 1.45) — stacked with power
+        // and toughness it made high-level monsters take 13s+ to kill.
+        else -> 1.30
     }
     // ---- v9.71: ALL stats grow per level past Lv5 (Lv1-5 unchanged, early
     // game stays easy). Before, attack capped at +4 past Lv20, AC's +1/10
@@ -142,12 +143,15 @@ object MonsterLevelRules {
     /** Crit: bites crit on this die or higher (20 down to 16), x1.5 damage. */
     fun critAt971(lv: Int) = 20 - min(4, grown971(lv) / 15)
     const val CRIT_MULT971 = 1.5
-    /** Toughness: damage taken cut 0.4% per level past 5, capped 40%. */
-    fun damageTaken971(lv: Int) = 1.0 - min(40, grown971(lv) * 2 / 5) / 100.0
+    /** Toughness: damage taken cut 0.25% per level past 5, capped 25% (v10.22, was 0.4%/40%). */
+    fun damageTaken971(lv: Int) = 1.0 - min(25, grown971(lv) / 4) / 100.0
+    /** v10.22: HP growth caps lower than damage growth (+60% vs +100%),
+     *  so high-level monsters stay dangerous without becoming sponges. */
+    fun hpPowerMult971(lv: Int) = 1.0 + min(60, grown971(lv) * 3 / 5) / 100.0
     /** Regen: share of max HP per second, capped 1%/s. */
     fun regenFrac971(lv: Int) = min(100, grown971(lv)) / 10000.0
 
-    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv) * powerMult971(lv)
+    fun hpMult(typeLv: Int, lv: Int) = max(HP_FLOOR.toDouble(), hpCurve(lv) / hpCurve(typeLv)) * easeFactor(lv) * hpPowerMult971(lv)   // v10.22
     /** v9.34: damage ease is gentler than HP ease late (the EHP curve already
      *  accounts for hero growth; stacking 1.45 on top made same-level brutes
      *  hit for a quarter of a hero's HP before armor). Early easing unchanged. */

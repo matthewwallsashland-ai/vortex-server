@@ -71,8 +71,12 @@ object ArmorRules {
     fun pieceBasePm(weight: Int) = 10 * weight.coerceIn(0, 3)
     fun clampLv(lv: Int) = lv.coerceIn(0, GearRules.MAX_LEVEL)
     /** One piece's block in permille. */
+    // v10.22 balance: block grows faster on heavier pieces, so at +10 a
+    // light set blocks ~32%, medium ~44%, heavy hits the 50% cap
+    // (before, light and heavy were within a few points of each other).
     fun itemBlockPm(weight: Int, lv: Int, shield: Boolean): Int =
-        if (shield) SHIELD_LV_PM * clampLv(lv) else if (weight <= 0) 0 else pieceBasePm(weight) + PIECE_LV_PM * clampLv(lv)
+        if (shield) SHIELD_LV_PM * clampLv(lv) else if (weight <= 0) 0
+        else pieceBasePm(weight) + (2 + weight.coerceIn(1, 3)) * clampLv(lv)
     /** Body pieces (weight, level), shield level, set bonus: capped at 50%. */
     fun blockPm(pieces: List<Pair<Int, Int>>, shieldLv: Int, setPm: Int): Int =
         min(BLOCK_CAP_PM, pieces.sumOf { itemBlockPm(it.first, it.second, false) } + SHIELD_LV_PM * clampLv(shieldLv) + setPm)

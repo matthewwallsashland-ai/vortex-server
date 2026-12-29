@@ -4,7 +4,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** v7.55 slot enchantments. Each piece of gear has enchant slots
- *  (GearRules.slots: 1, +1 at +3, +6 and +9). An enchantment
+ *  (GearRules.slots: by rarity alone, Common 1 to God 9 — v10.22;
+ *  forge level adds none). An enchantment
  *  sits in a slot at rank I to VII — IV Mythic, V Super Rare,
  *  VI Mega Rare, VII God (v10.21, like gear). Weapons, body armor and
  *  shields each have their own list, so one enchantment can never

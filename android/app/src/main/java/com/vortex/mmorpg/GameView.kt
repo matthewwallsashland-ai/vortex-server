@@ -66,14 +66,14 @@ enum class Weapon(
     val kind: WeaponKind
 ) {
     // One weapon for each way of fighting.
-    DAGGER("Shardfang Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.30f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
+    DAGGER("Shardfang Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.27f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
     MACE("Hull Mace", "1d6", 3, 115f, 60f, 0.35f, 5, false, kind = WeaponKind.BLUNT),
     SPEAR("Rimward Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
     BATTLEAXE("Redhold Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
     LONGSWORD("Shardblade", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
-    WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.30f, 10, false, finesse = true, kind = WeaponKind.WHIP),
+    WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.27f, 10, false, finesse = true, kind = WeaponKind.WHIP),
     // Ranged.
-    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.35f, 1, true, kind = WeaponKind.SLING),
+    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.31f, 1, true, kind = WeaponKind.SLING),
     CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
     BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
     FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
@@ -82,12 +82,12 @@ enum class Weapon(
     // Off-hand.
     // The Vortex Shield: not a book weapon, kept from v2.2.
     // Priced 10 coins, the same as the book's shield.
-    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.50f, 10, false, kind = WeaponKind.SHIELD),
+    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.45f, 10, false, kind = WeaponKind.SHIELD),
     // v8.28: 16 appended weapons (9 melee, 2 ranged, 5 magic — strictly append-only for 100% save compatibility).
     GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.65f, 40, false, heavy = true, kind = WeaponKind.BLADE),
-    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.34f, 35, false, finesse = true, kind = WeaponKind.BLADE),
+    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.37f, 35, false, finesse = true, kind = WeaponKind.BLADE),
     TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.36f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),
-    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.35f, 25, false, finesse = true, kind = WeaponKind.BLADE),
+    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.38f, 25, false, finesse = true, kind = WeaponKind.BLADE),
     WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.58f, 30, false, heavy = true, kind = WeaponKind.BLUNT),
     GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.62f, 35, false, heavy = true, kind = WeaponKind.AXE),
     HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.58f, 30, false, heavy = true, kind = WeaponKind.POLEARM),
@@ -98,8 +98,8 @@ enum class Weapon(
     ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.40f, 45, true, channel = true, kind = WeaponKind.STAFF),
     FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.48f, 55, true, channel = true, kind = WeaponKind.STAFF),
     FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.45f, 50, true, channel = true, kind = WeaponKind.STAFF),
-    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.28f, 55, true, channel = true, kind = WeaponKind.STAFF),
-    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.38f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);
+    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.30f, 55, true, channel = true, kind = WeaponKind.STAFF),
+    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.42f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);
 
     /** v7.90: basic attacks reach 40% further (melee reach and ranged / thrown range). */
     /** v8.39: the v7.90 +40% reach boost is removed, so Range upgrades and Range affixes are what extend reach. */
@@ -3010,7 +3010,7 @@ class GameView(context: Context) : View(context) {
         mastery917[kind.name] = (mastery917[kind.name] ?: 0) + amt
         val after = masteryLv917(kind)
         if (after > before) {
-            addChat(kind.name + " MASTERY Lv" + after + "! +" + WeaponMastery917.dmgBonus(after) + " dmg, faster attacks. Special: " + WeaponMastery917.specialName(kind), Color.rgb(0xFF, 0xD7, 0x00))
+            addChat(kind.name + " MASTERY Lv" + after + " (" + WeaponUpgrades1022.masteryRank(after) + ")! +" + WeaponMastery917.dmgBonus(after) + " dmg, faster attacks. Special: " + WeaponMastery917.specialName(kind), Color.rgb(0xFF, 0xD7, 0x00))
             floatTexts.add(FloatText(hx, hz - 120f, kind.name + " MASTERY " + after, 1.8f, Color.rgb(0xFF, 0xD7, 0x00), true))
             sound.play("levelup", 0.7f); saveGear()
         }
@@ -3084,6 +3084,30 @@ class GameView(context: Context) : View(context) {
         weapon?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) }
     private fun armorInfusion925Obj(): Shards925.Affinity? =
         equippedArmor?.takeIf { !it.isNone }?.let { armorInfusion925[it.name] }?.let { Shards925.byName(it) }
+    // v10.22 weapon upgrades: infusion tiers, gem sockets, awakened weapons
+    // (keyed by weapon kind name, like infusion itself).
+    private val weaponInfuseTier1022: MutableMap<String, Int> = HashMap<String, Int>().also { m ->
+        prefs.getString("weapon_infuse_tier1022", null)?.split(";")?.forEach { e ->
+            val i = e.lastIndexOf(':'); if (i > 0) e.substring(i + 1).toIntOrNull()?.let { m[e.substring(0, i)] = it.coerceIn(1, WeaponUpgrades1022.MAX_INFUSE_TIER) }
+        }
+    }
+    private val weaponSockets1022: MutableMap<String, MutableList<String>> = HashMap<String, MutableList<String>>().also { m ->
+        prefs.getString("weapon_sockets1022", null)?.split(";")?.forEach { e ->
+            val i = e.indexOf(':'); if (i > 0) m[e.substring(0, i)] =
+                e.substring(i + 1).split("/").filter { Shards925.byName(it) != null }.take(5).toMutableList()
+        }
+    }
+    private val awakenedWeapons1022: MutableSet<String> =
+        (prefs.getString("awakened_weapons1022", null) ?: "").split(",").filter { it.isNotEmpty() }.toMutableSet()
+    private fun infuseTier1022(w: Weapon?): Int =
+        if (w == null || weaponInfusion925[w.name] == null) 0 else weaponInfuseTier1022[w.name] ?: 1
+    private fun socketGems1022(w: Weapon?): List<String> = if (w == null) emptyList() else weaponSockets1022[w.name] ?: emptyList()
+    private fun activeSockets1022(w: Weapon?): Int {
+        val gems = socketGems1022(w).size
+        val cap = if (w != null && w == weapon) WeaponUpgrades1022.sockets(giEquippedWeapon()?.rarity ?: 0) else 5
+        return min(gems, cap)
+    }
+    private fun isAwakened1022(w: Weapon?) = w != null && w.name in awakenedWeapons1022
     // v9.70 forge artifacts: owned set ("W:Ember"/"A:Ember") + one attuned each
     private val artifactsOwned970: MutableSet<String> =
         (prefs.getString("artifacts_owned970", null) ?: "").split(",")
@@ -3351,14 +3375,16 @@ class GameView(context: Context) : View(context) {
     /** v8.45: named-set label if the piece has a set, else the plain label. */
     private fun giSetLabel(g: GearInstance): String {
         val base = giWeaponOf(g)?.label ?: giArmorOf(g)?.label ?: g.itemName
-        return (if (!g.isWeapon && ArmorSetRules.isSet(g.setId)) ArmorSetRules.displayName(g.setId, base) else base) + lvTag(g.level)
+        return (if (ArmorSetRules.isSet(g.setId)) ArmorSetRules.displayName(g.setId, base) else base) + lvTag(g.level)   // v10.22: weapon sets too
     }
-    private fun giIsSet(g: GearInstance) = !g.isWeapon && ArmorSetRules.isSet(g.setId)
+    private fun giIsSet(g: GearInstance) = ArmorSetRules.isSet(g.setId)   // v10.22: weapons can be set pieces
     private var setTotalsCache: ArmorSetRules.SetTotals? = null
     private var setTotalsKey = ""
     /** v8.45: active named-set bonuses from the equipped body pieces (cached by equipped ids). */
     private fun setT(): ArmorSetRules.SetTotals {
-        val ids = ArmorRules.BODY_SLOTS.map { sl -> giEquippedIn(sl.name)?.takeIf { !it.isWeapon && it.itemName == pieceIn(sl)?.name }?.setId ?: "" }
+        // v10.22: the equipped weapon counts as a set piece too.
+        val ids = ArmorRules.BODY_SLOTS.map { sl -> giEquippedIn(sl.name)?.takeIf { !it.isWeapon && it.itemName == pieceIn(sl)?.name }?.setId ?: "" } +
+            listOf(giEquippedWeapon()?.setId ?: "")
         val key = ids.joinToString(",")
         val c = setTotalsCache
         if (c != null && key == setTotalsKey) return c
@@ -3528,7 +3554,7 @@ class GameView(context: Context) : View(context) {
         if (a != null) body.add((if (a.focus) "Off hand focus" else a.slot.label) + " · " + armorWeightWord(a) + reqTag854(GearReqRules.armorReqs(a.name)))
         if (g.affixes.isEmpty()) body.add("Rolled bonuses: none") else for (af in g.affixes) body.add("• " + GearLootRules.affixText(g.isWeapon, af.first, af.second))
         val en = giEnchText(g)
-        body.add("Enchantments: " + en.ifEmpty { "none" } + " (" + g.enchants.size + "/" + GearRules.slots(g.level, g.rarity) + " slots)")
+        body.add("Enchantments: " + en.ifEmpty { "none" } + " (" + g.enchants.size + "/" + GearRules.slots(g.rarity) + " slots)")
         body.add("Copies of this kind owned: " + gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName })
         if (eq) body.add("Equipped: its bonuses, +" + g.level + " and enchantments count in combat. Unequip it before selling.")
         else body.add("Sell value: " + giSellValue(g) + " coins.")
@@ -3639,7 +3665,7 @@ class GameView(context: Context) : View(context) {
             shopStatPaint.color = MenuUiArt.GOLD_BRIGHT
             canvas.drawText("DMG " + GearRules.weaponDamage(w.dmg, g.level), r.right - 24f, r.top + 40f, shopStatPaint)
         }
-        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level, g.rarity) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level, g.rarity))
+        enchSlotPips855(canvas, r.right - 24f - (max(GearRules.slots(g.rarity), g.enchants.size) - 1) * 22f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.rarity))
         enchPill855(canvas, r, if (eq) "EQUIPPED" else "SELL " + giSellValue(g) + "c", true, violet = eq)
         if (first) enchRibbon855(canvas, r, "YOUR WEAPONS")
         paint.style = Paint.Style.FILL
@@ -3727,7 +3753,7 @@ class GameView(context: Context) : View(context) {
             }
             canvas.drawText(stat, r.right - 24f, r.top + 40f, shopStatPaint)
         }
-        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level, g.rarity) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level, g.rarity))
+        enchSlotPips855(canvas, r.right - 24f - (max(GearRules.slots(g.rarity), g.enchants.size) - 1) * 22f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.rarity))
         enchPill855(canvas, r, if (eq) "EQUIPPED" else "SELL " + giSellValue(g) + "c", true, violet = eq)
         if (first) enchRibbon855(canvas, r, "YOUR ARMOR")
         paint.style = Paint.Style.FILL
@@ -3836,7 +3862,7 @@ class GameView(context: Context) : View(context) {
     private var menuDragLastY1015 = 0f
     private var menuDragMoved1015 = false
     private var menuReplay1015 = false   // replaying a deferred tap at content coords
-    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70), 6 = CRAFT (v9.76)
+    private var armoryTab = 0  // 0 = WEAPONS, 1 = ARMOR, 2 = SIGILS, 3 = FORGE, 4 = SHARDS, 5 = ARTIFACT (v9.70), 6 = CRAFT (v9.76), 7 = UPGRADES (v10.22)
     private var armoryScrollY = 0f
     private var armoryPointer = -1
     private var armoryDownY = 0f
@@ -4884,6 +4910,9 @@ class GameView(context: Context) : View(context) {
             .putString("shard_counts925", shardCounts925.entries.filter { it.value > 0 }.joinToString(",") { it.key + ":" + it.value })
             .putString("weapon_infusion925", weaponInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
             .putString("armor_infusion925", armorInfusion925.entries.joinToString(";") { it.key + ":" + it.value })
+            .putString("weapon_infuse_tier1022", weaponInfuseTier1022.entries.joinToString(";") { it.key + ":" + it.value })
+            .putString("weapon_sockets1022", weaponSockets1022.entries.filter { it.value.isNotEmpty() }.joinToString(";") { it.key + ":" + it.value.joinToString("/") })
+            .putString("awakened_weapons1022", awakenedWeapons1022.joinToString(","))
             .putString("artifacts_owned970", artifactsOwned970.joinToString(","))
             .putString("artifact_weapon970", artifactWeapon970)
             .putString("artifact_armor970", artifactArmor970)
@@ -6147,7 +6176,7 @@ class GameView(context: Context) : View(context) {
             val en = ArrayList<String>()
             val ej = j.optJSONArray("en")
             if (ej != null) for (a in 0 until ej.length()) {
-                if (en.size >= GearRules.slots(lv939, rar939)) break
+                if (en.size >= GearRules.slots(rar939)) break
                 val parsed = EnchantRules.parse(ej.optString(a)) ?: continue
                 val def = EnchantRules.byId(parsed.first) ?: continue
                 val fits = if (isW) def.kind == EnchantKind.WEAPON else {
@@ -6163,7 +6192,7 @@ class GameView(context: Context) : View(context) {
                 en.add(EnchantRules.encode(parsed.first, parsed.second))
             }
             val g = giNew(isW, name, rar939, lv939, aff, en)
-            g.setId = if (!isW && ArmorSetRules.isSet(j.optString("set", ""))) j.optString("set", "") else ""
+            g.setId = if (ArmorSetRules.isSet(j.optString("set", ""))) j.optString("set", "") else ""   // v10.22: weapon sets trade
             g.shopCost = j.optInt("shop", -1).coerceIn(-1, 999_999_999)   // v9.77: shop marker survives trade
             if (isW) ownedWeapons.add(name) else ownedArmor.add(name)
             got++
@@ -6463,7 +6492,9 @@ class GameView(context: Context) : View(context) {
         slowT: Float = 0f, heldT: Float = 0f, poisonLv: Int = 0, knockMult: Float = 1f
     ) {
         if (!isHostileRemote(r) || rawDmg <= 0) return
-        var dmg = rawDmg
+        // v10.22 balance: damage vs players is 65% — full PvE damage
+        // killed a same-level hero in 2-5 seconds before armor.
+        var dmg = max(1, Math.round(rawDmg * 0.65f).toInt())
         if (corruption992 > 0) dmg = max(1, Math.round(dmg * Corruption992.dmgMult(corruption992)).toInt())   // v10.04: Corruption weakens your damage
         if (weakenT > 0f) dmg = UndeadRules.weakened(dmg)
         if (deathWeakT > 0f) dmg = max(1, (dmg * PotionBarRules.WEAK_MULT).toInt())
@@ -18194,7 +18225,8 @@ class GameView(context: Context) : View(context) {
             val list = gearEnchants.getOrPut(gearKey(w)) { mutableListOf() }
             list.removeAll { EnchantRules.parse(it) == null }
             if (list.none { EnchantRules.parse(it)?.first == m.first }) {
-                if (list.size < GearRules.slots(weaponLevel(w))) list.add(0, enc) else enchScrolls.add(enc)
+                // v10.22: legacy piece = Common, 1 slot
+                if (list.size < GearRules.slots(0)) list.add(0, enc) else enchScrolls.add(enc)
             }
         } else enchScrolls.add(enc)
         weaponEnchant = "NONE"
@@ -18241,7 +18273,7 @@ class GameView(context: Context) : View(context) {
         if (key.startsWith("W:")) return runCatching { weaponName(Weapon.valueOf(key.substring(2))) }.getOrDefault(key)
         return runCatching { armorName(Armor.valueOf(key.substring(2))) }.getOrDefault(key)
     }
-    private fun keySlots(key: String) = GearRules.slots(giLevelOf(key), giOfKey(key)?.rarity ?: 0)   // v10.21: rarity adds slots
+    private fun keySlots(key: String) = GearRules.slots(giOfKey(key)?.rarity ?: 0)   // v10.22: rarity alone, forge level adds none
     private fun keyEquipped(key: String): Boolean =
         giOfKey(key)?.let { giIsEquipped(it) } ?: (
         (weapon?.let { gearKey(it) } == key) || bodyPieces().any { gearKey(it) == key } || (equippedShield?.let { gearKey(it) } == key))
@@ -18578,19 +18610,21 @@ class GameView(context: Context) : View(context) {
 
     /** Enchant slot pips: filled violet diamonds, empty hollow circles. */
     private fun enchSlotPips855(canvas: Canvas, x: Float, y: Float, filled: Int, slots: Int) {
-        for (k in 0 until slots) {
-            val gx = x + k * 26f
+        // v10.22: 22px spacing fits God gear's 9 pips; copies grandfathered
+        // over the new rarity cap still draw (filled may exceed slots).
+        for (k in 0 until max(slots, filled)) {
+            val gx = x + k * 22f
             if (k < filled) {
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(70, 0xA6, 0x7C, 0xFF)
-                canvas.drawCircle(gx, y, 11f, paint)
+                canvas.drawCircle(gx, y, 9.5f, paint)
                 paint.color = MenuUiArt.VIOLET_ARCANE
-                MenuUiArt.drawDiamond(canvas, gx, y, 8f, paint)
+                MenuUiArt.drawDiamond(canvas, gx, y, 7f, paint)
             } else {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f
                 paint.color = MenuUiArt.GOLD_DEEP
-                canvas.drawCircle(gx, y, 7f, paint)
+                canvas.drawCircle(gx, y, 6f, paint)
                 paint.style = Paint.Style.FILL
             }
         }
@@ -18672,8 +18706,8 @@ class GameView(context: Context) : View(context) {
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(215, 205, 214, 232)
                     val desc = if (list.isEmpty()) "No enchantments yet"
-                        else ellipsize(shopDescPaint, enchPrefix(row.key).trim(), r.width() - 112f - 190f - slots * 26f)
-                    canvas.drawText(desc, tx + 20f + slots * 26f, r.top + 82f, shopDescPaint)
+                        else ellipsize(shopDescPaint, enchPrefix(row.key).trim(), r.width() - 112f - 190f - max(slots, list.size) * 22f)
+                    canvas.drawText(desc, tx + 20f + max(slots, list.size) * 22f, r.top + 82f, shopDescPaint)
                     shopStatPaint.textAlign = Paint.Align.RIGHT
                     shopStatPaint.color = MenuUiArt.GOLD_BRIGHT
                     canvas.drawText(list.size.toString() + "/" + slots + " SLOTS", r.right - 24f, r.top + 42f, shopStatPaint)
@@ -18707,11 +18741,11 @@ class GameView(context: Context) : View(context) {
                     enchSlotPips855(canvas, tx + 8f, r.top + 74f, itemEnchants(row.key).size, keySlots(row.key))
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(220, 220, 226, 240)
-                    val note = kindTxt + " · more slots at +3, +6, +9 and from rarity (FORGE)" +
+                    val note = kindTxt + " · slots by rarity: Common 1 to God 9" +
                         (if (keyKind(row.key) == EnchantKind.ARMOR) " · same enchant on several pieces adds up, max VII God" else "") +
                         (if (keyEquipped(row.key)) "" else " · not equipped: no effect")
-                    canvas.drawText(ellipsize(shopDescPaint, note, r.width() - 112f - 40f - keySlots(row.key) * 26f),
-                        tx + 20f + keySlots(row.key) * 26f, r.top + 82f, shopDescPaint)
+                    canvas.drawText(ellipsize(shopDescPaint, note, r.width() - 112f - 40f - max(keySlots(row.key), itemEnchants(row.key).size) * 22f),
+                        tx + 20f + max(keySlots(row.key), itemEnchants(row.key).size) * 22f, r.top + 82f, shopDescPaint)
                 }
                 2 -> if (d != null) {
                     val rk = row.rank
@@ -18908,8 +18942,7 @@ class GameView(context: Context) : View(context) {
         }
         coins -= cost
         if (gi != null) { gi.level = lv + 1; if (giIsEquipped(gi)) giMirror() } else gearLevels[key] = lv + 1
-        smithNote = label + " is now +" + (lv + 1) +
-            (if (GearRules.slots(lv + 1, gi?.rarity ?: 0) > GearRules.slots(lv, gi?.rarity ?: 0)) " · new enchant slot!" else "")
+        smithNote = label + " is now +" + (lv + 1)   // v10.22: forge level adds no enchant slots
         sound.play("levelup", 0.6f)
         saveGear()
     }
@@ -18951,12 +18984,12 @@ class GameView(context: Context) : View(context) {
             return
         }
         val inst = giNew(isW, w?.name ?: a!!.name, g.rarity, g.lv, g.affixes.toMutableList())
-        if (!isW && g.setId.isNotEmpty()) inst.setId = g.setId   // v8.45
+        if (g.setId.isNotEmpty()) inst.setId = g.setId   // v8.45; v10.22 weapons too
         if (isW) ownedWeapons.add(w!!.name) else ownedArmor.add(a!!.name)
         sound.play("levelup", 0.6f)
         // v10.02: pickup text only for Legendary-or-higher rarity.
         if (inst.rarity >= 4) {
-            val label2 = if (giIsSet(inst)) ArmorSetRules.displayName(inst.setId, (a?.label ?: "")) + lvTag(inst.level) else (w?.label ?: a?.label ?: "") + lvTag(g.lv)
+            val label2 = if (giIsSet(inst)) ArmorSetRules.displayName(inst.setId, (w?.label ?: a?.label ?: "")) + lvTag(inst.level) else (w?.label ?: a?.label ?: "") + lvTag(g.lv)
             val msg = GearLootRules.rarityName(inst.rarity).uppercase() + (if (giIsSet(inst)) " · SET" else "") + ": " + label2 +
                 (if (inst.affixes.isNotEmpty()) " · " + giAffixSummary(inst) else "")
             netText(FloatText(g.x, g.y - 50f, msg, 1.8f, if (giIsSet(inst)) SET_GREEN else col, true))
@@ -18969,7 +19002,7 @@ class GameView(context: Context) : View(context) {
     private fun giGround(x: Float, y: Float, w: Weapon?, a: Armor?, lv: Int, monsterLv: Int, tier: Int): GroundGear {
         val body = a != null && a.slot in ArmorRules.BODY_SLOTS && !a.isShield
         val rar = GearLootRules.rollRarity(monsterLv, tier, Random, if (body || w != null) setT().rarityBoost else 0.0)   // v8.45 Seeker
-        val sid = if (body) ArmorSetRules.rollSet(tier, Random) else ""
+        val sid = if (body || w != null) ArmorSetRules.rollSet(tier, Random) else ""   // v10.22: weapons roll sets
         return GroundGear(x, y, GearRules.GROUND_LIFE, w, a, lv, Random.nextFloat() * 6.28f, rar, GearLootRules.rollAffixes(w != null, rar, Random), sid)
     }
 
@@ -19070,18 +19103,12 @@ class GameView(context: Context) : View(context) {
                     else -> Color.argb(70, 0x3E, 0x4B, 0x6B)
                 }
                 canvas.drawRoundRect(RectF(sx + 1.5f, r.top + 52f, sx + segW - 1.5f, r.top + 64f), 5f, 5f, paint)
-                // slot-unlock ticks at +3, +6, +9
-                if (k == 2 || k == 5 || k == 8) {
-                    paint.color = MenuUiArt.VIOLET_ARCANE
-                    MenuUiArt.drawDiamond(canvas, sx + segW - 1.5f, r.top + 58f, 4.5f, paint)
-                }
             }
             shopDescPaint.textAlign = Paint.Align.LEFT
             shopDescPaint.color = Color.argb(220, 220, 226, 240)
-            val unlock = if (!maxed && GearRules.slots(lv + 1, sp.rarity) > sp.slotsNow) "  ·  +1 enchant slot!" else ""
-            canvas.drawText(ellipsize(shopDescPaint, sp.effect + unlock, r.width() - 112f - 230f), tx, r.top + 96f, shopDescPaint)
+            canvas.drawText(ellipsize(shopDescPaint, sp.effect, r.width() - 112f - 230f), tx, r.top + 96f, shopDescPaint)   // v10.22: no slot unlocks from forging
             // enchant slot pips, top right
-            enchSlotPips855(canvas, r.right - 24f - (sp.slotsNow - 1) * 26f - 8f, r.top + 34f, sp.used, sp.slotsNow)
+            enchSlotPips855(canvas, r.right - 24f - (max(sp.slotsNow, sp.used) - 1) * 22f - 8f, r.top + 34f, sp.used, sp.slotsNow)
             shopStatPaint.textAlign = Paint.Align.RIGHT
             shopStatPaint.color = if (maxed) MenuUiArt.VIOLET_ARCANE else MenuUiArt.GOLD_BRIGHT
             canvas.drawText(if (maxed) "MAX +" + lv else "+" + lv + " → +" + (lv + 1), r.right - 24f, r.top + 96f, shopStatPaint)
@@ -19188,6 +19215,7 @@ class GameView(context: Context) : View(context) {
             val pool = crateWeaponPool849()
             val w = pool[Random.nextInt(pool.size)]
             g = giNew(true, w.name, rar, lv, GearLootRules.rollAffixes(true, rar, Random))
+            g.setId = CrateRules.rollArmorSet(grade, Random)   // v10.22: weapon sets from crates
             ownedWeapons.add(w.name)
         }
         if (g.rarity >= 3 || giIsSet(g)) sound.play("levelup", 0.8f) else sound.play("buy")
@@ -20345,6 +20373,7 @@ class GameView(context: Context) : View(context) {
             "SH" -> shardCard925(n ?: return null, u)   // v9.25
             "AF" -> artifactCard970(n ?: return null, u)   // v9.70
             "CF" -> craftCard976(arg, u)   // v9.76
+            "UP" -> upgradeCard1022(n ?: return null, u)   // v10.22
             "MV" -> gmMapVoteCard(u)   // v8.14
             "SP" -> spellCard(SpellType.values().getOrNull(n ?: return null) ?: return null, u)
             "SK" -> skillCard(SkillType.values().getOrNull(n ?: return null) ?: return null, u)
@@ -20670,7 +20699,7 @@ class GameView(context: Context) : View(context) {
 
     private fun enchCardKey(e: EnchRow) = "EN:" + e.type + "|" + e.key + "|" + e.id + "|" + e.rank + "|" + e.scroll + "|" + e.idx
     private fun enchExtra(key: String): List<Pair<String, Int>> =
-        listOf("More slots open at +3, +6 and +9 (Blacksmith)." to MenuViewRules.K_GREY) +
+        listOf("Slots come from rarity alone: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Super Rare 7, Mega Rare 8, God 9." to MenuViewRules.K_GREY) +
             (if (keyKind(key) == EnchantKind.ARMOR) listOf("The same enchant on several armor pieces adds up, max III." to MenuViewRules.K_GREY) else emptyList())
 
     /** What a Smith row says about an item (shared by the row and its card). */
@@ -20703,11 +20732,10 @@ class GameView(context: Context) : View(context) {
             else "Block " + bNow + (if (hasPerk) " · " + pieceStat(a, lv) else "")
     }
     val maxed = lv >= GearRules.maxLevel(level)
-    val slotsNow = GearRules.slots(lv, gi?.rarity ?: 0)   // v10.21
+    val slotsNow = GearRules.slots(gi?.rarity ?: 0)   // v10.22: rarity alone
     val used = if (gi != null) gi.enchants.size else gearEnchants[key]?.size ?: 0
     val keyOut = if (gi != null) "I:" + gi.id else key
-    val slotPart = if (!maxed && GearRules.slots(lv + 1, gi?.rarity ?: 0) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
-        else "Enchant slots: " + slotsNow
+    val slotPart = "Enchant slots: " + slotsNow + " (" + GearLootRules.rarityName(gi?.rarity ?: 0) + ")"   // v10.22
     val desc = effect + " · " + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
     val cost = if (maxed) 0 else corruptPrice992(GearRules.upgradeCost(price, lv + 1, gi?.rarity ?: 0))   // v10.20
         return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost, gi?.rarity ?: 0)
@@ -31644,7 +31672,12 @@ class GameView(context: Context) : View(context) {
             if (swingSpecial917 && !offhandActive917) dmg917 = max(1, (dmg917 * WeaponMastery917.specialMult(effMasteryLv917(w.kind))).toInt())
             if (offhandActive917) dmg917 = max(1, dmg917 / 2)
         }
-        val dmg = gearDmg(w, dmg917) + flat940(w, (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + setT().weaponDamage + (if (pieceIn(ArmorSlot.GLOVES) == Armor.TITAN_GAUNTLETS) 2 else 0))   // v8.38 affix; v8.45 Vanguard; v9.40 speed-scaled
+        // v10.22: socketed shards add flat damage; an awakened weapon hits +25% harder.
+        val dmg = WeaponUpgrades1022.awakenedDamage(
+            gearDmg(w, dmg917) + flat940(w, (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + setT().weaponDamage +
+                activeSockets1022(w) * WeaponUpgrades1022.SOCKET_DMG +
+                (if (pieceIn(ArmorSlot.GLOVES) == Armor.TITAN_GAUNTLETS) 2 else 0)),
+            isAwakened1022(w))
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
         // v9.61 vampire form drinks life on every weapon hit.
@@ -32690,7 +32723,7 @@ class GameView(context: Context) : View(context) {
     private fun shardWeaponHit925(c: Crawler, dmg: Int, crit: Boolean, w: Weapon? = weapon, affOverride970: Shards925.Affinity? = null, power970: Int = 1): Int {
         val aff0 = affOverride970 ?: w?.let { weaponInfusion925[it.name] }?.let { Shards925.byName(it) } ?: return 0   // v9.39 infusion; v9.70 artifact override
         val aff = if (aff0.name == "Unbound") Shards925.AFFINITIES[Random.nextInt(19)] else aff0
-        var bonus = max(1, flat940(w ?: heldWeapon(), dmg / 4 + level / 4)) * power970   // v9.40 speed-scaled rider; v9.70 artifact x2
+        var bonus = max(1, (flat940(w ?: heldWeapon(), dmg / 4 + level / 4) * (if (affOverride970 == null) WeaponUpgrades1022.infuseMult(infuseTier1022(w)) else 1f)).toInt()) * power970   // v10.22: infusion tier scales the effect
         spawnBurst(c.x, c.y - 20f, aff.color, 10, 240f)
         when (aff.name) {
             "Ember" -> { c.bleedT = max(c.bleedT, 3f); c.bleedLv = max(c.bleedLv, 3) }
@@ -32777,9 +32810,21 @@ class GameView(context: Context) : View(context) {
             val w = weapon
             if (w == null) { addChat("Equip a weapon first, then infuse a shard into it.", RUNE_RED); sound.play("error", 0.6f); return }
             val old = weaponInfusion925[w.name]
-            shardCounts925[aff.name] = shardCount925(aff.name) - 1
-            weaponInfusion925[w.name] = aff.name
-            addChat("Infused a " + aff.name + " shard into your " + w.label + (if (old != null) " (the old " + old + " infusion is lost)" else "") + ": " + aff.weaponDesc + ".", aff.color)
+            if (old == aff.name) {
+                // v10.22: infusing the same affinity raises the tier I -> V.
+                val tier = infuseTier1022(w)
+                if (tier >= WeaponUpgrades1022.MAX_INFUSE_TIER) { addChat("Your " + w.label + " infusion is already tier V, the max.", aff.color); return }
+                val cost = WeaponUpgrades1022.infuseCostShards(tier + 1)
+                if (shardCount925(aff.name) < cost) { addChat("Tier " + WeaponUpgrades1022.tierName(tier + 1) + " needs " + cost + " " + aff.name + " shards — you have " + shardCount925(aff.name) + ".", RUNE_RED); sound.play("error", 0.6f); return }
+                shardCounts925[aff.name] = shardCount925(aff.name) - cost
+                weaponInfuseTier1022[w.name] = tier + 1
+                addChat("Your " + w.label + " " + aff.name + " infusion rose to tier " + WeaponUpgrades1022.tierName(tier + 1) + " (effect x" + WeaponUpgrades1022.infuseMult(tier + 1) + ").", aff.color)
+            } else {
+                shardCounts925[aff.name] = shardCount925(aff.name) - 1
+                weaponInfusion925[w.name] = aff.name
+                weaponInfuseTier1022[w.name] = 1
+                addChat("Infused a " + aff.name + " shard into your " + w.label + (if (old != null) " (the old " + old + " infusion is lost)" else "") + ": " + aff.weaponDesc + ". Infuse again to raise its tier.", aff.color)
+            }
         }
         floatTexts.add(FloatText(hx, hz - 120f, aff.name.uppercase() + " INFUSED!", 1.8f, aff.color, true))
         spawnRing(hx, hz, aff.color, 220f)
@@ -32803,7 +32848,7 @@ class GameView(context: Context) : View(context) {
             sound.play("error", 0.6f); return
         }
         coins -= Shards925.STRIP_COST
-        if (toArmor) armorInfusion925.remove(name) else weaponInfusion925.remove(name)
+        if (toArmor) armorInfusion925.remove(name) else { weaponInfusion925.remove(name); weaponInfuseTier1022.remove(name) }   // v10.22: tier strips with it
         val aff = Shards925.byName(affName)
         addChat("Stripped the " + affName + " infusion for " + Shards925.STRIP_COST + " coins. The shard is destroyed.", aff?.color ?: Color.WHITE)
         sound.play("buy")
@@ -32860,6 +32905,142 @@ class GameView(context: Context) : View(context) {
         sound.play("coin")
         saveGear()
     }
+    // ---- v10.22 weapon upgrades: +levels, infuse tiers, sets, mastery, sockets, awakened ----
+    private fun upgradeRows1022(): List<Triple<String, String, Int>> {
+        val w = weapon
+        val gi = giEquippedWeapon()
+        val rar = gi?.rarity ?: 0
+        val inf = weaponInfusion925Obj()
+        val tier = infuseTier1022(w)
+        val setId = gi?.setId ?: ""
+        val mast = if (w == null) 0 else masteryLv917(w.kind)
+        val gems = socketGems1022(w)
+        val awakened = isAwakened1022(w)
+        return listOf(
+            Triple("+LEVELS (FORGE)", (w?.label ?: "No weapon") + " +" + (gi?.level ?: if (w == null) 0 else weaponLevel(w)) +
+                " · +5% damage a level, Blacksmith max +" + GearRules.maxLevel(level), Color.rgb(0xFF, 0x8A, 0x3C)),
+            Triple("INFUSE TIERS", if (inf == null) "No infusion — infuse a shard in SHARDS, then again to raise its tier"
+                else inf.name + " tier " + WeaponUpgrades1022.tierName(tier) + " · effect x" + WeaponUpgrades1022.infuseMult(tier) +
+                    if (tier < WeaponUpgrades1022.MAX_INFUSE_TIER) " · next tier needs " + WeaponUpgrades1022.infuseCostShards(tier + 1) + " " + inf.name + " shards" else " · MAX",
+                inf?.color ?: RUNE_GREY),
+            Triple("WEAPON SET", if (ArmorSetRules.isSet(setId)) ArmorSetRules.def(setId)!!.title + " · " + setT().count(setId) + " pieces equipped (weapon counts)"
+                else "No set — weapons can roll a named set from drops and crates, counting toward 2/4/6 bonuses", SET_GREEN),
+            Triple("MASTERY", if (w == null) "Equip a weapon" else w.kind.name + " mastery Lv" + mast + " " + WeaponUpgrades1022.masteryRank(mast) +
+                " · +" + WeaponMastery917.dmgBonus(mast) + " dmg, special " + WeaponMastery917.specialName(w.kind), Color.rgb(0xFF, 0xD7, 0x00)),
+            Triple("SOCKETS", GearLootRules.rarityName(rar) + " weapon: " + WeaponUpgrades1022.sockets(rar) + " sockets · " +
+                gems.size + " filled" + (if (gems.isNotEmpty()) " (" + gems.joinToString(", ") + ")" else "") +
+                " · each gem +" + WeaponUpgrades1022.SOCKET_DMG + " damage a hit", Color.rgb(0xB0, 0x6B, 0xFF)),
+            Triple("AWAKENED", when {
+                awakened -> "AWAKENED · +25% weapon damage"
+                w == null -> "Equip a weapon"
+                else -> "Needs +10 forge, mastery 10, infusion tier III · costs " + WeaponUpgrades1022.AWAKEN_DUST +
+                    " dust + " + WeaponUpgrades1022.AWAKEN_ESSENCE + " Essence"
+            }, Color.rgb(0xFF, 0xF2, 0xB0))
+        )
+    }
+
+    private fun drawUpgradeRows1022(canvas: Canvas) {
+        val rows = upgradeRows1022()
+        for (i in rows.indices) {
+            val r = armoryRowRect(i)
+            if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+            val (title, desc, col) = rows[i]
+            MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = col, highlighted = i == 5 && isAwakened1022(weapon))
+            paint.style = Paint.Style.FILL
+            paint.color = col
+            canvas.drawCircle(r.left + 56f, r.centerY(), 30f, paint)
+            shopNamePaint.textAlign = Paint.Align.LEFT
+            shopNamePaint.color = Color.WHITE
+            canvas.drawText(title, r.left + 112f, r.top + 42f, shopNamePaint)
+            shopDescPaint.textAlign = Paint.Align.LEFT
+            shopDescPaint.color = Color.argb(215, 205, 214, 232)
+            canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 150f), r.left + 112f, r.top + 82f, shopDescPaint)
+            shopStatPaint.textAlign = Paint.Align.RIGHT
+            shopStatPaint.color = col
+            canvas.drawText("OPEN >", r.right - 24f, r.top + 42f, shopStatPaint)
+        }
+    }
+
+    private fun socketShard1022() {
+        val w = weapon ?: return
+        val cap = WeaponUpgrades1022.sockets(giEquippedWeapon()?.rarity ?: 0)
+        val gems = weaponSockets1022.getOrPut(w.name) { mutableListOf() }
+        if (gems.size >= cap) { addChat("No empty socket — a " + GearLootRules.rarityName(giEquippedWeapon()?.rarity ?: 0) + " weapon holds " + cap + ".", RUNE_RED); sound.play("error", 0.6f); return }
+        val aff = Shards925.AFFINITIES.filter { shardCount925(it.name) > 0 }.maxByOrNull { shardCount925(it.name) }
+        if (aff == null) { addChat("No raw shards to socket.", RUNE_RED); sound.play("error", 0.6f); return }
+        shardCounts925[aff.name] = shardCount925(aff.name) - 1
+        gems.add(aff.name)
+        addChat("Socketed a " + aff.name + " shard into your " + w.label + " (" + gems.size + "/" + cap + "): +" + WeaponUpgrades1022.SOCKET_DMG + " damage a hit.", aff.color)
+        sound.play("levelup", 0.8f)
+        saveGear()
+    }
+
+    private fun unsocketShard1022() {
+        val w = weapon ?: return
+        val gems = weaponSockets1022[w.name] ?: return
+        if (gems.isEmpty()) return
+        val aff = gems.removeAt(gems.lastIndex)
+        shardCounts925[aff] = shardCount925(aff) + 1
+        addChat("Removed the " + aff + " gem from your " + w.label + "; the shard is back in your bag.", Shards925.byName(aff)?.color ?: Color.WHITE)
+        sound.play("buy")
+        saveGear()
+    }
+
+    private fun awakenWeapon1022() {
+        val w = weapon ?: return
+        if (isAwakened1022(w)) return
+        val gi = giEquippedWeapon()
+        if (!WeaponUpgrades1022.canAwaken(gi?.level ?: weaponLevel(w), masteryLv917(w.kind), infuseTier1022(w))) {
+            addChat("Awakening needs +10 forge, " + w.kind.name + " mastery 10 and infusion tier III.", RUNE_RED); sound.play("error", 0.6f); return
+        }
+        if (shardDust976 < WeaponUpgrades1022.AWAKEN_DUST || essence976 < WeaponUpgrades1022.AWAKEN_ESSENCE) {
+            addChat("Awakening costs " + WeaponUpgrades1022.AWAKEN_DUST + " dust + " + WeaponUpgrades1022.AWAKEN_ESSENCE +
+                " Essence — you have " + shardDust976 + " dust, " + essence976 + " Essence.", RUNE_RED); sound.play("error", 0.6f); return
+        }
+        shardDust976 -= WeaponUpgrades1022.AWAKEN_DUST
+        essence976 -= WeaponUpgrades1022.AWAKEN_ESSENCE
+        awakenedWeapons1022.add(w.name)
+        addChat("Your " + w.label + " AWAKENS! +25% weapon damage, forever.", Color.rgb(0xFF, 0xF2, 0xB0))
+        floatTexts.add(FloatText(hx, hz - 140f, "AWAKENED!", 2.2f, Color.rgb(0xFF, 0xF2, 0xB0), true))
+        spawnRing(hx, hz, Color.rgb(0xFF, 0xF2, 0xB0), 260f)
+        sound.play("levelup", 1f)
+        saveGear()
+    }
+
+    private fun upgradeCard1022(row: Int, u: Float): MCard? {
+        val rows = upgradeRows1022()
+        val (title, desc, col) = rows.getOrNull(row) ?: return null
+        val w = weapon
+        val lines = ArrayList<RdLine>()
+        lines.add(RdLine(title, RuneViewRules.titlePx(u), col, true))
+        lines.add(RdLine(desc + ".", RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
+        lines.add(RdLine("Equipped: " + (w?.label ?: "none") + " · coins " + coins + " · dust " + shardDust976 + " · Essence " + essence976,
+            RuneViewRules.metaPx(u), RUNE_GREY, true, 8f * u))
+        val btns = ArrayList<MBtn>()
+        when (row) {
+            0 -> btns.add(MBtn("FORGE +1 LEVEL", col, enabled = w != null) { upgradeGear(giEquippedWeapon() ?: w!!) })
+            1 -> {
+                val inf = weaponInfusion925Obj()
+                if (inf != null && infuseTier1022(w) < WeaponUpgrades1022.MAX_INFUSE_TIER)
+                    btns.add(MBtn("RAISE TO TIER " + WeaponUpgrades1022.tierName(infuseTier1022(w) + 1) +
+                        " (" + WeaponUpgrades1022.infuseCostShards(infuseTier1022(w) + 1) + " " + inf.name + " shards)", inf.color,
+                        enabled = shardCount925(inf.name) >= WeaponUpgrades1022.infuseCostShards(infuseTier1022(w) + 1)) { infuseShard925(inf, false) })
+                if (inf != null) btns.add(MBtn("STRIP INFUSION (" + Shards925.STRIP_COST + "c)", RUNE_RED,
+                    armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(false) })
+            }
+            3 -> if (w != null) btns.add(MBtn("TRAIN MASTERY (100c, +10 XP)", col, enabled = coins >= 100) {
+                coins -= 100; gainMastery917(w.kind, 10); saveGear()
+            })
+            4 -> {
+                btns.add(MBtn("SOCKET A SHARD", col, enabled = w != null && shardCounts925.values.sum() > 0) { socketShard1022() })
+                if (socketGems1022(w).isNotEmpty()) btns.add(MBtn("UNSOCKET LAST GEM", RUNE_GOLD) { unsocketShard1022() })
+            }
+            5 -> if (!isAwakened1022(w)) btns.add(MBtn("AWAKEN (" + WeaponUpgrades1022.AWAKEN_DUST + " dust + " +
+                WeaponUpgrades1022.AWAKEN_ESSENCE + " Essence)", col, armLabel = "AWAKEN THIS WEAPON?", enabled = w != null) { awakenWeapon1022() })
+        }
+        return MCard(title, "WEAPON UPGRADES", col, lines, btns)
+    }
+
     /** Shard detail card: counts, current infusions, infuse/strip buttons. */
     private fun shardCard925(idx: Int, u: Float): MCard? {
         val aff = Shards925.AFFINITIES.getOrNull(idx) ?: return null
@@ -38250,17 +38431,18 @@ class GameView(context: Context) : View(context) {
             canvas.drawText(
                 when {
                     armoryTab == 2 && enchNote.isNotEmpty() -> "$coins coins · $enchNote"
-                    armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · more slots at +3, +6, +9 and from rarity" else "")
+                    armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · slots by rarity, God gear holds 9" else "")
                     armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · " + setProgressText()   // v8.49
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
                     armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"
                     armoryTab == 5 -> "$coins coins · Forge artifacts: " + Artifacts970.SHARD_COST + " matching shards (Unbound counts) + " + Artifacts970.COIN_COST + "c"
                     armoryTab == 6 -> "$coins coins · " + shardDust976 + " Shard Dust · " + essence976 + " Essence · salvage gear, craft chosen kind/slot"
+                    armoryTab == 7 -> "$coins coins · Weapon upgrades: " + (weapon?.label ?: "equip a weapon") + (if (isAwakened1022(weapon)) " · AWAKENED" else "")
                     armoryTab != 3 -> "$coins coins"
                     smithNote.isNotEmpty() -> "$coins coins · $smithNote"
                     else -> "$coins coins · Blacksmith: tap your gear to read it and upgrade it"
                 }, w / 2f, p.top + 142f, subPaint)
-            for (tab in 0..6) {   // v9.70: + ARTIFACT, v9.76: + CRAFT
+            for (tab in 0..7) {   // v9.70: + ARTIFACT, v9.76: + CRAFT, v10.22: + UPGRADES
                 val r = armoryTabRect(tab)
                 val active = armoryTab == tab
                 MenuUiArt.drawTab(canvas, r, 18f, active)
@@ -38273,7 +38455,8 @@ class GameView(context: Context) : View(context) {
                     3 -> "FORGE"
                     4 -> "SHARDS"
                     5 -> "ARTIFACT"
-                    else -> "CRAFT"
+                    6 -> "CRAFT"
+                    else -> "UPGRADE"
                 }
                 canvas.drawText(subLabel, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
                 }
@@ -38290,6 +38473,8 @@ class GameView(context: Context) : View(context) {
                 drawArtifactRows970(canvas)   // v9.70 forge artifacts
             } else if (armoryTab == 6) {
                 drawCraftRows976(canvas)   // v9.76 salvage + craft
+            } else if (armoryTab == 7) {
+                drawUpgradeRows1022(canvas)   // v10.22 weapon upgrades
             } else {
                 // v7.54 SMITH: the Blacksmith upgrades your gear.
                 drawSmithRows(canvas)
@@ -38307,6 +38492,7 @@ class GameView(context: Context) : View(context) {
                     4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
                     5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
                     6 -> craftCatalog976().size   // v9.76 CRAFT rows
+                    7 -> 6   // v10.22 UPGRADES rows
                     else -> smithItems().size  // v7.54 SMITH
                 }
                 val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())   // v8.49
@@ -41351,7 +41537,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         val total = p.right - p.left - 48f
         val gap = 8f
-        val tabW = (total - gap * 6f) / 7f   // v9.25 SHARDS, v9.70 ARTIFACT, v9.76 CRAFT
+        val tabW = (total - gap * 7f) / 8f   // v10.22: + UPGRADES
         val left = p.left + 24f + tab * (tabW + gap)
         return RectF(left, p.top + 158f, left + tabW, p.top + 202f)
     }
@@ -41377,6 +41563,7 @@ class GameView(context: Context) : View(context) {
             4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
             5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
             6 -> craftCatalog976().size   // v9.76 CRAFT rows
+            7 -> 6   // v10.22 UPGRADES rows
             else -> smithItems().size  // v7.54 SMITH
         }
         val contentH = count * (if (armoryTab <= 1) crateRowH849() else armoryRowH())
@@ -45046,6 +45233,12 @@ class GameView(context: Context) : View(context) {
                                 armoryScrollY = 0f
                                 return true
                             }
+                            if (armoryTabRect(7).contains(x, y) && armoryTab != 7) {
+                                armoryTab = 7
+                                menuScroll1015 = 0f
+                                armoryScrollY = 0f
+                                return true
+                            }
                             if (!menuReplay1015 && continueRect().contains(x, y)) {
                                 menuOpen = false
                                 return true
@@ -45244,6 +45437,8 @@ class GameView(context: Context) : View(context) {
                                     if (row in Shards925.AFFINITIES.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("SH:" + row, 1)
                                 } else if (armoryTab == 5) {
                                     if (row in 0 until Artifacts970.ARTIFACTS.size * 2 && y >= armoryListTop() && y <= armoryListBottom()) openCard("AF:" + row, 1)   // v9.70
+                                } else if (armoryTab == 7) {
+                                    if (row in 0 until 6 && y >= armoryListTop() && y <= armoryListBottom()) openCard("UP:" + row, 1)   // v10.22
                                 } else if (armoryTab == 6) {
                                     val catalog976 = craftCatalog976()
                                     if (row in catalog976.indices && y >= armoryListTop() && y <= armoryListBottom())

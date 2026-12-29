@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 /** v9.17 weapon overhaul rules: mastery, specials, combo, elements, dual wield, legendaries. */
 object WeaponMastery917 {
-    const val MAX_MASTERY = 20
+    const val MAX_MASTERY = 30   // v10.22: mastery ranks to Grandmaster
     const val SPECIAL_EVERY = 5
     const val COMBO_WINDOW = 1.4f
     const val LEGENDARY_CHANCE = 0.004f // per weapon kill
@@ -16,7 +16,7 @@ object WeaponMastery917 {
         return lv
     }
     fun dmgBonus(masteryLv: Int) = masteryLv / 2                 // +1 dmg per 2 mastery levels
-    fun speedMult(masteryLv: Int) = 1f + masteryLv * 0.015f       // up to +30% attack speed
+    fun speedMult(masteryLv: Int) = 1f + minOf(masteryLv, 20) * 0.015f   // v10.22: speed caps at +30% (Lv20); damage keeps growing to 30
     fun comboMult(combo: Int) = if (combo % 3 == 0 && combo > 0) 1.5f else 1f
     fun specialMult(masteryLv: Int) = 1.6f + masteryLv * 0.03f
 

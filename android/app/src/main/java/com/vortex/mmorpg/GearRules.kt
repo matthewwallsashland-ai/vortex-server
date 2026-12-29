@@ -10,9 +10,9 @@ import kotlin.math.min
  *    (rounded up, so even a 1-2 damage hit gains), +10 doubles it.
  *  - Armor block per level moved to ArmorRules in v7.56 (it is now
  *    split across the six armor slots and the shield).
- *  - Enchant slots: 1 at +0, one more at +3, +6 and +9, plus a
- *    rarity bonus (v10.21: Rare/Epic +1, Legendary/Mythic +2,
- *    Super Rare/Mega Rare +3, God +4; max 8).
+ *  - Enchant slots come from rarity alone (v10.22): Common 1,
+ *    Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6,
+ *    Super Rare 7, Mega Rare 8, God 9. Forge level adds none.
  *  - The Blacksmith's price for the next level grows with the
  *    level and the item's shop price.
  *  - Monsters sometimes drop a leveled piece of gear.
@@ -23,7 +23,7 @@ object GearRules {
     /** Math safety only. */
     const val HARD_MAX = 5000
     const val WEAPON_PCT_PER_LEVEL = 5   // v8.40: was 10
-    const val MAX_SLOTS = 8   // v10.21: 4 from +level, up to 4 more from rarity
+    const val MAX_SLOTS = 9   // v10.22: God rarity, the most
     /** Chance per kill that a monster drops a piece of gear (3%). */
     const val DROP_CHANCE = 0.03f
     const val GROUND_LIFE = 60f
@@ -45,13 +45,9 @@ object GearRules {
     /** A hit of dmg with a +lv weapon. */
     fun weaponDamage(dmg: Int, lv: Int): Int = dmg + weaponBonus(dmg, lv)
 
-    /** v10.21: bonus enchant slots by rarity (Common .. God). */
-    val RARITY_SLOT_BONUS = intArrayOf(0, 0, 1, 1, 2, 2, 3, 3, 4)
-    fun raritySlotBonus(rarity: Int) = RARITY_SLOT_BONUS[rarity.coerceIn(0, RARITY_SLOT_BONUS.lastIndex)]
-
-    /** Enchant slots: 1, then +1 at +3, +6 and +9, plus the rarity bonus. */
-    fun slots(lv: Int, rarity: Int = 0): Int =
-        min(MAX_SLOTS, 1 + clampLevel(lv) / 3 + raritySlotBonus(rarity))
+    /** v10.22: enchant slots by rarity alone (Common .. God); forge level adds none. */
+    val RARITY_SLOTS = intArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9)
+    fun slots(rarity: Int): Int = RARITY_SLOTS[rarity.coerceIn(0, RARITY_SLOTS.lastIndex)]
 
     /** Blacksmith price to raise an item from (toLevel - 1) to toLevel.
      *  base = 15 + price / 25, rounded to 5; cost = base x n(n+1)/2.

@@ -2538,3 +2538,50 @@ slots of one item — buy or scroll another copy
 and the copies stack, ranks adding together up
 to VII God. Removing takes out only the tapped
 copy, and duplicates survive trading.
+
+## v10.22 — Enchant slots by rarity alone
+
+Weapon and armor enchantment slots now come
+from rarity alone — the Blacksmith forge level
+adds none. Common holds 1 slot, Uncommon 2,
+Rare 3, Epic 4, Legendary 5, Mythic 6, Super
+Rare 7, Mega Rare 8 and God gear the most at 9,
+at any forge level. Backpack, Armory, Blacksmith
+and trading all read the same count, and the
+forge no longer promises slot unlocks. Copies
+already socketed past a piece's new rarity cap
+are kept and keep working; no new copy can be
+added until the piece is back under its cap.
+
+Weapon upgrades, all of them, in the new
+ARMORY > UPGRADE tab for your equipped weapon:
++levels at the forge (+5% damage a level);
+infusion tiers I-V (infuse the same affinity
+again, costing 2/3/4/5 shards, effect up to x3);
+weapon sets (weapons roll named sets from drops
+and crates and count toward 2/4/6 bonuses);
+mastery to Lv30 with ranks Novice to
+Grandmaster, trainable for coins; gem sockets
+by rarity (Common 0 to God 5, each socketed
+shard +2 damage a hit, unsocket returns it);
+and Awakened — a +10 weapon with mastery 10
+and infusion tier III awakens for 250 dust and
+50 Essence, +25% weapon damage forever.
+
+Balance pass, weapon/armor DPS against
+monsters and players at low, mid and high
+levels: high-level monsters were stacking HP
+ease, power and toughness into 13-second kills,
+so ease caps at x1.30, monster HP growth caps
+at +60% (damage still +100%) and toughness
+caps at 25% — same-level kills now run about
+2.6s at Lv1, 4s at Lv10, 6s at Lv20 and under
+9s at Lv80. Damage against players is 65%, so
+PvP no longer ends in 2-5 seconds. Outlier
+weapons were nudged (dagger, whip, sling and
+shield bash faster; spellblade, katana, rapier
+and storm wand slower), armor block now grows
+faster on heavier pieces (light ~32%, medium
+~44%, heavy 50% cap at +10), and mastery
+attack speed caps at +30% while its damage
+keeps growing to Lv30.
