@@ -23,7 +23,16 @@ enum class WeaponStat(val label: String, val shortLabel: String, val desc: Strin
     RANGE("Range", "RNG", "+4% weapon reach / projectile range per level"),
     ACCURACY("Accuracy", "ACC", "+0.5 to-hit per 2 levels & +0.75% crit chance per level"),
     BLEED("Bleed", "BLD", "+4% chance on hit to inflict stacking bleed (ticks every 0.75s for 3s)"),
-    CRIT_POWER("Crit Power", "CRIT", "+5% extra critical hit damage per level")
+    CRIT_POWER("Crit Power", "CRIT", "+5% extra critical hit damage per level"),
+    // v10.23: eight more weapon stats (append-only; old saves pad with zeros).
+    LIFESTEAL("Lifesteal", "LEECH", "heal 0.4% of weapon-hit damage per level"),
+    ELEMENTAL("Elemental", "ELEM", "+2% elemental bonus damage on weapon hits per level"),
+    ARMOR_PEN("Armor Pen", "PEN", "ignore 5% of monster toughness per level"),
+    EXECUTE("Execute", "EXEC", "+3% weapon damage vs foes below 30% HP per level"),
+    CHAIN("Chain Lightning", "CHAIN", "+2% chance on weapon hit to zap a nearby foe per level"),
+    COOLDOWN("Cooldown", "CDR", "skills & spells recharge 1.5% faster per level"),
+    FORTUNE("Fortune", "LUCK+", "+1.5% XP and loot drop chance per level"),
+    THORNS("Thorns", "THORN", "melee attackers take 1 damage per level")
 }
 
 object WeaponUpgradeRules {
@@ -100,6 +109,27 @@ object WeaponUpgradeRules {
         return (hitDmg * pct + 50) / 100
     }
 
+    // ---- v10.23 new-stat effects (all capped so rune overflow can't run away) ----
+    /** Lifesteal heal fraction of weapon-hit damage (0.4%/lv, cap 10%). */
+    fun lifestealFrac(lv: Int): Float = (0.004f * max(0, lv)).coerceAtMost(0.10f)
+    /** Elemental bonus percent of weapon-hit damage (2%/lv, cap 40%). */
+    fun elementalPct(lv: Int): Int = min(40, max(0, lv) * 2)
+    /** Share of a monster's toughness cut ignored (5%/lv, cap 75%). */
+    fun penFrac(lv: Int): Float = (0.05f * max(0, lv)).coerceAtMost(0.75f)
+    /** Execute bonus percent vs foes below EXECUTE_HP_FRAC (3%/lv, cap 60%). */
+    const val EXECUTE_HP_FRAC = 0.30f
+    fun executePct(lv: Int): Int = min(60, max(0, lv) * 3)
+    /** Chain lightning proc chance (2%/lv, cap 40%) and zap share of the hit. */
+    fun chainChance(lv: Int): Float = (0.02f * max(0, lv)).coerceAtMost(0.40f)
+    fun chainPct(lv: Int): Int = min(70, 25 + max(0, lv) * 2)
+    const val CHAIN_RANGE = 280f
+    /** Skill/spell cooldown tick multiplier (1.5%/lv faster, cap +30%). */
+    fun cooldownMult(lv: Int): Float = 1f + (0.015f * max(0, lv)).coerceAtMost(0.30f)
+    /** Fortune multiplier for XP and loot drop chance (1.5%/lv, cap +30%). */
+    fun fortuneMult(lv: Int): Float = 1f + (0.015f * max(0, lv)).coerceAtMost(0.30f)
+    /** Weapon thorns: flat damage back at a melee attacker (1/lv, cap 25). */
+    fun thornsDmg(lv: Int): Int = min(25, max(0, lv))
+
     fun statLvText(spent: Int, rune: Int): String {
         val sp = spent.coerceIn(0, STAT_CAP)
         val rn = max(0, rune)
@@ -119,6 +149,14 @@ object WeaponUpgradeRules {
             WeaponStat.ACCURACY -> "+${hitBonus(lv)} hit, +${"%.1f".format(lv * 0.75f)}% crit"
             WeaponStat.BLEED -> "${min(100, lv * 4)}% bleed (${bleedTickDmg(lv, 1)}/tick)"
             WeaponStat.CRIT_POWER -> "+${lv * 5}% crit dmg"
+            WeaponStat.LIFESTEAL -> "heal ${"%.1f".format(lifestealFrac(lv) * 100f)}% of hit dmg"
+            WeaponStat.ELEMENTAL -> "+${elementalPct(lv)}% elemental dmg"
+            WeaponStat.ARMOR_PEN -> "ignore ${(penFrac(lv) * 100f).toInt()}% toughness"
+            WeaponStat.EXECUTE -> "+${executePct(lv)}% vs <30% HP"
+            WeaponStat.CHAIN -> "${(chainChance(lv) * 100f).toInt()}% chain zap ${chainPct(lv)}%"
+            WeaponStat.COOLDOWN -> "cooldowns ${"%.1f".format((cooldownMult(lv) - 1f) * 100f)}% faster"
+            WeaponStat.FORTUNE -> "+${"%.1f".format((fortuneMult(lv) - 1f) * 100f)}% XP & loot"
+            WeaponStat.THORNS -> "${thornsDmg(lv)} melee thorns"
         }
     }
 

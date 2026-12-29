@@ -2585,3 +2585,22 @@ faster on heavier pieces (light ~32%, medium
 ~44%, heavy 50% cap at +10), and mastery
 attack speed caps at +30% while its damage
 keeps growing to Lv30.
+
+## v10.23 — Eight more weapon stats to upgrade
+
+Weapon upgrade points (2 per hero level, cap
+15 a stat, free reset) now buy fourteen stats
+instead of six. The eight new ones: Lifesteal
+(heal 0.4% of weapon-hit damage a level),
+Elemental (+2% elemental bonus damage a
+level), Armor Pen (ignore 5% of monster
+toughness a level), Execute (+3% damage vs
+foes below 30% HP a level), Chain Lightning
+(2% chance a level to zap a nearby foe for
+25%+ of the hit), Cooldown (skills and spells
+recharge 1.5% faster a level), Fortune (+1.5%
+XP and loot drop chance a level) and Thorns
+(melee attackers take 1 damage a level).
+Every effect is capped, weapon runes can roll
+the new stats too, and old saves keep their
+spent points with the new stats at zero.

@@ -8827,6 +8827,7 @@ class GameView(context: Context) : View(context) {
     private fun addXp(amount0: Int) {
         var amount = if (pbXpT > 0f) (amount0 * PotionBarRules.xpMult(pbXpTier)).toInt() else amount0   // v8.01 XP potion
         if (guild1016 == 2 && amount > 0) amount += amount * Legacy1016.guildLevel(guildXp1016) / 100
+        if (amount > 0) amount = (amount * WeaponUpgradeRules.fortuneMult(heldStat1023(WeaponStat.FORTUNE))).toInt()   // v10.23 Fortune XP
         if (amount0 > 0 && setT().xpPct > 0f) { val f = amount * setT().xpPct / 100f + setXpFrac; val add = f.toInt(); setXpFrac = f - add; amount += add }   // v8.45 Seeker, fractional carry
         // v7.60: no level cap.
         xp = (xp.toLong() + max(0, amount)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -10117,7 +10118,7 @@ class GameView(context: Context) : View(context) {
     private var conRegenAcc935 = 0f
     private var wisRegenAcc936 = 0f
     private var strRegenAcc937 = 0f
-    private fun luckLoot937() = 1f + 0.005f * effStat992(statLuck)   // v9.37 Luck +0.5% drop chance/pt
+    private fun luckLoot937() = (1f + 0.005f * effStat992(statLuck)) * WeaponUpgradeRules.fortuneMult(heldStat1023(WeaponStat.FORTUNE))   // v9.37 Luck; v10.23 Fortune loot
     /** v9.40: new-map monsters carry ~3x the HP/XP of Graveyard ones but
      *  dropped at the same flat rates (loot/min ~1/3). Gear/rune/scroll/shard
      *  chances are multiplied on the new maps; the Scar gets less because its
@@ -19891,6 +19892,9 @@ class GameView(context: Context) : View(context) {
         (weaponUpgrades[w.name]?.getOrNull(stat.ordinal) ?: 0).coerceIn(0, WeaponUpgradeRules.STAT_CAP)
     private fun weaponStatEff(w: Weapon, stat: WeaponStat): Int =
         WeaponUpgradeRules.effStat(weaponStatSpent(w, stat), equippedWeaponRuneStatBonus(w, stat))
+    /** v10.23: effective level of a stat on the equipped main weapon (0 unarmed). */
+    private fun heldStat1023(stat: WeaponStat): Int = weapon?.let { weaponStatEff(it, stat) } ?: 0
+    private var lifestealFrac1023 = 0f   // v10.23 fractional lifesteal carry
     private fun weaponTotalSpent(w: Weapon): Int =
         weaponUpgrades[w.name]?.sumOf { it.coerceIn(0, WeaponUpgradeRules.STAT_CAP) } ?: 0
 
@@ -19898,7 +19902,8 @@ class GameView(context: Context) : View(context) {
         val sp = weaponStatSpent(w, stat)
         if (sp >= WeaponUpgradeRules.STAT_CAP) return
         if (weaponPointsAvail() <= 0) { sound.play("error"); return }
-        val arr = weaponUpgrades.getOrPut(w.name) { IntArray(WeaponUpgradeRules.STATS.size) }
+        var arr = weaponUpgrades.getOrPut(w.name) { IntArray(WeaponUpgradeRules.STATS.size) }
+        if (arr.size < WeaponUpgradeRules.STATS.size) { arr = arr.copyOf(WeaponUpgradeRules.STATS.size); weaponUpgrades[w.name] = arr }   // v10.23 old 6-stat saves
         arr[stat.ordinal] = sp + 1
         sound.play("buy")
         saveGear()
@@ -23467,6 +23472,12 @@ class GameView(context: Context) : View(context) {
         if (armThn > 0 && kind == HIT_MELEE && src != null && aliveMonster(src) && pendingReflects.size < PENDING_V41_MAX) {
             pendingReflects.add(PendingHit(src, armThn))
             fxBurst(src.x, src.y - 10f, 5, 110f, 0.3f, 3.2f, Color.rgb(0xFF, 0x77, 0x44), 0, drag = 3f)
+        }
+        // v10.23 weapon Thorns stat: melee attackers take flat damage back.
+        val wthn = WeaponUpgradeRules.thornsDmg(heldStat1023(WeaponStat.THORNS))
+        if (wthn > 0 && kind == HIT_MELEE && src != null && aliveMonster(src) && pendingReflects.size < PENDING_V41_MAX) {
+            pendingReflects.add(PendingHit(src, wthn))
+            fxBurst(src.x, src.y - 10f, 5, 110f, 0.3f, 3.2f, Color.rgb(0xA8, 0xC8, 0x48), 0, drag = 3f)
         }
         // v7.67 Thorns / Retribution, and Adrenaline.
         val kth = kitStats[KitRules.B_THORNS]
@@ -31773,11 +31784,48 @@ class GameView(context: Context) : View(context) {
         if (!ally && deathWeakT > 0f) totalDmg = max(1, (totalDmg * PotionBarRules.WEAK_MULT).toInt())
         if (!ally && pbGiantT > 0f && !area && totalDmg > 0 && !pbCleaving) pbCleave(c, totalDmg)   // v8.04 Cleave potion
         if (!ally && pbLeechT > 0f && totalDmg > 0 && !dead) heroHp = min(maxHp(), heroHp + max(1, (totalDmg * PotionBarRules.leechFrac(pbLeechTier)).toInt()))
+        // v10.23 Elemental + Execute weapon stats ride weapon hits.
+        if (enchHit && totalDmg > 0) {
+            val elPct = WeaponUpgradeRules.elementalPct(weaponStatEff(hitWeapon939(), WeaponStat.ELEMENTAL))
+            if (elPct > 0) totalDmg += max(1, totalDmg * elPct / 100)
+            if (c.hp > 0 && c.hp <= mhp(c) * WeaponUpgradeRules.EXECUTE_HP_FRAC) {
+                val exPct = WeaponUpgradeRules.executePct(weaponStatEff(hitWeapon939(), WeaponStat.EXECUTE))
+                if (exPct > 0) totalDmg += max(1, totalDmg * exPct / 100)
+            }
+        }
         // v9.71: toughness grows per level — damage taken cut up to 40%.
-        if (totalDmg > 0) totalDmg = max(1, (totalDmg * MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.hunt1001) Corruption992.HUNT_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)).toInt())
+        // v10.23 Armor Pen ignores part of that toughness cut on weapon hits.
+        if (totalDmg > 0) {
+            var taken971 = MonsterLevelRules.damageTaken971(lvOf(c)) * (if (c.guard996) ShardfallStorm996.GUARD_TAKEN_MULT else if (c.hunt1001) Corruption992.HUNT_TAKEN_MULT else if (c.shard994) Corrupted994.TAKEN_MULT else 1f)
+            if (enchHit && taken971 < 1f) taken971 += (1f - taken971) * WeaponUpgradeRules.penFrac(weaponStatEff(hitWeapon939(), WeaponStat.ARMOR_PEN))
+            totalDmg = max(1, (totalDmg * taken971).toInt())
+        }
         // v10.04: Corruption only weakens — your damage falls with every point.
         if (!ally && totalDmg > 0 && corruption992 > 0) {
             totalDmg = max(1, Math.round(totalDmg * Corruption992.dmgMult(corruption992)).toInt())
+        }
+        // v10.23 Lifesteal + Chain Lightning weapon stats (weapon hits only).
+        if (enchHit && totalDmg > 0) {
+            val lsFrac = WeaponUpgradeRules.lifestealFrac(weaponStatEff(hitWeapon939(), WeaponStat.LIFESTEAL))
+            if (lsFrac > 0f && !dead && heroHp < maxHp()) {
+                lifestealFrac1023 += totalDmg * lsFrac
+                val heal = lifestealFrac1023.toInt()
+                if (heal > 0) { lifestealFrac1023 -= heal; heroHp = min(maxHp(), heroHp + heal) }
+            }
+            val chLv = weaponStatEff(hitWeapon939(), WeaponStat.CHAIN)
+            if (chLv > 0 && Random.nextFloat() < WeaponUpgradeRules.chainChance(chLv) && pendingReflects.size < PENDING_V41_MAX) {
+                var best: Crawler? = null; var bestD = WeaponUpgradeRules.CHAIN_RANGE * WeaponUpgradeRules.CHAIN_RANGE
+                for (o in crawlers) {
+                    if (o === c || !aliveMonster(o)) continue
+                    val d2 = dist2(o.x, o.y, c.x, c.y)
+                    if (d2 < bestD) { bestD = d2; best = o }
+                }
+                if (best != null) {
+                    pendingReflects.add(PendingHit(best, max(1, totalDmg * WeaponUpgradeRules.chainPct(chLv) / 100)))
+                    addFx(Fx(FxType.REFLECT_BEAM, c.x, c.y - 10f, best.x, best.y - 10f, life = 0.25f))
+                    fxBurst(best.x, best.y - 10f, 8, 160f, 0.3f, 3.5f, Color.rgb(0x88, 0xCC, 0xFF), 0, drag = 3f)
+                }
+            }
         }
         // v7.50: a guest's hit goes to the host, who applies it.
         if (netMirror()) {
@@ -33371,7 +33419,7 @@ class GameView(context: Context) : View(context) {
         ironT -= dt
         eagleT -= dt
         riposteT -= dt
-        val pbCdScale = if (pbCdrT > 0f) 1f / PotionBarRules.cdMult(pbCdrTier) else 1f   // v8.01 cooldown potion
+        val pbCdScale = (if (pbCdrT > 0f) 1f / PotionBarRules.cdMult(pbCdrTier) else 1f) * WeaponUpgradeRules.cooldownMult(heldStat1023(WeaponStat.COOLDOWN))   // v8.01 potion; v10.23 Cooldown stat
         for (i in skillCd.indices) skillCd[i] -= dt * pbCdScale
         for (i in spellCd.indices) spellCd[i] -= dt * pbCdScale
         pbTick(dt)   // v8.01
