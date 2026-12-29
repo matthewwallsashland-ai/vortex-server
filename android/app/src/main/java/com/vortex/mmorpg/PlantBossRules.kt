@@ -133,6 +133,6 @@ object PlantBossRules {
     const val GEAR_DROPS = 2
     const val GEAR_BONUS = 2
     const val COIN_DROP = 60          // through MonsterLevelRules.coins (grows with level)
-    fun scroll(pick: Int, roll: Float): String = EnchantRules.encode(SCROLLS[Math.floorMod(pick, SCROLLS.size)], if (roll < SCROLL_RANK3_CHANCE) 3 else 2)
+    fun scroll(pick: Int, roll: Float): String = EnchantRules.encode(SCROLLS[Math.floorMod(pick, SCROLLS.size)], if (roll < 0.02f) 4 else if (roll < SCROLL_RANK3_CHANCE) 3 else 2)   // v10.21: 2% Mythic
     fun coins(lv: Int) = MonsterLevelRules.coins(COIN_DROP, lv)
 }

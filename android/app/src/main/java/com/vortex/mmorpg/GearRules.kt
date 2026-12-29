@@ -10,7 +10,9 @@ import kotlin.math.min
  *    (rounded up, so even a 1-2 damage hit gains), +10 doubles it.
  *  - Armor block per level moved to ArmorRules in v7.56 (it is now
  *    split across the six armor slots and the shield).
- *  - Enchant slots: 1 at +0, one more at +3, +6 and +9 (max 4).
+ *  - Enchant slots: 1 at +0, one more at +3, +6 and +9, plus a
+ *    rarity bonus (v10.21: Rare/Epic +1, Legendary/Mythic +2,
+ *    Super Rare/Mega Rare +3, God +4; max 8).
  *  - The Blacksmith's price for the next level grows with the
  *    level and the item's shop price.
  *  - Monsters sometimes drop a leveled piece of gear.
@@ -21,7 +23,7 @@ object GearRules {
     /** Math safety only. */
     const val HARD_MAX = 5000
     const val WEAPON_PCT_PER_LEVEL = 5   // v8.40: was 10
-    const val MAX_SLOTS = 4
+    const val MAX_SLOTS = 8   // v10.21: 4 from +level, up to 4 more from rarity
     /** Chance per kill that a monster drops a piece of gear (3%). */
     const val DROP_CHANCE = 0.03f
     const val GROUND_LIFE = 60f
@@ -43,8 +45,13 @@ object GearRules {
     /** A hit of dmg with a +lv weapon. */
     fun weaponDamage(dmg: Int, lv: Int): Int = dmg + weaponBonus(dmg, lv)
 
-    /** Enchant slots at a level: 1, then +1 at +3, +6 and +9. */
-    fun slots(lv: Int): Int = min(MAX_SLOTS, 1 + clampLevel(lv) / 3)
+    /** v10.21: bonus enchant slots by rarity (Common .. God). */
+    val RARITY_SLOT_BONUS = intArrayOf(0, 0, 1, 1, 2, 2, 3, 3, 4)
+    fun raritySlotBonus(rarity: Int) = RARITY_SLOT_BONUS[rarity.coerceIn(0, RARITY_SLOT_BONUS.lastIndex)]
+
+    /** Enchant slots: 1, then +1 at +3, +6 and +9, plus the rarity bonus. */
+    fun slots(lv: Int, rarity: Int = 0): Int =
+        min(MAX_SLOTS, 1 + clampLevel(lv) / 3 + raritySlotBonus(rarity))
 
     /** Blacksmith price to raise an item from (toLevel - 1) to toLevel.
      *  base = 15 + price / 25, rounded to 5; cost = base x n(n+1)/2.

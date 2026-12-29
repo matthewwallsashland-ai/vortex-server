@@ -2503,3 +2503,38 @@ Crystal; God Armor the same mountain, reshuffled).
 Blacksmith upgrade prices now scale with rarity
 too: raising a Mythic piece costs 5x a Common
 one, Super Rare 8x, Mega Rare 12x and God 20x.
+
+## v10.21 — Enchantments to God rank, slots by rarity
+
+Enchantments get the same treatment as gear:
+ranks now run I to VII — IV Mythic, V Super
+Rare, VI Mega Rare and VII God, in the gear
+tier colours. All 38 enchantments scale to God
+(Glass Keen VII crits on 13+, Ember Cinder VII
++16 fire, Hull Fortified VII +7 AC, Shardweave
+VII +42% spell damage, and so on), with rank
+gems, badges and labels to match. Buying ranks
+climbs steeply — Mythic costs 12x the rank I
+price in all, Super Rare 30x, Mega Rare 75x and
+God 200x (50,000-100,000 coins). Scrolls follow:
+combining 3 of a rank makes the next (3 rank VI
+become a God scroll), resource crafting gains
+Mythic, Super Rare, Mega Rare and God scroll
+recipes at steep gathered prices, dungeon chests
+reach God rank from floor 18, boss scrolls roll
+2% Mythic, and monster scroll drops can roll
+Mythic and above only vanishingly rarely (God
+about 3 in 10,000 scrolls). Same enchantment on
+several armor pieces still adds up, now to VII.
+
+Enchant slots increase by rarity on top of the
++level slots (1, +1 at +3/+6/+9): Rare and Epic
++1, Legendary and Mythic +2, Super Rare and Mega
+Rare +3, God +4 — a God piece holds 5 slots at
++0 and 8 at +9. Backpack, Armory, Blacksmith
+and trading all read the same count.
+The same enchantment can now sit in several
+slots of one item — buy or scroll another copy
+and the copies stack, ranks adding together up
+to VII God. Removing takes out only the tapped
+copy, and duplicates survive trading.

@@ -23,7 +23,7 @@ object BossCommon {
     const val COIN_DROP = 60
     const val RANK3_CHANCE = 0.25f
     fun hp(base: Int, guests: Int): Int = (base * (1f + HP_PER_GUEST * guests.coerceIn(0, MAX_GUESTS))).roundToInt().coerceAtLeast(1)
-    fun scroll(list: List<String>, pick: Int, roll: Float) = EnchantRules.encode(list[Math.floorMod(pick, list.size)], if (roll < RANK3_CHANCE) 3 else 2)
+    fun scroll(list: List<String>, pick: Int, roll: Float) = EnchantRules.encode(list[Math.floorMod(pick, list.size)], if (roll < 0.02f) 4 else if (roll < RANK3_CHANCE) 3 else 2)   // v10.21: 2% Mythic
     fun coins(lv: Int) = MonsterLevelRules.coins(COIN_DROP, lv)
     fun cdMult(phase2: Boolean, mult: Float) = if (phase2) mult else 1f
     /** Is (px, py) within w of the segment (ax, ay)-(bx, by)? */

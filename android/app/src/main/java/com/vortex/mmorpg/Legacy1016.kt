@@ -74,6 +74,11 @@ object Legacy1016 {
         Recipe("Swift Draught", "Craft a Draught of Tide Swiftness", intArrayOf(0, 0, 3, 1), 7, 1, "💨"),
         Recipe("Stone Draught", "Craft a Draught of Star-Iron Skin", intArrayOf(2, 3, 0, 0), 8, 1, "🛡"),
         Recipe("Supreme Scroll", "Craft a random rank III scroll", intArrayOf(0, 8, 6, 7), 2, 3, "📜"),
+        // v10.21: enchantment scrolls up to God rank, steep gathered prices.
+        Recipe("Mythic Scroll", "Craft a random rank IV Mythic scroll", intArrayOf(6, 16, 12, 14), 2, 4, "📜"),
+        Recipe("Super Rare Scroll", "Craft a random rank V Super Rare scroll", intArrayOf(10, 28, 20, 26), 2, 5, "📜"),
+        Recipe("Mega Rare Scroll", "Craft a random rank VI Mega Rare scroll", intArrayOf(16, 44, 32, 42), 2, 6, "📜"),
+        Recipe("God Scroll", "Craft a random rank VII God scroll", intArrayOf(26, 72, 52, 70), 2, 7, "📜"),
         Recipe("Rune Dust", "Grind crystal into 25 Rune Dust for the Rune Forge", intArrayOf(0, 2, 0, 3), 9, 25, "✦"),
         Recipe("Greater Essence", "Distil a rich batch of 8 Essence", intArrayOf(3, 0, 10, 4), 4, 8, "🔮"),
         Recipe("Forged Rune", "Forge a random rune at your level", intArrayOf(0, 8, 4, 8), 10, 1, "◎"),

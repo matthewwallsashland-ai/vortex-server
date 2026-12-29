@@ -3528,7 +3528,7 @@ class GameView(context: Context) : View(context) {
         if (a != null) body.add((if (a.focus) "Off hand focus" else a.slot.label) + " · " + armorWeightWord(a) + reqTag854(GearReqRules.armorReqs(a.name)))
         if (g.affixes.isEmpty()) body.add("Rolled bonuses: none") else for (af in g.affixes) body.add("• " + GearLootRules.affixText(g.isWeapon, af.first, af.second))
         val en = giEnchText(g)
-        body.add("Enchantments: " + en.ifEmpty { "none" } + " (" + g.enchants.size + "/" + GearRules.slots(g.level) + " slots)")
+        body.add("Enchantments: " + en.ifEmpty { "none" } + " (" + g.enchants.size + "/" + GearRules.slots(g.level, g.rarity) + " slots)")
         body.add("Copies of this kind owned: " + gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName })
         if (eq) body.add("Equipped: its bonuses, +" + g.level + " and enchantments count in combat. Unequip it before selling.")
         else body.add("Sell value: " + giSellValue(g) + " coins.")
@@ -3639,7 +3639,7 @@ class GameView(context: Context) : View(context) {
             shopStatPaint.color = MenuUiArt.GOLD_BRIGHT
             canvas.drawText("DMG " + GearRules.weaponDamage(w.dmg, g.level), r.right - 24f, r.top + 40f, shopStatPaint)
         }
-        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level))
+        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level, g.rarity) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level, g.rarity))
         enchPill855(canvas, r, if (eq) "EQUIPPED" else "SELL " + giSellValue(g) + "c", true, violet = eq)
         if (first) enchRibbon855(canvas, r, "YOUR WEAPONS")
         paint.style = Paint.Style.FILL
@@ -3727,7 +3727,7 @@ class GameView(context: Context) : View(context) {
             }
             canvas.drawText(stat, r.right - 24f, r.top + 40f, shopStatPaint)
         }
-        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level))
+        enchSlotPips855(canvas, r.right - 24f - (GearRules.slots(g.level, g.rarity) - 1) * 26f - 8f, r.top + 62f, g.enchants.size, GearRules.slots(g.level, g.rarity))
         enchPill855(canvas, r, if (eq) "EQUIPPED" else "SELL " + giSellValue(g) + "c", true, violet = eq)
         if (first) enchRibbon855(canvas, r, "YOUR ARMOR")
         paint.style = Paint.Style.FILL
@@ -6147,7 +6147,7 @@ class GameView(context: Context) : View(context) {
             val en = ArrayList<String>()
             val ej = j.optJSONArray("en")
             if (ej != null) for (a in 0 until ej.length()) {
-                if (en.size >= GearRules.slots(lv939)) break
+                if (en.size >= GearRules.slots(lv939, rar939)) break
                 val parsed = EnchantRules.parse(ej.optString(a)) ?: continue
                 val def = EnchantRules.byId(parsed.first) ?: continue
                 val fits = if (isW) def.kind == EnchantKind.WEAPON else {
@@ -6159,7 +6159,7 @@ class GameView(context: Context) : View(context) {
                         else -> def.kind == EnchantKind.ARMOR
                     }
                 }
-                if (!fits || en.any { EnchantRules.parse(it)?.first == parsed.first }) continue
+                if (!fits) continue   // v10.21: duplicate copies trade too
                 en.add(EnchantRules.encode(parsed.first, parsed.second))
             }
             val g = giNew(isW, name, rar939, lv939, aff, en)
@@ -7359,7 +7359,7 @@ class GameView(context: Context) : View(context) {
         return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
     }
     private fun enchKindTag851(k: EnchantKind?) = when (k) { EnchantKind.WEAPON -> "WEAPON"; EnchantKind.ARMOR -> "ARMOR"; EnchantKind.SHIELD -> "SHIELD"; EnchantKind.FOCUS -> "FOCUS"; null -> "" }
-    private fun enchRankColor851(r: Int) = when (r) { 1 -> Color.rgb(0xC8, 0xC8, 0xD8); 2 -> Color.rgb(0x6C, 0xC8, 0xFF); else -> Color.rgb(0xFF, 0xB0, 0x40) }
+    private fun enchRankColor851(r: Int) = when (r) { 1 -> Color.rgb(0xC8, 0xC8, 0xD8); 2 -> Color.rgb(0x6C, 0xC8, 0xFF); 3 -> Color.rgb(0xFF, 0xB0, 0x40); 4 -> Color.rgb(0xFF, 0x2E, 0x7A); 5 -> Color.rgb(0x2E, 0xE6, 0xA8); 6 -> Color.rgb(0xFF, 0xD7, 0x40); else -> Color.WHITE }   // v10.21: Mythic/Super/Mega/God colours
 
     /** Ornate rolled parchment scroll with gold rollers, a coloured ribbon and wax seal. */
     private fun drawEnchantScroll(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int, rank: Int) {
@@ -7437,7 +7437,7 @@ class GameView(context: Context) : View(context) {
         val nx = r0.left + 18f + hintPaint.measureText("SCROLLS " + enchScrolls.size + "/" + EnchantRules.SCROLL_BAG_MAX) + 18f
         hintPaint.textSize = 17f
         var rx = nx
-        for (rk in 3 downTo 1) {
+        for (rk in EnchantRules.MAX_RANK downTo 1) {
             val c = EnchantTabRules.rankCount(enchScrolls, rk)
             if (c <= 0) continue
             val t = EnchantRules.roman(rk) + " ×" + c
@@ -7524,7 +7524,7 @@ class GameView(context: Context) : View(context) {
             bx += bw + 6f
             hintPaint.textAlign = Paint.Align.LEFT
         }
-        badge("RANK " + EnchantRules.roman(g.rank), enchRankColor851(g.rank))
+        badge("RANK " + EnchantRules.rankName(g.rank).uppercase(), enchRankColor851(g.rank))
         badge(enchKindTag851(d?.kind), MenuUiArt.GOLD_RIM)
         if (up) badge("★ TRIPLE 3→1", MenuUiArt.CYAN_ARCANE)
         hintPaint.textSize = 20f; hintPaint.color = Color.argb(225, 225, 225, 235)
@@ -7581,8 +7581,8 @@ class GameView(context: Context) : View(context) {
             val k = "I:" + g.id
             if (!enchFits(k, kind)) continue
             val list = itemEnchants(k)
-            val cur = list.firstOrNull { it.first == ps.first }?.second ?: 0
-            if (if (cur > 0) ps.second > cur else list.size < keySlots(k)) return k
+            val cur = list.filter { it.first == ps.first }.minOfOrNull { it.second } ?: 0
+            if (list.size < keySlots(k) || (cur > 0 && ps.second > cur)) return k
         }
         return null
     }
@@ -8042,7 +8042,7 @@ class GameView(context: Context) : View(context) {
         val body = RuneViewRules.bodyPx(u)
         lines.add(RdLine("Combine scrolls", RuneViewRules.titlePx(u), Color.WHITE, true))
         lines.add(RdLine("Selected " + cbSel.size + "/3", RuneViewRules.metaPx(u), RUNE_GOLD, true, 4f * u))
-        lines.add(RdLine("Tap a scroll to select or unselect it. Pick 3 scrolls of the same rank (any kinds). You get 1 new random scroll, with a 15% chance of a higher rank (rank III stays rank III). Kind (weapon, armor, shield or focus) comes from the ones used (3 same = always, 2+1 = 67/33); the enchantment is random.", body, Color.WHITE, false, 4f * u))
+        lines.add(RdLine("Tap a scroll to select or unselect it. Pick 3 scrolls of the same rank (any kinds). You get 1 new random scroll, with a 15% chance of a higher rank (rank VII God stays God). Kind (weapon, armor, shield or focus) comes from the ones used (3 same = always, 2+1 = 67/33); the enchantment is random.", body, Color.WHITE, false, 4f * u))
         if (cbSel.size == 3 && !cbReady()) lines.add(RdLine("The 3 selected scrolls must all be the same rank.", body, RUNE_RED, true, 4f * u))
         if (enchScrolls.isEmpty()) lines.add(RdLine("No scrolls.", body, Color.WHITE, false, 4f * u))
         // v9.63: combine picker lists sigils organized — identical together, ready triples first and starred
@@ -8093,7 +8093,7 @@ class GameView(context: Context) : View(context) {
         body.add("Scroll bag: " + enchScrolls.size + "/" + EnchantRules.SCROLL_BAG_MAX + ".")
         body.add("This scroll: " + (d.ranks.getOrNull(r - 1) ?: "") + ".")
         body.add("SELL pays " + v + " coins.")
-        body.add("COMBINE: pick any 3 scrolls of the same rank (any kinds) for 1 new random scroll, with a 15% chance of a higher rank (rank III stays rank III).")
+        body.add("COMBINE: pick any 3 scrolls of the same rank (any kinds) for 1 new random scroll, with a 15% chance of a higher rank (rank VII God stays God).")
         val lines = toRd(MenuViewRules.plainLines(scrollLabel(id, r), EnchantRules.scrollWord(d.kind), "", body, emptyList()), Color.WHITE, 1f)
         val btns = ArrayList<MBtn>()
         btns.add(MBtn("APPLY TO GEAR", CARD_GREEN, enabled = bpScrollTargets(idx).isNotEmpty()) { openCard("SA:" + idx, cardCtx) })   // v8.37
@@ -8113,7 +8113,7 @@ class GameView(context: Context) : View(context) {
         val notes = ArrayList<Pair<String, Int>>()
         for (k in targets) {
             val list = itemEnchants(k)
-            val cur = list.firstOrNull { it.first == id }?.second ?: 0
+            val cur = list.filter { it.first == id }.minOfOrNull { it.second } ?: 0
             val state = when {
                 cur >= r -> "already " + EnchantRules.roman(cur)
                 cur > 0 -> "raises " + EnchantRules.roman(cur) + " to " + EnchantRules.roman(r)
@@ -8127,8 +8127,8 @@ class GameView(context: Context) : View(context) {
         val btns = ArrayList<MBtn>()
         for (k in targets) {
             val list = itemEnchants(k)
-            val cur = list.firstOrNull { it.first == id }?.second ?: 0
-            val ok = if (cur > 0) r > cur else list.size < keySlots(k)
+            val cur = list.filter { it.first == id }.minOfOrNull { it.second } ?: 0
+            val ok = list.size < keySlots(k) || (cur > 0 && r > cur)   // v10.21: new copy or raise
             val key = k
             btns.add(MBtn(keyName(k), CARD_GREEN, enabled = ok, closes = true) { applyScroll(idx, key) })
         }
@@ -8143,7 +8143,7 @@ class GameView(context: Context) : View(context) {
         prefs.edit().putString("enchant_scrolls", enchScrolls.joinToString(",")).putInt("coins", coins).apply()
         sound.play("coin")
     }
-    /** Any 3 scrolls: the tapped one plus the next two in the bag (wrapping). Result: a random scroll of the highest rank among them; 15% chance one rank higher (max III). */
+    /** Any 3 scrolls: the tapped one plus the next two in the bag (wrapping). Result: a random scroll of the highest rank among them; 15% chance one rank higher (max VII God). */
     private fun pbCombineScrolls(idx: Int) {
         if (enchScrolls.size < 3 || idx !in enchScrolls.indices) { sound.play("error"); return }
         val n = enchScrolls.size
@@ -18241,11 +18241,11 @@ class GameView(context: Context) : View(context) {
         if (key.startsWith("W:")) return runCatching { weaponName(Weapon.valueOf(key.substring(2))) }.getOrDefault(key)
         return runCatching { armorName(Armor.valueOf(key.substring(2))) }.getOrDefault(key)
     }
-    private fun keySlots(key: String) = GearRules.slots(giLevelOf(key))
+    private fun keySlots(key: String) = GearRules.slots(giLevelOf(key), giOfKey(key)?.rarity ?: 0)   // v10.21: rarity adds slots
     private fun keyEquipped(key: String): Boolean =
         giOfKey(key)?.let { giIsEquipped(it) } ?: (
         (weapon?.let { gearKey(it) } == key) || bodyPieces().any { gearKey(it) == key } || (equippedShield?.let { gearKey(it) } == key))
-    private fun enchLabel(id: String, r: Int) = (EnchantRules.byId(id)?.label ?: id) + " " + EnchantRules.roman(r)
+    private fun enchLabel(id: String, r: Int) = (EnchantRules.byId(id)?.label ?: id) + " " + EnchantRules.rankName(r)
     /** "Keen II, Frost I" for gear rows ("" when none). */
     private fun enchPrefix(key: String): String {
         val l = itemEnchants(key)
@@ -18256,18 +18256,18 @@ class GameView(context: Context) : View(context) {
         val d = EnchantRules.byId(id) ?: return 0
         val key = when (d.kind) {
             EnchantKind.WEAPON -> weapon?.let { gearKey(it) }
-            // v7.56: the same enchantment on several armor pieces adds up, max rank III.
-            EnchantKind.ARMOR -> return min(EnchantRules.MAX_RANK, (bodyPieces() + listOfNotNull(equippedShield?.takeIf { it.focus })).sumOf { p -> itemEnchants(gearKey(p)).firstOrNull { it.first == id }?.second ?: 0 })
+            // v7.56: the same enchantment on several armor pieces adds up, max rank VII God.
+            EnchantKind.ARMOR -> return min(EnchantRules.MAX_RANK, (bodyPieces() + listOfNotNull(equippedShield?.takeIf { it.focus })).sumOf { p -> itemEnchants(gearKey(p)).filter { it.first == id }.sumOf { it.second } })   // v10.21: copies stack
             EnchantKind.SHIELD -> equippedShield?.let { if (it.isNone || it.focus) null else gearKey(it) }
             EnchantKind.FOCUS -> equippedShield?.let { if (it.focus) gearKey(it) else null }   // v8.10
         } ?: return 0
-        return itemEnchants(key).firstOrNull { it.first == id }?.second ?: 0
+        return min(EnchantRules.MAX_RANK, itemEnchants(key).filter { it.first == id }.sumOf { it.second })   // v10.21: copies stack
     }
     /** v9.39: rank of a weapon enchantment on a specific weapon (the off-hand uses its own, not the main hand's). */
     private fun enchWeapon939(w: Weapon?, id: String): Int {
         val d = EnchantRules.byId(id) ?: return 0
         if (d.kind != EnchantKind.WEAPON || w == null) return ench(id)
-        return itemEnchants(gearKey(w)).firstOrNull { it.first == id }?.second ?: 0
+        return min(EnchantRules.MAX_RANK, itemEnchants(gearKey(w)).filter { it.first == id }.sumOf { it.second })
     }
     /** v9.39: the weapon whose package (enchants/element/infusion/legendary) the current hit uses. */
     private fun hitWeapon939(): Weapon = if (offhandActive917) (offhand917 ?: heldWeapon()) else heldWeapon()
@@ -18301,14 +18301,14 @@ class GameView(context: Context) : View(context) {
         curMagic = min(curMagic, magicPool())
         saveGear()
     }
-    /** Buy rank I, or the next rank of one already socketed. */
-    private fun buyEnchantRank(key: String, id: String) {
+    /** Buy a new rank I copy (duplicates allowed, v10.21), or raise copy [idx]. */
+    private fun buyEnchantRank(key: String, id: String, idx: Int = -1) {
         val d = EnchantRules.byId(id) ?: return
         if (!enchFits(key, d.kind)) return   // v8.10
         val list = itemEnchants(key).toMutableList()
-        val i = list.indexOfFirst { it.first == id }
+        val i = if (idx in list.indices && list[idx].first == id) idx else -1
         val from = if (i >= 0) list[i].second else 0
-        if (from >= EnchantRules.MAX_RANK) { enchNote = d.label + " is already rank III"; sound.play("error", 0.6f); return }
+        if (from >= EnchantRules.MAX_RANK) { enchNote = d.label + " is already rank VII God"; sound.play("error", 0.6f); return }
         if (i < 0 && list.size >= keySlots(key)) { enchNote = "No free slot - remove an enchantment first"; sound.play("error", 0.6f); return }
         val price = corruptPrice992(EnchantRules.upgradePrice(d.base, from, from + 1))
         if (coins < price) { enchNote = "Need " + price + "c for " + enchLabel(id, from + 1); sound.play("error", 0.6f); return }
@@ -18320,9 +18320,12 @@ class GameView(context: Context) : View(context) {
         sound.play("levelup", 0.6f)
         enchChanged(oldMax)
     }
-    private fun removeEnchant(key: String, id: String) {
+    private fun removeEnchant(key: String, id: String, idx: Int = -1) {
         val list = itemEnchants(key).toMutableList()
-        if (!list.removeAll { it.first == id }) return
+        // v10.21: remove only the tapped copy, other copies stay.
+        val i = if (idx in list.indices && list[idx].first == id) idx else list.indexOfFirst { it.first == id }
+        if (i < 0) return
+        list.removeAt(i)
         val oldMax = maxHp()
         setItemEnchants(key, list)
         enchRemoveArm = ""
@@ -18337,13 +18340,12 @@ class GameView(context: Context) : View(context) {
         val d = EnchantRules.byId(id) ?: return
         if (!enchFits(key, d.kind)) return   // v8.10
         val list = itemEnchants(key).toMutableList()
-        val i = list.indexOfFirst { it.first == id }
-        if (i >= 0) {
-            if (list[i].second >= r) { enchNote = d.label + " is already " + EnchantRules.roman(list[i].second); sound.play("error", 0.6f); return }
-            list[i] = id to r
+        if (list.size < keySlots(key)) {
+            list.add(id to r)   // v10.21: duplicates allowed — a new copy stacks
         } else {
-            if (list.size >= keySlots(key)) { enchNote = "No free slot - remove an enchantment first"; sound.play("error", 0.6f); return }
-            list.add(id to r)
+            val i = list.indices.filter { list[it].first == id && list[it].second < r }.minByOrNull { list[it].second } ?: -1
+            if (i < 0) { enchNote = "No free slot - remove an enchantment first"; sound.play("error", 0.6f); return }
+            list[i] = id to r
         }
         val oldMax = maxHp()
         enchScrolls.removeAt(idx)
@@ -18358,6 +18360,11 @@ class GameView(context: Context) : View(context) {
         if (!force && Random.nextFloat() >= min(0.30f, min(0.18f, EnchantRules.SCROLL_DROP_CHANCE + 0.005f * steps928) * luckLoot937() * mapLoot940())) return   // v9.40: spree cap 0.12->0.18, new-map loot
         val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
         val r = when {
+            // v10.21: Mythic and above drop vanishingly rarely (God ~3 in 10,000 scrolls) — combine/craft/buy is the road.
+            Random.nextFloat() < 0.0003f -> 7
+            Random.nextFloat() < 0.001f -> 6
+            Random.nextFloat() < 0.003f -> 5
+            Random.nextFloat() < 0.01f -> 4
             Random.nextFloat() < min(0.35f, 0.01f * steps928) -> 3   // v9.40: rank-III spree cap raised
             Random.nextFloat() < min(0.75f, EnchantRules.SCROLL_RANK2_CHANCE + 0.03f * steps928) -> 2   // v9.40
             else -> 1
@@ -18481,7 +18488,7 @@ class GameView(context: Context) : View(context) {
 
     // ---- ENCHANT tab rows ----
     // type: 0 item, 6 scroll bag, 1 back, 2 socketed, 5 empty slot, 3 scroll, 4 buy
-    private class EnchRow(val type: Int, val key: String, val id: String = "", val rank: Int = 0, val scroll: Int = -1)
+    private class EnchRow(val type: Int, val key: String, val id: String = "", val rank: Int = 0, val scroll: Int = -1, val idx: Int = -1)
     private fun enchRows(): List<EnchRow> {
         val out = ArrayList<EnchRow>()
         val key = enchItem
@@ -18492,15 +18499,15 @@ class GameView(context: Context) : View(context) {
         }
         out.add(EnchRow(1, key))
         val list = itemEnchants(key)
-        for (e in list) out.add(EnchRow(2, key, e.first, e.second))
+        for ((ei, e) in list.withIndex()) out.add(EnchRow(2, key, e.first, e.second, idx = ei))
         for (k in list.size until keySlots(key)) out.add(EnchRow(5, key))
         val kind = keyKind(key)
         for (i in enchScrolls.indices) {
             val p = EnchantRules.parse(enchScrolls[i]) ?: continue
             if (enchFits(key, EnchantRules.byId(p.first)?.kind)) out.add(EnchRow(3, key, p.first, p.second, i))   // v8.10
         }
-        for (d in EnchantRules.forKind(kind)) if (list.none { it.first == d.id }) out.add(EnchRow(4, key, d.id))
-        if (keyIsFocus(key)) for (d in EnchantRules.forKind(EnchantKind.FOCUS)) if (list.none { it.first == d.id }) out.add(EnchRow(4, key, d.id))   // v8.10
+        for (d in EnchantRules.forKind(kind)) out.add(EnchRow(4, key, d.id))   // v10.21: buy another copy too
+        if (keyIsFocus(key)) for (d in EnchantRules.forKind(EnchantKind.FOCUS)) out.add(EnchRow(4, key, d.id))   // v8.10
         return out
     }
     private fun itemKey(item: Any): String = when (item) { is GearInstance -> "I:" + item.id; is Weapon -> gearKey(item); is Armor -> gearKey(item); else -> "" }
@@ -18550,20 +18557,20 @@ class GameView(context: Context) : View(context) {
     /** Three rank gems: filled gold up to [rank], hollow after. */
     private fun enchRankGems855(canvas: Canvas, x: Float, y: Float, rank: Int, color: Int) {
         for (k in 0 until EnchantRules.MAX_RANK) {
-            val gx = x + k * 26f
+            val gx = x + k * 16f   // v10.21: seven rank gems
             paint.style = Paint.Style.FILL
             if (k < rank) {
                 paint.color = Color.argb(70, Color.red(color), Color.green(color), Color.blue(color))
-                canvas.drawCircle(gx, y, 11f, paint)
+                canvas.drawCircle(gx, y, 8f, paint)
                 paint.color = color
-                MenuUiArt.drawDiamond(canvas, gx, y, 8f, paint)
+                MenuUiArt.drawDiamond(canvas, gx, y, 6f, paint)
                 paint.color = Color.WHITE
                 MenuUiArt.drawDiamond(canvas, gx, y, 3f, paint)
             } else {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f
                 paint.color = MenuUiArt.SLATE_RIM
-                canvas.drawCircle(gx, y, 7f, paint)
+                canvas.drawCircle(gx, y, 5f, paint)
                 paint.style = Paint.Style.FILL
             }
         }
@@ -18700,8 +18707,8 @@ class GameView(context: Context) : View(context) {
                     enchSlotPips855(canvas, tx + 8f, r.top + 74f, itemEnchants(row.key).size, keySlots(row.key))
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(220, 220, 226, 240)
-                    val note = kindTxt + " · more slots at +3, +6, +9 (FORGE)" +
-                        (if (keyKind(row.key) == EnchantKind.ARMOR) " · same enchant on several pieces adds up, max III" else "") +
+                    val note = kindTxt + " · more slots at +3, +6, +9 and from rarity (FORGE)" +
+                        (if (keyKind(row.key) == EnchantKind.ARMOR) " · same enchant on several pieces adds up, max VII God" else "") +
                         (if (keyEquipped(row.key)) "" else " · not equipped: no effect")
                     canvas.drawText(ellipsize(shopDescPaint, note, r.width() - 112f - 40f - keySlots(row.key) * 26f),
                         tx + 20f + keySlots(row.key) * 26f, r.top + 82f, shopDescPaint)
@@ -18719,13 +18726,13 @@ class GameView(context: Context) : View(context) {
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(220, 220, 226, 240)
                     val desc = d.ranks[rk - 1] + (if (!maxed) "  →  " + d.ranks[rk] else "  ·  fully awakened")
-                    canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 460f), tx + 92f, r.top + 80f, shopDescPaint)
+                    canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 460f), tx + 124f, r.top + 80f, shopDescPaint)
                     shopStatPaint.textAlign = Paint.Align.RIGHT
                     shopStatPaint.color = if (maxed) MenuUiArt.VIOLET_ARCANE else MenuUiArt.GOLD_BRIGHT
                     canvas.drawText(if (maxed) "MAX RANK" else "UPGRADE TO " + EnchantRules.roman(rk + 1), r.right - 24f, r.top + 42f, shopStatPaint)
-                    enchPill855(canvas, r, if (maxed) "RANK III" else price.toString() + "c", maxed || coins >= price, violet = maxed)
+                    enchPill855(canvas, r, if (maxed) "RANK VII" else price.toString() + "c", maxed || coins >= price, violet = maxed)
                     val br = enchRemoveRect(r)
-                    val armed = enchRemoveArm == d.id
+                    val armed = enchRemoveArm == d.id + "#" + row.idx
                     paint.style = Paint.Style.FILL
                     paint.color = if (armed) Color.argb(70, 0xE8, 0x5D, 0x4A) else Color.argb(40, 0x40, 0x48, 0x60)
                     canvas.drawRoundRect(br, 14f, 14f, paint)
@@ -18763,9 +18770,9 @@ class GameView(context: Context) : View(context) {
                     if (firstOfSection) enchRibbon855(canvas, r, "SOCKETED")
                 }
                 3 -> if (d != null) {
-                    val cur = itemEnchants(row.key).firstOrNull { it.first == d.id }?.second ?: 0
+                    val cur = itemEnchants(row.key).filter { it.first == d.id }.minOfOrNull { it.second } ?: 0
                     val full = itemEnchants(row.key).size >= keySlots(row.key)
-                    val ok = if (cur > 0) row.rank > cur else !full
+                    val ok = !full || (cur > 0 && row.rank > cur)   // v10.21
                     MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = d.color, highlighted = false, locked = !ok)
                     drawEnchantScroll(canvas, r.left + 56f, r.centerY(), 84f, d.color, row.rank)
                     shopNamePaint.textAlign = Paint.Align.LEFT
@@ -18775,10 +18782,10 @@ class GameView(context: Context) : View(context) {
                     shopDescPaint.textAlign = Paint.Align.LEFT
                     shopDescPaint.color = Color.argb(215, 205, 214, 232)
                     val desc = d.ranks[row.rank - 1] + (if (!ok) "  ·  " + (if (cur > 0) "already " + EnchantRules.roman(cur) else "no free slot") else "")
-                    canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 300f), tx + 92f, r.top + 80f, shopDescPaint)
+                    canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 300f), tx + 124f, r.top + 80f, shopDescPaint)
                     shopStatPaint.textAlign = Paint.Align.RIGHT
                     shopStatPaint.color = MenuUiArt.EMERALD
-                    canvas.drawText(if (cur > 0) "RAISE TO " + EnchantRules.roman(row.rank) else "APPLY", r.right - 24f, r.top + 42f, shopStatPaint)
+                    canvas.drawText(if (full && cur > 0) "RAISE TO " + EnchantRules.roman(row.rank) else "APPLY", r.right - 24f, r.top + 42f, shopStatPaint)
                     enchPill855(canvas, r, "FREE", ok)
                     if (firstOfSection) enchRibbon855(canvas, r, "YOUR SCROLLS")
                 }
@@ -18794,13 +18801,13 @@ class GameView(context: Context) : View(context) {
                     hintPaint.textAlign = Paint.Align.LEFT
                     hintPaint.textSize = 19f
                     var lx = tx
-                    for (k in 0 until EnchantRules.MAX_RANK) {
+                    for (k in listOf(0, 2, 6)) {   // v10.21: ladder shows I, III and VII God
                         hintPaint.color = if (k == 0) MenuUiArt.GOLD_BRIGHT else Color.argb(150, 190, 200, 220)
                         val t = EnchantRules.roman(k + 1) + " " + d.ranks[k]
                         val shown = ellipsize(hintPaint, t, (r.width() - 112f - 260f) / 3f - 26f)
                         canvas.drawText(shown, lx, r.top + 80f, hintPaint)
                         lx += hintPaint.measureText(shown) + 12f
-                        if (k < EnchantRules.MAX_RANK - 1) {
+                        if (k < 6) {
                             hintPaint.color = MenuUiArt.GOLD_DEEP
                             canvas.drawText("→", lx, r.top + 80f, hintPaint)
                             lx += hintPaint.measureText("→") + 12f
@@ -18828,7 +18835,7 @@ class GameView(context: Context) : View(context) {
             1 -> { enchItem = null; armoryScrollY = 0f; enchNote = ""; sound.play("click") }
             2 -> {
                 if (enchRemoveRect(armoryRowRect(row)).contains(x, y)) {
-                    if (enchRemoveArm == e.id) removeEnchant(e.key, e.id) else { enchRemoveArm = e.id; enchNote = "Tap SURE? to remove (no refund)" }
+                    if (enchRemoveArm == e.id + "#" + e.idx) removeEnchant(e.key, e.id, e.idx) else { enchRemoveArm = e.id + "#" + e.idx; enchNote = "Tap SURE? to remove (no refund)" }
                 } else {
                     enchRemoveArm = ""
                     openCard(enchCardKey(e), 1)
@@ -18902,7 +18909,7 @@ class GameView(context: Context) : View(context) {
         coins -= cost
         if (gi != null) { gi.level = lv + 1; if (giIsEquipped(gi)) giMirror() } else gearLevels[key] = lv + 1
         smithNote = label + " is now +" + (lv + 1) +
-            (if (GearRules.slots(lv + 1) > GearRules.slots(lv)) " · new enchant slot!" else "")
+            (if (GearRules.slots(lv + 1, gi?.rarity ?: 0) > GearRules.slots(lv, gi?.rarity ?: 0)) " · new enchant slot!" else "")
         sound.play("levelup", 0.6f)
         saveGear()
     }
@@ -19071,7 +19078,7 @@ class GameView(context: Context) : View(context) {
             }
             shopDescPaint.textAlign = Paint.Align.LEFT
             shopDescPaint.color = Color.argb(220, 220, 226, 240)
-            val unlock = if (!maxed && GearRules.slots(lv + 1) > sp.slotsNow) "  ·  +1 enchant slot!" else ""
+            val unlock = if (!maxed && GearRules.slots(lv + 1, sp.rarity) > sp.slotsNow) "  ·  +1 enchant slot!" else ""
             canvas.drawText(ellipsize(shopDescPaint, sp.effect + unlock, r.width() - 112f - 230f), tx, r.top + 96f, shopDescPaint)
             // enchant slot pips, top right
             enchSlotPips855(canvas, r.right - 24f - (sp.slotsNow - 1) * 26f - 8f, r.top + 34f, sp.used, sp.slotsNow)
@@ -20618,7 +20625,8 @@ class GameView(context: Context) : View(context) {
         if (f.size < 5) return null
         val type = f[0].toIntOrNull() ?: return null
         val key = f[1]; val id = f[2]; val sc = f[4].toIntOrNull() ?: -1
-        val row = enchRows().firstOrNull { it.type == type && it.key == key && it.id == id && it.scroll == sc } ?: return null
+        val eidx = f.getOrNull(5)?.toIntOrNull() ?: -1
+        val row = enchRows().firstOrNull { it.type == type && it.key == key && it.id == id && it.scroll == sc && (type != 2 || it.idx == eidx) } ?: return null
         val d = EnchantRules.byId(id)
         if (type == 6) {
             val body = enchScrolls.mapNotNull { EnchantRules.parse(it) }.map { scrollLabel(it.first, it.second) + ": " + (EnchantRules.byId(it.first)?.ranks?.getOrNull(it.second - 1) ?: "") }
@@ -20639,12 +20647,12 @@ class GameView(context: Context) : View(context) {
                 val lines = toRd(MenuViewRules.plainLines(enchLabel(d.id, rk), "On " + keyName(key), "Now: " + d.ranks[rk - 1], ranks,
                     listOf((if (keyEquipped(key)) "The item is equipped: it works." else "The item is not equipped: it has no effect.") to MenuViewRules.K_GREY) + enchExtra(key)), d.color, u)
                 MCard(enchLabel(d.id, rk), "ENCHANTMENT", d.color, lines, listOf(
-                    MBtn(if (maxed) "MAX" else "RAISE TO " + EnchantRules.roman(rk + 1) + " " + price + "c", RUNE_GOLD, enabled = !maxed && coins >= price) { buyEnchantRank(key, id) },
-                    MBtn("REMOVE", RUNE_RED, armLabel = "SURE? no refund", closes = true) { removeEnchant(key, id) }))
+                    MBtn(if (maxed) "MAX" else "RAISE TO " + EnchantRules.roman(rk + 1) + " " + price + "c", RUNE_GOLD, enabled = !maxed && coins >= price) { buyEnchantRank(key, id, row.idx) },
+                    MBtn("REMOVE", RUNE_RED, armLabel = "SURE? no refund", closes = true) { removeEnchant(key, id, row.idx) }))
             }
             3 -> {
-                val cur = list.firstOrNull { it.first == d.id }?.second ?: 0
-                val ok = if (cur > 0) row.rank > cur else !full
+                val cur = list.filter { it.first == d.id }.minOfOrNull { it.second } ?: 0
+                val ok = !full || (cur > 0 && row.rank > cur)   // v10.21
                 val lines = toRd(MenuViewRules.plainLines(scrollLabel(d.id, row.rank), "For " + keyName(key), "This scroll: " + d.ranks[row.rank - 1], ranks,
                     listOf((if (!ok) (if (cur > 0) "It is already " + EnchantRules.roman(cur) + " or better on this item." else "No free slot on this item.") else if (cur > 0) "It raises the enchantment to " + EnchantRules.roman(row.rank) + "." else "It fills a free slot.") to (if (ok) MenuViewRules.K_GOOD else MenuViewRules.K_BAD)) + enchExtra(key)), d.color, u)
                 MCard(scrollLabel(d.id, row.rank), "ENCHANT SCROLL", d.color, lines, listOf(
@@ -20660,14 +20668,14 @@ class GameView(context: Context) : View(context) {
         }
     }
 
-    private fun enchCardKey(e: EnchRow) = "EN:" + e.type + "|" + e.key + "|" + e.id + "|" + e.rank + "|" + e.scroll
+    private fun enchCardKey(e: EnchRow) = "EN:" + e.type + "|" + e.key + "|" + e.id + "|" + e.rank + "|" + e.scroll + "|" + e.idx
     private fun enchExtra(key: String): List<Pair<String, Int>> =
         listOf("More slots open at +3, +6 and +9 (Blacksmith)." to MenuViewRules.K_GREY) +
             (if (keyKind(key) == EnchantKind.ARMOR) listOf("The same enchant on several armor pieces adds up, max III." to MenuViewRules.K_GREY) else emptyList())
 
     /** What a Smith row says about an item (shared by the row and its card). */
     private class SmithParts(val key: String, val lv: Int, val price: Int, val name: String, val effect: String, val equipped: Boolean, val maxed: Boolean,
-                             val slotsNow: Int, val used: Int, val slotPart: String, val desc: String, val cost: Int)
+                             val slotsNow: Int, val used: Int, val slotPart: String, val desc: String, val cost: Int, val rarity: Int = 0)
     private fun smithParts(item0: Any): SmithParts {
         // v8.38: smith each copy, using that copy's own +level and enchantments.
         val gi = item0 as? GearInstance
@@ -20695,14 +20703,14 @@ class GameView(context: Context) : View(context) {
             else "Block " + bNow + (if (hasPerk) " · " + pieceStat(a, lv) else "")
     }
     val maxed = lv >= GearRules.maxLevel(level)
-    val slotsNow = GearRules.slots(lv)
+    val slotsNow = GearRules.slots(lv, gi?.rarity ?: 0)   // v10.21
     val used = if (gi != null) gi.enchants.size else gearEnchants[key]?.size ?: 0
     val keyOut = if (gi != null) "I:" + gi.id else key
-    val slotPart = if (!maxed && GearRules.slots(lv + 1) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
+    val slotPart = if (!maxed && GearRules.slots(lv + 1, gi?.rarity ?: 0) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
         else "Enchant slots: " + slotsNow
     val desc = effect + " · " + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
     val cost = if (maxed) 0 else corruptPrice992(GearRules.upgradeCost(price, lv + 1, gi?.rarity ?: 0))   // v10.20
-        return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost)
+        return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost, gi?.rarity ?: 0)
     }
 
 
@@ -38242,7 +38250,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawText(
                 when {
                     armoryTab == 2 && enchNote.isNotEmpty() -> "$coins coins · $enchNote"
-                    armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · more slots at +3, +6, +9" else "")
+                    armoryTab == 2 -> "$coins coins · Enchant: open a piece of gear" + (if (enchItem != null) " · more slots at +3, +6, +9 and from rarity" else "")
                     armoryTab == 1 -> "$coins coins · Armor " + giCount(false) + "/" + GearLootRules.BAG_ARMOR + " · " + setProgressText()   // v8.49
                     armoryTab == 0 -> "$coins coins · Weapons " + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + " · open a crate for random gear"   // v8.49
                     armoryTab == 4 -> "$coins coins · Raw shards " + shardCounts925.values.sum() + " · tap a shard to infuse weapon/armor"

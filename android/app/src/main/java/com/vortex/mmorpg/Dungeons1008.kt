@@ -233,7 +233,7 @@ object Dungeons1008 {
     fun chestRunes(floor: Int): Int = 1 + floor / 4
     /** v10.10: enchantment scrolls, rank climbs with depth. */
     fun chestScrolls(floor: Int): Int = 1 + floor / 3
-    fun chestScrollRank(floor: Int): Int = (1 + floor / 3).coerceAtMost(3)
+    fun chestScrollRank(floor: Int): Int = (1 + floor / 3).coerceAtMost(7)   // v10.21: deep floors reach God rank (floor 18+)
     /** v10.10: potion rolls from the chest. */
     fun chestPotions(floor: Int): Int = 2 + floor / 2
     /** v10.10: a Lantern Draught from floor 3, two from floor 7. */
