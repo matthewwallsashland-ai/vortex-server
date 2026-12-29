@@ -54,8 +54,11 @@ object Legacy1016 {
         Ach("v150", "Dragon's Hoard", "Fill the 100-slot vault", 7, 100, 8000, 8000, "🏛")   // v10.17
     )
 
-    // output: 0 potion heal, 1 potion might, 2 scroll, 3 dust, 4 essence,
-    // 5 lantern draught, 6 coins (sell crafted goods)
+    // output: 0 potion heal, 1 potion might, 2 scroll, 3 shard dust,
+    // 4 essence, 5 lantern draught, 6 coins (sell crafted goods),
+    // 7 potion swift, 8 potion stone, 9 rune dust, 10 random rune,
+    // 11 raw shard, 12 forge weapon (amount = Craft976 grade),
+    // 13 forge armor (amount = Craft976 grade), 14 hero XP
     class Recipe(val name: String, val desc: String, val cost: IntArray,
                  val output: Int, val amount: Int, val glyph: String)
     val RECIPES = arrayOf(
@@ -66,6 +69,30 @@ object Legacy1016 {
         Recipe("Shard Dust", "Refine crystal into 10 Shard Dust", intArrayOf(0, 3, 0, 2), 3, 10, "✧"),
         Recipe("Essence", "Distil herbs into 3 Essence", intArrayOf(0, 0, 5, 1), 4, 3, "🔮"),
         Recipe("Lantern Draught", "Cleanse Corruption when drunk", intArrayOf(2, 0, 4, 2), 5, 1, "🏮"),
-        Recipe("Trade Goods", "Sell crafted goods for 250 coins", intArrayOf(4, 4, 0, 0), 6, 250, "●")
+        Recipe("Trade Goods", "Sell crafted goods for 250 coins", intArrayOf(4, 4, 0, 0), 6, 250, "●"),
+        // v10.19: more resource recipes, forge crafting included.
+        Recipe("Swift Draught", "Craft a Draught of Tide Swiftness", intArrayOf(0, 0, 3, 1), 7, 1, "💨"),
+        Recipe("Stone Draught", "Craft a Draught of Star-Iron Skin", intArrayOf(2, 3, 0, 0), 8, 1, "🛡"),
+        Recipe("Supreme Scroll", "Craft a random rank III scroll", intArrayOf(0, 8, 6, 7), 2, 3, "📜"),
+        Recipe("Rune Dust", "Grind crystal into 25 Rune Dust for the Rune Forge", intArrayOf(0, 2, 0, 3), 9, 25, "✦"),
+        Recipe("Greater Essence", "Distil a rich batch of 8 Essence", intArrayOf(3, 0, 10, 4), 4, 8, "🔮"),
+        Recipe("Forged Rune", "Forge a random rune at your level", intArrayOf(0, 8, 4, 8), 10, 1, "◎"),
+        Recipe("Raw Shard", "Grow a raw shard, random affinity (+1 Corruption)", intArrayOf(0, 6, 6, 12), 11, 1, "◆"),
+        Recipe("Forge Weapon", "Forge a random Fine weapon (Uncommon-Legendary)", intArrayOf(8, 10, 2, 4), 12, 1, "⚔"),
+        Recipe("Forge Armor", "Forge random Fine armor (Uncommon-Legendary)", intArrayOf(10, 8, 4, 2), 13, 1, "🛡"),
+        Recipe("Masterwork Weapon", "Forge a random Masterwork weapon (Rare-Legendary)", intArrayOf(16, 22, 8, 12), 12, 2, "⚔"),
+        Recipe("Masterwork Armor", "Forge random Masterwork armor (Rare-Legendary)", intArrayOf(22, 16, 12, 8), 13, 2, "🛡"),
+        // v10.20: the forge ladder above Masterwork — Mythic, Super Rare,
+        // Mega Rare and God weapons at steep gathered-resource prices.
+        Recipe("Mythic Weapon", "Forge a weapon (Epic-Mythic, Mythic 25%)", intArrayOf(30, 40, 16, 24), 12, 3, "⚔"),
+        Recipe("Super Rare Weapon", "Forge a weapon (Legendary-Super Rare, Super 20%)", intArrayOf(50, 70, 28, 44), 12, 4, "⚔"),
+        Recipe("Mega Rare Weapon", "Forge a weapon (Mythic-Mega Rare, Mega 20%)", intArrayOf(80, 110, 44, 70), 12, 5, "⚔"),
+        Recipe("God Weapon", "Forge a weapon (Super Rare-God, God 25%)", intArrayOf(130, 180, 70, 120), 12, 6, "⚔"),
+        Recipe("Mythic Armor", "Forge armor (Epic-Mythic, Mythic 25%)", intArrayOf(40, 30, 24, 16), 13, 3, "🛡"),
+        Recipe("Super Rare Armor", "Forge armor (Legendary-Super Rare, Super 20%)", intArrayOf(70, 50, 44, 28), 13, 4, "🛡"),
+        Recipe("Mega Rare Armor", "Forge armor (Mythic-Mega Rare, Mega 20%)", intArrayOf(110, 80, 70, 44), 13, 5, "🛡"),
+        Recipe("God Armor", "Forge armor (Super Rare-God, God 25%)", intArrayOf(180, 130, 120, 70), 13, 6, "🛡"),
+        Recipe("Hero Feast", "Cook gathered fare for 1,000 hero XP", intArrayOf(4, 0, 6, 2), 14, 1000, "🍖"),
+        Recipe("Grand Trade Goods", "Sell grand crafted goods for 900 coins", intArrayOf(14, 14, 6, 6), 6, 900, "●")
     )
 }

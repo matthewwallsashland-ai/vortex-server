@@ -22,14 +22,19 @@ class GearInstance(
 object GearLootRules {
     const val BAG_WEAPONS = 100   // v10.17: back to 100
     const val BAG_ARMOR = 100   // v10.17: back to 100
-    val RARITY_NAMES = arrayOf("Common", "Uncommon", "Rare", "Epic", "Legendary")
-    // Same palette as the rune tiers.
+    // v10.20: four tiers above Legendary — Mythic, Super Rare, Mega Rare, God.
+    const val MAX_RARITY = 8
+    const val R_MYTHIC = 5; const val R_SUPER = 6; const val R_MEGA = 7; const val R_GOD = 8
+    val RARITY_NAMES = arrayOf("Common", "Uncommon", "Rare", "Epic", "Legendary",
+        "Mythic", "Super Rare", "Mega Rare", "God")
+    // Same palette as the rune tiers to Legendary/Mythic, then teal, gold, white.
     val RARITY_COLORS = intArrayOf(
         (0xFF shl 24) or 0xD0D0D0, (0xFF shl 24) or 0x55DD66, (0xFF shl 24) or 0x4AA8FF,
-        (0xFF shl 24) or 0xC066FF, (0xFF shl 24) or 0xFF9922
+        (0xFF shl 24) or 0xC066FF, (0xFF shl 24) or 0xFF9922, (0xFF shl 24) or 0xFF2E7A,
+        (0xFF shl 24) or 0x2EE6A8, (0xFF shl 24) or 0xFFD740, (0xFF shl 24) or 0xFFFFFF
     )
-    fun rarityName(r: Int) = RARITY_NAMES[r.coerceIn(0, 4)]
-    fun rarityColor(r: Int) = RARITY_COLORS[r.coerceIn(0, 4)]
+    fun rarityName(r: Int) = RARITY_NAMES[r.coerceIn(0, MAX_RARITY)]
+    fun rarityColor(r: Int) = RARITY_COLORS[r.coerceIn(0, MAX_RARITY)]
 
     // Weapon affixes.
     const val W_DAMAGE = 0
@@ -47,15 +52,20 @@ object GearLootRules {
     const val A_RESIST = 5
     const val AFFIX_KINDS = 6
 
-    /** How many affixes a rarity rolls: Common 0-1, Uncommon 1, Rare 2, Epic 3, Legendary 4. */
-    fun affixCount(rarity: Int, rnd: Random): Int = when (rarity.coerceIn(0, 4)) {
+    /** How many affixes a rarity rolls: Common 0-1, Uncommon 1, Rare 2, Epic 3,
+     *  Legendary 4, Mythic/Super Rare 5, Mega Rare/God all 6 kinds. */
+    fun affixCount(rarity: Int, rnd: Random): Int = when (rarity.coerceIn(0, MAX_RARITY)) {
         0 -> if (rnd.nextBoolean()) 1 else 0
-        else -> rarity.coerceIn(0, 4)
+        5, 6 -> 5
+        else -> minOf(AFFIX_KINDS, rarity.coerceIn(0, MAX_RARITY))
     }
 
-    /** Affix strength grows with rarity: Common/Uncommon x1, Rare x1.5, Epic x2, Legendary x3 (rounded). */
+    /** Affix strength grows with rarity: Common/Uncommon x1, Rare x1.5, Epic x2,
+     *  Legendary x3, Mythic x4, Super Rare x5, Mega Rare x6.5, God x8 (rounded). */
     private fun scaled(base: Int, rarity: Int): Int {
-        val m = when (rarity.coerceIn(0, 4)) { 2 -> 1.5f; 3 -> 2f; 4 -> 3f; else -> 1f }
+        val m = when (rarity.coerceIn(0, MAX_RARITY)) {
+            2 -> 1.5f; 3 -> 2f; 4 -> 3f; 5 -> 4f; 6 -> 5f; 7 -> 6.5f; 8 -> 8f; else -> 1f
+        }
         return maxOf(1, Math.round(base * m))
     }
 
@@ -98,8 +108,11 @@ object GearLootRules {
     }
 
     /**
-     * Rarity weights (Common, Uncommon, Rare, Epic, Legendary) by monster level and tier.
-     * tier: 0 normal, 1 medium, 2 boss. Higher level / tier shifts weight upward.
+     * Rarity weights (Common .. God) by monster level and tier.
+     * tier: 0 normal, 1 medium, 2 boss, 3+ chest/trader/spree. Higher level / tier
+     * shifts weight upward; Mythic and above stay vanishingly rare in drops
+     * (God roughly 1 in 10,000+ gear drops even at the best tier) — the forge
+     * is the real road to them.
      */
     /** v8.45: rarity roll with a loot-rarity boost (Seeker's set): non-common weights x(1+boost). */
     fun rollRarity(monsterLv: Int, tier: Int, rnd: Random, boost: Double = 0.0): Int {
@@ -109,16 +122,23 @@ object GearLootRules {
             (25.0 + 1.5 * lv + 10.0 * tier) * (1.0 + boost),
             (6.0 + 0.8 * lv + 6.0 * tier) * (1.0 + boost),
             (1.0 + 0.3 * lv + 3.0 * tier) * (1.0 + boost),
-            (0.2 + 0.08 * lv + 1.2 * tier) * (1.0 + boost)
+            (0.2 + 0.08 * lv + 1.2 * tier) * (1.0 + boost),
+            (0.02 + 0.012 * lv + 0.25 * tier) * (1.0 + boost),
+            (0.004 + 0.003 * lv + 0.07 * tier) * (1.0 + boost),
+            (0.001 + 0.0008 * lv + 0.02 * tier) * (1.0 + boost),
+            (0.0002 + 0.0002 * lv + 0.005 * tier) * (1.0 + boost)
         )
         var x = rnd.nextDouble() * w.sum()
-        for (i in 0..4) { x -= w[i]; if (x < 0) return i }
+        for (i in w.indices) { x -= w[i]; if (x < 0) return i }
         return 0
     }
 
-    /** Sell price: (base price / 3 + 4 per rarity + 3 per Blacksmith level + 2 per affix), at least 2. */
+    /** Sell price: (base price / 3 + 4 per rarity + 3 per Blacksmith level + 2 per
+     *  affix), at least 2; Mythic and above carry a flat tier premium on top
+     *  (400 / 900 / 1,800 / 4,000) so a God piece never sells like scrap. */
     fun sellValue(price: Int, rarity: Int, level: Int, affixes: Int): Int =
-        maxOf(2, price / 3 + 4 * rarity.coerceIn(0, 4) + 3 * level.coerceAtLeast(0) + 2 * affixes)
+        maxOf(2, price / 3 + 4 * rarity.coerceIn(0, MAX_RARITY) + 3 * level.coerceAtLeast(0) +
+            2 * affixes + intArrayOf(0, 0, 0, 0, 0, 400, 900, 1800, 4000)[rarity.coerceIn(0, MAX_RARITY)])
 
     /** Old gear at +7 or more migrates as Uncommon, the rest as Common. */
     fun migratedRarity(level: Int) = if (level >= 7) 1 else 0
@@ -148,7 +168,7 @@ object GearLootRules {
             if (f[1] != "W" && f[1] != "A") continue
             if (isW && !validWeapon(f[2])) continue
             if (!isW && !validArmor(f[2])) continue
-            val rar = (f[3].toIntOrNull() ?: 0).coerceIn(0, 4)
+            val rar = (f[3].toIntOrNull() ?: 0).coerceIn(0, MAX_RARITY)   // v10.20: God tier survives save/load
             val lv = (f[4].toIntOrNull() ?: 0).coerceAtLeast(0)
             val aff = f[5].split("/").mapNotNull { a ->
                 val i = a.indexOf(':'); if (i <= 0) null

@@ -3370,7 +3370,7 @@ class GameView(context: Context) : View(context) {
     private var setXpFrac = 0f
     private fun giPrice(g: GearInstance) = giWeaponOf(g)?.price ?: giArmorOf(g)?.price ?: 0
     private fun giNew(isWeapon: Boolean, name: String, rarity: Int, lv: Int, affixes: MutableList<Pair<Int, Int>>, ench: List<String> = emptyList(), shopCost: Int = -1): GearInstance {
-        val g = GearInstance(gearNextId++, isWeapon, name, rarity.coerceIn(0, 4), affixes, lv.coerceAtLeast(0), ench.toMutableList())
+        val g = GearInstance(gearNextId++, isWeapon, name, rarity.coerceIn(0, GearLootRules.MAX_RARITY), affixes, lv.coerceAtLeast(0), ench.toMutableList())   // v10.20: God tier
         g.shopCost = shopCost.coerceIn(-1, 999_999_999)   // v9.77: only shop purchases pass a cost
         gearInst.add(g)
         return g
@@ -3606,8 +3606,8 @@ class GameView(context: Context) : View(context) {
             canvas.drawText("EQUIPPED", tx + shopNamePaint.measureText(nm) + 14f, r.top + 38f, hintPaint)
         }
         // rarity gems: one per rarity tier
-        for (k in 0 until 5) {
-            val gx = tx + 8f + k * 24f
+        for (k in 0 until 9) {   // v10.20: nine rarity tiers to God
+            val gx = tx + 8f + k * 15f
             if (k <= g.rarity) {
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(70, Color.red(col), Color.green(col), Color.blue(col))
@@ -3626,7 +3626,7 @@ class GameView(context: Context) : View(context) {
         hintPaint.textSize = 19f; hintPaint.color = col
         val rarTxt = GearLootRules.rarityName(g.rarity) + (if (w != null) " " + kindWord(w.kind) else "") +
             (if (giIsSet(g)) " · SET" else "")
-        canvas.drawText(rarTxt, tx + 132f, r.top + 69f, hintPaint)
+        canvas.drawText(rarTxt, tx + 148f, r.top + 69f, hintPaint)
         // affixes + enchantments line
         shopDescPaint.textAlign = Paint.Align.LEFT
         shopDescPaint.color = Color.argb(220, 220, 226, 240)
@@ -3688,8 +3688,8 @@ class GameView(context: Context) : View(context) {
             hintPaint.textSize = 17f; hintPaint.color = MenuUiArt.GOLD_BRIGHT
             canvas.drawText("EQUIPPED", tx + shopNamePaint.measureText(nm) + 14f, r.top + 38f, hintPaint)
         }
-        for (k in 0 until 5) {
-            val gx = tx + 8f + k * 24f
+        for (k in 0 until 9) {   // v10.20: nine rarity tiers to God
+            val gx = tx + 8f + k * 15f
             if (k <= g.rarity) {
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(70, Color.red(col), Color.green(col), Color.blue(col))
@@ -3709,7 +3709,7 @@ class GameView(context: Context) : View(context) {
         val rarTxt = GearLootRules.rarityName(g.rarity) +
             (if (a != null) " " + a.slot.label.lowercase().replaceFirstChar { it.uppercase() } + " · " + armorWeightWord(a) else "") +
             (if (isSet) " · SET " + setT().count(g.setId) + "/6" else "")
-        canvas.drawText(rarTxt, tx + 132f, r.top + 69f, hintPaint)
+        canvas.drawText(rarTxt, tx + 148f, r.top + 69f, hintPaint)
         shopDescPaint.textAlign = Paint.Align.LEFT
         shopDescPaint.color = Color.argb(220, 220, 226, 240)
         val ench = giEnchText(g)
@@ -6133,12 +6133,12 @@ class GameView(context: Context) : View(context) {
             if (!valid) continue
             // v9.39 receive clamps: a crafted offer cannot mint +5000 gear, 99 affixes of
             // +9999, a stack of rank-99 enchantments, or a fake set id.
-            val rar939 = j.optInt("r", 0).coerceIn(0, 4)
+            val rar939 = j.optInt("r", 0).coerceIn(0, GearLootRules.MAX_RARITY)   // v10.20: God tier trades too
             val lv939 = j.optInt("lv", 0).coerceIn(0, GearRules.maxLevel(100))
             val aff = ArrayList<Pair<Int, Int>>()
             val af = j.optJSONArray("af")
             if (af != null) for (a in 0 until af.length()) {
-                if (aff.size >= max(1, rar939)) break   // legit affix count for the rarity
+                if (aff.size >= max(1, minOf(GearLootRules.AFFIX_KINDS, rar939))) break   // legit affix count for the rarity (v10.20: Mega/God = all 6)
                 val e = af.optJSONArray(a) ?: continue
                 val kind = e.optInt(0)
                 if (kind !in 0 until GearLootRules.AFFIX_KINDS || aff.any { it.first == kind }) continue
@@ -16894,14 +16894,25 @@ class GameView(context: Context) : View(context) {
             legacyNote1016 = "Not enough resources for " + rec.name + " — gather more nodes."
             sound.play("error"); return
         }
-        if ((rec.output == 0 || rec.output == 1) && totalPotions() >= potionCapacity()) {
+        if (rec.output in intArrayOf(0, 1, 7, 8) && totalPotions() >= potionCapacity()) {
             legacyNote1016 = "Potion bag full (" + potionCapacity() + ")."; sound.play("error"); return
         }
         if (rec.output == 2 && enchScrolls.size >= EnchantRules.SCROLL_BAG_MAX) {
             legacyNote1016 = "Scroll bag full (" + EnchantRules.SCROLL_BAG_MAX + ")."; sound.play("error"); return
         }
+        // v10.19: forge outputs respect their bags before resources are spent.
+        if (rec.output == 10 && runes.size >= RuneRules.BAG_MAX) {
+            legacyNote1016 = "Rune bag full (" + runes.size + "/" + RuneRules.BAG_MAX + ")."; sound.play("error"); return
+        }
+        if (rec.output == 12 && giBagFull(true)) {
+            legacyNote1016 = "Weapon bag full (" + giCount(true) + "/" + GearLootRules.BAG_WEAPONS + ")."; sound.play("error"); return
+        }
+        if (rec.output == 13 && giBagFull(false)) {
+            legacyNote1016 = "Armor bag full (" + giCount(false) + "/" + GearLootRules.BAG_ARMOR + ")."; sound.play("error"); return
+        }
         for (k in 0..3) res1016[k] -= rec.cost[k]
         val bonus = guild1016 == 1 && Random.nextFloat() < 0.05f + guildLv1016() * 0.01f
+        var crafted1019 = ""
         repeat(if (bonus) 2 else 1) {
             when (rec.output) {
                 0 -> pbAdd("heal", 1)
@@ -16911,6 +16922,31 @@ class GameView(context: Context) : View(context) {
                 3 -> shardDust976 += rec.amount
                 4 -> essence976 += rec.amount
                 5 -> lanternDraught992 += 1
+                7 -> pbAdd("swift", 1)
+                8 -> pbAdd("stone", 1)
+                9 -> runeDust = min(RuneForgeRules.DUST_MAX, runeDust + rec.amount)
+                10 -> if (runes.size < RuneRules.BAG_MAX) {
+                    val rune = RuneRules.roll(RuneRules.rollKind(), level, nextRuneId(), heroClass?.name)
+                    if (rune != null) { runes.add(rune); crafted1019 = rune.name + " (" + rune.tier.label + ")" }
+                }
+                11 -> { val aff = Shards925.roll(Random)
+                        shardCounts925[aff.name] = shardCount925(aff.name) + 1
+                        crafted1019 = aff.name + " shard"
+                        corruptGather992(1, bossShard = false) }
+                12, 13 -> {
+                    val isWeapon = rec.output == 12
+                    if (!giBagFull(isWeapon)) {
+                        val name = if (isWeapon) Weapon.values()[Random.nextInt(Weapon.values().size)].name
+                            else Armor.values().filter { !it.isNone }.let { it[Random.nextInt(it.size)].name }
+                        val rarity = Craft976.rollRarity(rec.amount, Random)
+                        val g = giNew(isWeapon, name, rarity,
+                            GearRules.dropLevel(level, Random.nextInt(3) - 1),
+                            GearLootRules.rollAffixes(isWeapon, rarity, Random))
+                        if (isWeapon) ownedWeapons.add(name) else ownedArmor.add(name)
+                        crafted1019 = GearLootRules.rarityName(rarity) + " " + giSetLabel(g)
+                    }
+                }
+                14 -> addXp(rec.amount)
                 else -> coins += rec.amount
             }
         }
@@ -16921,6 +16957,13 @@ class GameView(context: Context) : View(context) {
             0 -> " — Backpack > ELIXIRS, Lantern Healing Draught ×" + potionHeal
             1 -> " — Backpack > ELIXIRS, Draught of Hull Might ×" + potionMight
             5 -> " — Backpack > ELIXIRS, Lantern Draught ×" + lanternDraught992
+            7 -> " — Backpack > ELIXIRS, Draught of Tide Swiftness ×" + potionSwift
+            8 -> " — Backpack > ELIXIRS, Draught of Star-Iron Skin ×" + potionStone
+            9 -> " — Rune Dust ×" + runeDust
+            10 -> " — " + crafted1019 + ", in your rune bag"
+            11 -> " — " + crafted1019 + " carried"
+            12, 13 -> " — " + crafted1019 + ", in your Satchel"
+            14 -> " — +" + rec.amount + " XP"
             else -> ""
         }
         sound.play("coin"); saveGear(); savePotions(); pbSave()
@@ -18850,7 +18893,7 @@ class GameView(context: Context) : View(context) {
         }
         val lv = if (gi != null) gi.level else gearLevels[key] ?: 0
         if (lv >= GearRules.maxLevel(level)) { smithNote = label + " is at +" + lv + ", the max for Lv" + level + " (+1 every 2 levels past 20)"; sound.play("error", 0.6f); return }
-        val cost = corruptPrice992(GearRules.upgradeCost(price, lv + 1))
+        val cost = corruptPrice992(GearRules.upgradeCost(price, lv + 1, gi?.rarity ?: 0))   // v10.20: rarity-priced forge
         if (coins < cost) {
             smithNote = "Need " + cost + "c for " + label + " +" + (lv + 1)
             sound.play("error", 0.6f)
@@ -20658,7 +20701,7 @@ class GameView(context: Context) : View(context) {
     val slotPart = if (!maxed && GearRules.slots(lv + 1) > slotsNow) "Enchant slots " + slotsNow + " → " + (slotsNow + 1)
         else "Enchant slots: " + slotsNow
     val desc = effect + " · " + slotPart + " (" + (if (used == 0) "empty" else used.toString() + " filled") + ")"
-    val cost = if (maxed) 0 else corruptPrice992(GearRules.upgradeCost(price, lv + 1))
+    val cost = if (maxed) 0 else corruptPrice992(GearRules.upgradeCost(price, lv + 1, gi?.rarity ?: 0))   // v10.20
         return SmithParts(keyOut, lv, price, name, effect, equipped, maxed, slotsNow, used, slotPart, desc, cost)
     }
 
@@ -32989,7 +33032,7 @@ class GameView(context: Context) : View(context) {
             shopDescPaint.color = Color.argb(215, 205, 214, 232)
             val kindTxt = if (w != null) kindWord(w.kind) + " weapon" else (a!!.slot.label + " · " + armorWeightWord(a))
             val desc = kindTxt + " · owned x" + owned + " · craft from " + Craft976.GRADES[0].dust + " dust + " +
-                corruptPrice992(Craft976.coinCost(0, price)) + "c (Fine/Masterwork inside)"
+                corruptPrice992(Craft976.coinCost(0, price)) + "c (forge grades to GOD inside)"
             canvas.drawText(ellipsize(shopDescPaint, desc, r.width() - 112f - 150f), tx, r.top + 82f, shopDescPaint)
             shopStatPaint.textAlign = Paint.Align.RIGHT
             shopStatPaint.color = accent
@@ -33016,7 +33059,7 @@ class GameView(context: Context) : View(context) {
         lines.add(RdLine("Materials: " + shardDust976 + " Shard Dust · " + essence976 + " Essence · " + coins + " coins. " +
             "Salvage unequipped weapons/armor (tap them in Satchel or FORGE) for dust; Rare+ and high forge levels also give Essence. Shop-bought copies give no dust.",
             RuneViewRules.bodyPx(u), Color.WHITE, false, 10f * u))
-        lines.add(RdLine("Crafted gear rolls its rarity by grade, plus affixes for that rarity and a forge level near half your hero level. " +
+        lines.add(RdLine("Crafted gear rolls its rarity by grade (seven grades, STANDARD to GOD: Mythic, Super Rare, Mega Rare and God at the top), plus affixes for that rarity and a forge level near half your hero level. " +
             (if (isWeapon) "Weapons" else "Armor") + " bag: " + giCount(isWeapon) + "/" + (if (isWeapon) GearLootRules.BAG_WEAPONS else GearLootRules.BAG_ARMOR) + ".",
             RuneViewRules.metaPx(u), RUNE_GREY, false, 6f * u))
         val btns = ArrayList<MBtn>()
@@ -44574,11 +44617,16 @@ class GameView(context: Context) : View(context) {
                 val w = runCatching { Weapon.valueOf(f[0]) }.getOrNull()
                 val a = runCatching { Armor.valueOf(f[1]) }.getOrNull()
                 if (w == null && a == null) return
-                val aff = if (f[4].isEmpty()) emptyList() else f[4].split(",").mapNotNull {
+                // v10.20: clamp shared gear to legit rarity/affixes (God tier included).
+                val rar1020 = (f[3].toIntOrNull() ?: 0).coerceIn(0, GearLootRules.MAX_RARITY)
+                val aff = (if (f[4].isEmpty()) emptyList() else f[4].split(",").mapNotNull {
                     val kv = it.split("."); if (kv.size == 2) (kv[0].toIntOrNull() ?: return@mapNotNull null) to (kv[1].toIntOrNull() ?: return@mapNotNull null) else null
-                }
-                GroundGear(x, y, GearRules.GROUND_LIFE, w, a, f[2].toIntOrNull() ?: 0, Random.nextFloat() * 6.28f,
-                    f[3].toIntOrNull() ?: 0, aff, f[5]).also { groundGear.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid; trimGroundGear1012() }   // v10.12
+                }).filter { it.first in 0 until GearLootRules.AFFIX_KINDS }
+                    .distinctBy { it.first }
+                    .take(max(1, minOf(GearLootRules.AFFIX_KINDS, rar1020)))
+                    .map { it.first to it.second.coerceIn(1, GearLootRules.affixValue(w != null, it.first, rar1020)) }
+                GroundGear(x, y, GearRules.GROUND_LIFE, w, a, (f[2].toIntOrNull() ?: 0).coerceIn(0, GearRules.maxLevel(100)), Random.nextFloat() * 6.28f,
+                    rar1020, aff, f[5]).also { groundGear.add(it); lootSeen.add(it); if (lid.isNotEmpty()) lootIds[it] = lid; trimGroundGear1012() }   // v10.12
             }
         }
     }

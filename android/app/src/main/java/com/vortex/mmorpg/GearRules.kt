@@ -50,10 +50,15 @@ object GearRules {
      *  base = 15 + price / 25, rounded to 5; cost = base x n(n+1)/2.
      *  A Dagger: 15, 45, 90 ... 825 for +10 (3,300 in all).
      *  Plate (750c): 45, 135 ... 2,475 for +10 (9,900 in all). */
-    fun upgradeCost(price: Int, toLevel: Int): Int {
+    /** v10.20: Blacksmith prices scale with rarity too — raising a God piece
+     *  costs 20x raising a Common one (Mythic 5x, Super Rare 8x, Mega 12x). */
+    val RARITY_PRICE_MULT = floatArrayOf(1f, 1f, 1.5f, 2f, 3f, 5f, 8f, 12f, 20f)
+
+    fun upgradeCost(price: Int, toLevel: Int, rarity: Int = 0): Int {
         val n = toLevel.coerceIn(1, HARD_MAX).toLong()
         val base = ((15 + max(0, price) / 25 + 2) / 5) * 5
-        return (base * n * (n + 1) / 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val mult = RARITY_PRICE_MULT[rarity.coerceIn(0, RARITY_PRICE_MULT.lastIndex)]
+        return Math.round(base * n * (n + 1) / 2 * mult).coerceAtMost(Int.MAX_VALUE)
     }
 
     /** Total coins from +0 to +lv. */

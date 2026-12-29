@@ -2451,3 +2451,55 @@ draughts save immediately, and Lantern Draughts
 (crafted or bought) now appear in Backpack >
 ELIXIRS with a drink card instead of hiding in the
 Corruption tab only.
+
+## v10.19 — More crafting, forge crafting included
+
+MENU > LEGACY > CRAFT grows from 8 recipes to 21.
+New: Swift and Stone draughts, a rank III Supreme
+Scroll, Rune Dust for the Rune Forge, Greater
+Essence, a Forged Rune rolled at your level, a Raw
+Shard of random affinity (gathering it raises
+Corruption by 1, like any shard), a Hero Feast for
+1,000 XP and Grand Trade Goods for 900 coins.
+
+Forge crafting joins the resource recipes: Forge
+Weapon and Forge Armor make a random Fine piece
+(Uncommon to Legendary), and Masterwork Weapon and
+Masterwork Armor make a random Masterwork piece
+(Rare to Legendary), using the same rarity odds as
+the Armory craft grades. Rare crafts cost notably
+more gathered resources than common ones —
+Masterwork pieces are the priciest recipes in the
+book. Forged gear, runes and potions respect their
+bag caps before any resources are spent, and the
+craft note names what you made and where it went.
+
+## v10.20 — God weapons and the forge remake
+
+Four new gear tiers above Legendary: Mythic,
+Super Rare, Mega Rare and God. They carry more
+and stronger affixes (Mega Rare and God roll all
+six affix kinds at up to x8 strength), sort above
+Legendary everywhere, sell and salvage for far
+more, and survive saves, the vault and trading.
+Drops can roll them only vanishingly rarely (God
+roughly 1 in 10,000+ gear drops even from the
+best sources) and top crates can roll up to Mega
+Rare — the forge is the real road to God gear.
+
+The forge is remade, items and prices: ARMORY >
+CRAFT now has seven grades — STANDARD, FINE,
+MASTERWORK, MYTHIC, SUPER RARE, MEGA RARE and
+GOD. Each grade rolls its tier or the ones just
+below it (GOD: Super Rare 30%, Mega Rare 45%,
+God 25%) at steep prices: GOD costs 500 Shard
+Dust, 110 Essence and 32x the item's coin price.
+Resource crafting gains Mythic, Super Rare, Mega
+Rare and God weapon and armor recipes at steep
+gathered-resource prices to match (God Weapon:
+130 Timber, 180 Star Ore, 70 Moon Herb, 120 Shard
+Crystal; God Armor the same mountain, reshuffled).
+
+Blacksmith upgrade prices now scale with rarity
+too: raising a Mythic piece costs 5x a Common
+one, Super Rare 8x, Mega Rare 12x and God 20x.
