@@ -2604,3 +2604,41 @@ XP and loot drop chance a level) and Thorns
 Every effect is capped, weapon runes can roll
 the new stats too, and old saves keep their
 spent points with the new stats at zero.
+
+## v10.24 — Weapon rebalance, overpowered stats audited
+
+Weapon base DPS compressed by cooldown only
+(damage dice and prices unchanged). Premium
+melee was 10.3-11.9 base DPS against 8.9 for a
+longsword; it now sits at about 10.0 (spellblade
+10.4, greataxe 10.3, halberd 9.7 for its reach,
+twin daggers 10.0 counting the second strike).
+Weak starter ranged weapons were buffed (chakram
+5.7 -> 6.9, staff 6.0 -> 6.7, sling/blowgun/
+shortbow to 7.1) and shield bash 4.4 -> 5.3;
+premium ranged sits at 8.8-9.6, the safety tax
+for range. Dagger, whip, mace, spear, battleaxe
+and longsword are unchanged.
+
+Weapon upgrade stats audited at the 15-point cap
+(reachable at hero Lv8): Damage and Bleed were
+overpowered by an order of magnitude. Damage's
++1 flat per 2 levels was not speed-scaled, so it
+quintupled a dagger's base damage (2 -> 10, about
++30 DPS) while maxed Speed gave +22.5%. Damage is
+now +1.5% of the whole weapon hit per level, max
++22.5%, speed-neutral. Bleed ticked 24 damage
+every 0.75s at 3 stacks — 32 flat DPS at any hero
+level; it now procs 2.5% a level and ticks 6, for
+8 DPS maxed. The other strong stats were trimmed
+to sit near the Speed benchmark: Elemental +1%
+a level (was +2%), Armor Pen ignores 3% of
+toughness a level (was 5%), Chain Lightning 1.5%
+chance for 20%+ a level (was 2% for 25%+2%),
+Accuracy +0.5% crit a level, Crit Power +4% a
+level, Lifesteal 0.3% a level, Cooldown and
+Fortune +1% a level, Range +3% a level and Thorns
+1 damage per 2 levels. Speed and Execute were
+already in line and are unchanged. Spent points
+and saves are untouched — only the values change,
+and free resets still refund in full.

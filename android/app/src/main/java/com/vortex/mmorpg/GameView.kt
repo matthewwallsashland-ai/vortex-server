@@ -73,33 +73,33 @@ enum class Weapon(
     LONGSWORD("Shardblade", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
     WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.27f, 10, false, finesse = true, kind = WeaponKind.WHIP),
     // Ranged.
-    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.31f, 1, true, kind = WeaponKind.SLING),
-    CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.35f, 5, true, finesse = true, kind = WeaponKind.RING),
-    BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.30f, 10, true, kind = WeaponKind.BLOWGUN),
-    FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.50f, 15, true, channel = true, kind = WeaponKind.STAFF),
-    SHORTBOW("Gallowglass Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.45f, 25, true, kind = WeaponKind.BOW),
+    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.28f, 1, true, kind = WeaponKind.SLING),   // v10.24 rebalance
+    CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.29f, 5, true, finesse = true, kind = WeaponKind.RING),   // v10.24 rebalance
+    BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.28f, 10, true, kind = WeaponKind.BLOWGUN),   // v10.24 rebalance
+    FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.45f, 15, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    SHORTBOW("Gallowglass Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.42f, 25, true, kind = WeaponKind.BOW),   // v10.24 rebalance
     LIGHT_CROSSBOW("Hull Crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
     // Off-hand.
     // The Vortex Shield: not a book weapon, kept from v2.2.
     // Priced 10 coins, the same as the book's shield.
-    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.45f, 10, false, kind = WeaponKind.SHIELD),
+    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.38f, 10, false, kind = WeaponKind.SHIELD),   // v10.24 rebalance
     // v8.28: 16 appended weapons (9 melee, 2 ranged, 5 magic — strictly append-only for 100% save compatibility).
-    GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.65f, 40, false, heavy = true, kind = WeaponKind.BLADE),
-    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.37f, 35, false, finesse = true, kind = WeaponKind.BLADE),
-    TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.36f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),
-    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.38f, 25, false, finesse = true, kind = WeaponKind.BLADE),
-    WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.58f, 30, false, heavy = true, kind = WeaponKind.BLUNT),
-    GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.62f, 35, false, heavy = true, kind = WeaponKind.AXE),
-    HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.58f, 30, false, heavy = true, kind = WeaponKind.POLEARM),
-    SCYTHE("Grave Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.48f, 35, false, finesse = true, kind = WeaponKind.POLEARM),
-    FLAIL("Covenant Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.48f, 25, false, heavy = true, kind = WeaponKind.BLUNT),
+    GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.70f, 40, false, heavy = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.40f, 35, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.40f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),   // v10.24 rebalance
+    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.40f, 25, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.60f, 30, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
+    GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.68f, 35, false, heavy = true, kind = WeaponKind.AXE),   // v10.24 rebalance
+    HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.62f, 30, false, heavy = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
+    SCYTHE("Grave Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.50f, 35, false, finesse = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
+    FLAIL("Covenant Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.50f, 25, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
     LONGBOW("Gallowglass Longbow", "1d10 · long range (150/600)", 5, 840f, 0f, 0.52f, 50, true, kind = WeaponKind.BOW),
     HEAVY_CROSSBOW("Siege Crossbow", "1d12 · heavy, piercing bolts", 6, 820f, 0f, 0.68f, 55, true, heavy = true, kind = WeaponKind.CROSSBOW),
-    ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.40f, 45, true, channel = true, kind = WeaponKind.STAFF),
-    FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.48f, 55, true, channel = true, kind = WeaponKind.STAFF),
-    FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.45f, 50, true, channel = true, kind = WeaponKind.STAFF),
-    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.30f, 55, true, channel = true, kind = WeaponKind.STAFF),
-    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.42f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);
+    ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.42f, 45, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.52f, 55, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.42f, 50, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.32f, 55, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.48f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);   // v10.24 rebalance
 
     /** v7.90: basic attacks reach 40% further (melee reach and ranged / thrown range). */
     /** v8.39: the v7.90 +40% reach boost is removed, so Range upgrades and Range affixes are what extend reach. */
@@ -20403,7 +20403,7 @@ class GameView(context: Context) : View(context) {
     private fun weaponCard(w: Weapon, u: Float): MCard {
         val owned = isOwnedWeapon(w); val equipped = w == weapon; val locked = weaponLocked(w)
         val lv = weaponLevel(w)
-        val effDmg = gearDmg(w, WeaponUpgradeRules.applyDamage(w.dmg, weaponStatEff(w, WeaponStat.DAMAGE))) + flat940(w, weaponStatMod(w) + WeaponMastery917.dmgBonus(effMasteryLv917(w.kind)))   // v9.40: estimated hit incl. stat + mastery
+        val effDmg = WeaponUpgradeRules.damageStatMult(gearDmg(w, w.dmg) + flat940(w, weaponStatMod(w) + WeaponMastery917.dmgBonus(effMasteryLv917(w.kind))), weaponStatEff(w, WeaponStat.DAMAGE))   // v9.40: estimated hit incl. stat + mastery
         val effRng = WeaponUpgradeRules.applyRange(w.range, weaponStatEff(w, WeaponStat.RANGE))
         val effCd = WeaponUpgradeRules.applyCooldown(w.cooldown, weaponStatEff(w, WeaponStat.SPEED))
         val info = MenuViewRules.WInfo(traitsOf(w), weaponName(w), kindWord(w.kind), w.desc, effDmg, effRng, w.sweepDeg, effCd, w.price, owned, equipped,
@@ -31684,11 +31684,12 @@ class GameView(context: Context) : View(context) {
             if (offhandActive917) dmg917 = max(1, dmg917 / 2)
         }
         // v10.22: socketed shards add flat damage; an awakened weapon hits +25% harder.
-        val dmg = WeaponUpgrades1022.awakenedDamage(
+        val dmg = WeaponUpgradeRules.damageStatMult(
+            WeaponUpgrades1022.awakenedDamage(
             gearDmg(w, dmg917) + flat940(w, (if (w == weapon) giWeaponAffix(GearLootRules.W_DAMAGE) else 0) + setT().weaponDamage +
                 activeSockets1022(w) * WeaponUpgrades1022.SOCKET_DMG +
                 (if (pieceIn(ArmorSlot.GLOVES) == Armor.TITAN_GAUNTLETS) 2 else 0)),
-            isAwakened1022(w))
+            isAwakened1022(w)), dmgLv)   // v10.24: Damage stat is % of the whole hit, speed-neutral
         // v7.33 Vampiric Strikes: every weapon hit heals.
         vampiricHit()
         // v9.61 vampire form drinks life on every weapon hit.

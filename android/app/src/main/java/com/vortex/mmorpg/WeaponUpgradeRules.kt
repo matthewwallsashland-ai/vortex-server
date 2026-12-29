@@ -18,21 +18,21 @@ import kotlin.math.min
  * - Free per-weapon Reset refunds 100% of that weapon's spent points back to the pool.
  */
 enum class WeaponStat(val label: String, val shortLabel: String, val desc: String) {
-    DAMAGE("Damage", "DMG", "+1 flat per 2 levels & +3% weapon damage per level"),
+    DAMAGE("Damage", "DMG", "+1.5% weapon-hit damage per level"),
     SPEED("Attack Speed", "SPD", "+1.5% faster attack speed per level"),
-    RANGE("Range", "RNG", "+4% weapon reach / projectile range per level"),
-    ACCURACY("Accuracy", "ACC", "+0.5 to-hit per 2 levels & +0.75% crit chance per level"),
-    BLEED("Bleed", "BLD", "+4% chance on hit to inflict stacking bleed (ticks every 0.75s for 3s)"),
-    CRIT_POWER("Crit Power", "CRIT", "+5% extra critical hit damage per level"),
+    RANGE("Range", "RNG", "+3% weapon reach / projectile range per level"),
+    ACCURACY("Accuracy", "ACC", "+1 to-hit per 4 levels & +0.5% crit chance per level"),
+    BLEED("Bleed", "BLD", "+2.5% chance on hit to inflict stacking bleed (ticks every 0.75s for 3s)"),
+    CRIT_POWER("Crit Power", "CRIT", "+4% extra critical hit damage per level"),
     // v10.23: eight more weapon stats (append-only; old saves pad with zeros).
-    LIFESTEAL("Lifesteal", "LEECH", "heal 0.4% of weapon-hit damage per level"),
-    ELEMENTAL("Elemental", "ELEM", "+2% elemental bonus damage on weapon hits per level"),
-    ARMOR_PEN("Armor Pen", "PEN", "ignore 5% of monster toughness per level"),
+    LIFESTEAL("Lifesteal", "LEECH", "heal 0.3% of weapon-hit damage per level"),
+    ELEMENTAL("Elemental", "ELEM", "+1% elemental bonus damage on weapon hits per level"),
+    ARMOR_PEN("Armor Pen", "PEN", "ignore 3% of monster toughness per level"),
     EXECUTE("Execute", "EXEC", "+3% weapon damage vs foes below 30% HP per level"),
-    CHAIN("Chain Lightning", "CHAIN", "+2% chance on weapon hit to zap a nearby foe per level"),
-    COOLDOWN("Cooldown", "CDR", "skills & spells recharge 1.5% faster per level"),
-    FORTUNE("Fortune", "LUCK+", "+1.5% XP and loot drop chance per level"),
-    THORNS("Thorns", "THORN", "melee attackers take 1 damage per level")
+    CHAIN("Chain Lightning", "CHAIN", "+1.5% chance on weapon hit to zap a nearby foe per level"),
+    COOLDOWN("Cooldown", "CDR", "skills & spells recharge 1% faster per level"),
+    FORTUNE("Fortune", "LUCK+", "+1% XP and loot drop chance per level"),
+    THORNS("Thorns", "THORN", "melee attackers take 1 damage per 2 levels")
 }
 
 object WeaponUpgradeRules {
@@ -44,7 +44,7 @@ object WeaponUpgradeRules {
     const val BLEED_MAX_STACKS = 3
     // v8.32 balance: Bleed levels past 15 (rune overflow) count half; Crit Power capped at +200%.
     const val BLEED_FULL_LV = 15
-    const val CRIT_POWER_CAP_PCT = 200
+    const val CRIT_POWER_CAP_PCT = 160   // v10.24: was 200
 
     val STATS: Array<WeaponStat> = WeaponStat.values()
 
@@ -67,11 +67,19 @@ object WeaponUpgradeRules {
         return if (sp <= 0) 0 else sp + max(0, runeBonus)
     }
 
-    /** v8.40: Damage with weapon DAMAGE stat applied (+1 flat per 2 levels and +3% per level; was +1 and +5%). */
+    /** v10.24 rebalance: the old +1 flat per 2 levels was not speed-scaled, so a
+     *  maxed Damage stat quintupled a dagger's base (2 -> 10) and added ~30 DPS
+     *  on fast weapons vs ~15 on slow ones — by far the strongest stat. Damage
+     *  is now +1.5% of the whole weapon hit per level (max +22.5% at 15, the
+     *  same as maxed Speed), applied in rollAttack via damageStatMult. This
+     *  base-only form remains for weapon-skill bonuses and card previews. */
     fun applyDamage(baseDmg: Int, lv: Int): Int {
         if (lv <= 0) return baseDmg
-        return baseDmg + lv / 2 + ((baseDmg * lv * 3 + 50) / 100)
+        return baseDmg + ((baseDmg * min(lv, 30) * 3 + 100) / 200)
     }
+    /** Whole-hit Damage-stat multiplier: +1.5%/level, capped +45% (rune overflow). */
+    fun damageStatMult(dmg: Int, lv: Int): Int =
+        if (lv <= 0 || dmg <= 0) dmg else max(1, (dmg * (1000 + min(lv, 30) * 15) + 500) / 1000)
 
     /** Cooldown with weapon SPEED stat applied (+1.5% attack speed per level, v8.40; was +3%; floored at MIN_COOLDOWN). */
     fun applyCooldown(baseCd: Float, lv: Int): Float {
@@ -82,53 +90,53 @@ object WeaponUpgradeRules {
     /** Reach / projectile range with weapon RANGE stat applied (+4% per level). */
     fun applyRange(baseRange: Float, lv: Int): Float {
         if (lv <= 0) return baseRange
-        return baseRange * (1f + 0.04f * lv)
+        return baseRange * (1f + 0.03f * lv)
     }
 
     /** Flat to-hit bonus from ACCURACY (+1 per 4 levels, v8.40; was +1 per 2). */
     fun hitBonus(lv: Int): Int = max(0, lv) / 4
 
-    /** Extra crit chance from ACCURACY (+0.75% per level, capped at +30%, v8.40; was +1.5%, +60%). */
-    fun critChanceAdd(lv: Int): Float = (0.0075f * max(0, lv)).coerceAtMost(0.30f)
+    /** Extra crit chance from ACCURACY (+0.5% per level, capped at +15%; v10.24, was +0.75%/+30%). */
+    fun critChanceAdd(lv: Int): Float = (0.005f * max(0, lv)).coerceAtMost(0.15f)
 
-    /** Chance on hit to inflict/refresh Bleed (+6% per level, up to 100%). */
-    fun bleedChance(lv: Int): Float = (0.04f * max(0, lv)).coerceAtMost(1.0f)
+    /** Chance on hit to inflict/refresh Bleed (+2.5% per level, up to 60%; v10.24, was +4%/100%). */
+    fun bleedChance(lv: Int): Float = (0.025f * max(0, lv)).coerceAtMost(0.60f)
 
     /** Damage per 0.75s bleed tick (scales with Bleed level and stacks 1..3). */
     fun bleedTickDmg(lv: Int, stacks: Int): Int {
         if (lv <= 0) return 0
         val st = stacks.coerceIn(1, BLEED_MAX_STACKS)
         val l = if (lv <= BLEED_FULL_LV) lv else BLEED_FULL_LV + (lv - BLEED_FULL_LV) / 2
-        return max(1, (1 + l / 2) * st)   // v8.40: was 1 + l*2/3
+        return max(1, ((2 + l) / 8).coerceAtLeast(1) * st)   // v10.24: was (1 + l/2) — maxed bleed ticked 24/0.75s = 32 flat DPS at any hero level; now 6/0.75s = 8 DPS at Lv15
     }
 
-    /** Extra crit damage from CRIT_POWER (+5% of hit damage per level, v8.40; was +8%). */
+    /** Extra crit damage from CRIT_POWER (+4% of hit damage per level; v10.24, was +5%). */
     fun critPowerAdd(hitDmg: Int, lv: Int): Int {
         if (lv <= 0 || hitDmg <= 0) return 0
-        val pct = min(CRIT_POWER_CAP_PCT, lv * 5)
+        val pct = min(CRIT_POWER_CAP_PCT, lv * 4)
         return (hitDmg * pct + 50) / 100
     }
 
     // ---- v10.23 new-stat effects (all capped so rune overflow can't run away) ----
     /** Lifesteal heal fraction of weapon-hit damage (0.4%/lv, cap 10%). */
-    fun lifestealFrac(lv: Int): Float = (0.004f * max(0, lv)).coerceAtMost(0.10f)
+    fun lifestealFrac(lv: Int): Float = (0.003f * max(0, lv)).coerceAtMost(0.075f)   // v10.24: was 0.4%/10%
     /** Elemental bonus percent of weapon-hit damage (2%/lv, cap 40%). */
-    fun elementalPct(lv: Int): Int = min(40, max(0, lv) * 2)
+    fun elementalPct(lv: Int): Int = min(20, max(0, lv))   // v10.24: was 2%/lv cap 40 (+30% at 15, second-best DPS stat)
     /** Share of a monster's toughness cut ignored (5%/lv, cap 75%). */
-    fun penFrac(lv: Int): Float = (0.05f * max(0, lv)).coerceAtMost(0.75f)
+    fun penFrac(lv: Int): Float = (0.03f * max(0, lv)).coerceAtMost(0.60f)   // v10.24: was 5%/75%
     /** Execute bonus percent vs foes below EXECUTE_HP_FRAC (3%/lv, cap 60%). */
     const val EXECUTE_HP_FRAC = 0.30f
     fun executePct(lv: Int): Int = min(60, max(0, lv) * 3)
     /** Chain lightning proc chance (2%/lv, cap 40%) and zap share of the hit. */
-    fun chainChance(lv: Int): Float = (0.02f * max(0, lv)).coerceAtMost(0.40f)
-    fun chainPct(lv: Int): Int = min(70, 25 + max(0, lv) * 2)
+    fun chainChance(lv: Int): Float = (0.015f * max(0, lv)).coerceAtMost(0.30f)   // v10.24: was 2%/40%
+    fun chainPct(lv: Int): Int = min(50, 20 + max(0, lv))   // v10.24: was 25+2/lv
     const val CHAIN_RANGE = 280f
     /** Skill/spell cooldown tick multiplier (1.5%/lv faster, cap +30%). */
-    fun cooldownMult(lv: Int): Float = 1f + (0.015f * max(0, lv)).coerceAtMost(0.30f)
+    fun cooldownMult(lv: Int): Float = 1f + (0.01f * max(0, lv)).coerceAtMost(0.20f)   // v10.24: was 1.5%/30%
     /** Fortune multiplier for XP and loot drop chance (1.5%/lv, cap +30%). */
-    fun fortuneMult(lv: Int): Float = 1f + (0.015f * max(0, lv)).coerceAtMost(0.30f)
+    fun fortuneMult(lv: Int): Float = 1f + (0.01f * max(0, lv)).coerceAtMost(0.20f)   // v10.24: was 1.5%/30% on both XP and loot
     /** Weapon thorns: flat damage back at a melee attacker (1/lv, cap 25). */
-    fun thornsDmg(lv: Int): Int = min(25, max(0, lv))
+    fun thornsDmg(lv: Int): Int = min(15, (max(0, lv) + 1) / 2)   // v10.24: was 1/lv flat (15 reflect at hero Lv8)
 
     fun statLvText(spent: Int, rune: Int): String {
         val sp = spent.coerceIn(0, STAT_CAP)
@@ -143,12 +151,12 @@ object WeaponUpgradeRules {
     fun effectReadout(stat: WeaponStat, lv: Int): String {
         if (lv <= 0) return "no bonus"
         return when (stat) {
-            WeaponStat.DAMAGE -> "+${lv / 2} & +${lv * 3}% dmg"
+            WeaponStat.DAMAGE -> "+${"%.1f".format(min(lv, 30) * 1.5f)}% weapon dmg"
             WeaponStat.SPEED -> "+${"%.1f".format(lv * 1.5f)}% speed"
-            WeaponStat.RANGE -> "+${lv * 4}% range"
-            WeaponStat.ACCURACY -> "+${hitBonus(lv)} hit, +${"%.1f".format(lv * 0.75f)}% crit"
-            WeaponStat.BLEED -> "${min(100, lv * 4)}% bleed (${bleedTickDmg(lv, 1)}/tick)"
-            WeaponStat.CRIT_POWER -> "+${lv * 5}% crit dmg"
+            WeaponStat.RANGE -> "+${lv * 3}% range"
+            WeaponStat.ACCURACY -> "+${hitBonus(lv)} hit, +${"%.1f".format(lv * 0.5f)}% crit"
+            WeaponStat.BLEED -> "${(bleedChance(lv) * 100f).toInt()}% bleed (${bleedTickDmg(lv, 1)}/tick)"
+            WeaponStat.CRIT_POWER -> "+${min(CRIT_POWER_CAP_PCT, lv * 4)}% crit dmg"
             WeaponStat.LIFESTEAL -> "heal ${"%.1f".format(lifestealFrac(lv) * 100f)}% of hit dmg"
             WeaponStat.ELEMENTAL -> "+${elementalPct(lv)}% elemental dmg"
             WeaponStat.ARMOR_PEN -> "ignore ${(penFrac(lv) * 100f).toInt()}% toughness"
