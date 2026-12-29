@@ -2672,3 +2672,47 @@ instead of its usual price — forging a rune up
 and grinding it back always loses dust, never
 prints it. Points that do not cross a tier keep
 their old price.
+
+## v10.26 — Backpack auto combine and auto salvage
+
+Cleaning up the backpack no longer means tapping
+through every stack. Each backpack tab that piles
+up now has a cleanup bar, and the limits you pick
+are remembered between sessions. Bulk actions
+only run when you tap their AUTO button, and
+every auto salvage shows its count and yield
+first, then asks for a second CONFIRM tap.
+
+SIGILS gains AUTO COMBINE with two modes. EXACT
+combines every triple of the identical scroll
+into one of the next rank, cascading upward, so
+nine rank I copies become one rank III. ANY RANK
+combines every same-rank triple the way the
+manual picker does — majority category kept,
+random enchantment, 15% chance of a bonus rank —
+and stops below rank VII so God scrolls are
+never fed back in.
+
+RUNES gains AUTO FUSE and AUTO SALVAGE, each
+with a tier limit you tap to cycle (fuse up to
+Epic, salvage up to Epic). Auto fuse repeatedly
+fuses the weakest unequipped triples, lowest
+tier first, preferring three of a kind, and
+respects the hero-level gate for the target
+tier. Auto salvage grinds every unequipped rune
+at or below the limit for its v10.25 dust value.
+
+BLADES and ARMOR gain AUTO SALVAGE with a rarity
+limit (Common up to Legendary, default
+Uncommon). It salvages unequipped gear at or
+below the limit for Shard Dust and Essence.
+
+Protection rules everywhere: equipped items are
+never touched. Gear that is a set piece,
+enchanted, blacksmith-forged, shop-bought, or
+the last copy carrying a shard infusion or
+legendary binding is kept, and Mythic-and-above
+gear is always kept. Golden (4-5 slot) and God
+(6-slot) runes and Mythic runes are never auto
+fused or auto salvaged. Each run reports what
+it did in chat.

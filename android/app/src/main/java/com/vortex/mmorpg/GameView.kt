@@ -3869,6 +3869,21 @@ class GameView(context: Context) : View(context) {
     private var armoryLastY = 0f
     private var armoryMoved = false
     private var backpackTab = 0  // v8.37: 0 = WEAPONS, 1 = ARMOR, 2 = POTIONS, 3 = ENCHANTMENTS, 4 = RUNES
+    // v10.26 backpack cleanup options (persisted): bulk actions only run
+    // when their AUTO button is tapped; salvage always needs a confirm tap.
+    private var autoGearSalvageRarity1026 = prefs.getInt("auto_gear_salvage_rarity1026", 1).coerceIn(0, 4)
+    private var autoRuneSalvageTier1026 = prefs.getInt("auto_rune_salvage_tier1026", 1).coerceIn(0, 3)
+    private var autoRuneFuseTier1026 = prefs.getInt("auto_rune_fuse_tier1026", 2).coerceIn(0, 3)
+    private var autoScrollMode1026 = prefs.getInt("auto_scroll_mode1026", 0).coerceIn(0, 1) // 0 exact, 1 any same rank
+    private var cleanupArm1026 = ""
+    private var cleanupArmT1026 = -99f
+    private fun cleanupArmed1026(key: String) = cleanupArm1026 == key && time - cleanupArmT1026 < 8f
+    private fun cleanupSave1026() {
+        prefs.edit().putInt("auto_gear_salvage_rarity1026", autoGearSalvageRarity1026)
+            .putInt("auto_rune_salvage_tier1026", autoRuneSalvageTier1026)
+            .putInt("auto_rune_fuse_tier1026", autoRuneFuseTier1026)
+            .putInt("auto_scroll_mode1026", autoScrollMode1026).apply()
+    }
     private var backpackScrollY = 0f
     private var questScrollY987 = 0f   // v9.87 QUESTS tab
     private var questPointer987 = -1
@@ -7073,7 +7088,7 @@ class GameView(context: Context) : View(context) {
     private fun pb847CatTop() = pb847ActTop() + pb847ActH() + 6f
     private fun pb847CatH() = 40f
     private fun potionsListTop() = pb847CatTop() + pb847CatH() + 8f
-    private fun bpListTop() = if (menuTab == 2 && backpackTab == 2) potionsListTop() else if (menuTab == 2 && backpackTab == 3) enchantsListTop() else if (menuTab == 2 && backpackTab == 4 && runeNormal852()) runesListTop() else armoryListTop()   // v8.52
+    private fun bpListTop() = if (menuTab == 2 && backpackTab == 2) potionsListTop() else if (menuTab == 2 && backpackTab == 3) enchantsListTop() else if (menuTab == 2 && backpackTab == 4 && runeNormal852()) runesListTop() else if (menuTab == 2 && backpackTab <= 1) armoryListTop() + 60f else armoryListTop()   // v10.26 gear cleanup bar
     private fun pb847BeltRect(i: Int): RectF {
         val p = statsPanelRect()
         val gap = 10f
@@ -7362,7 +7377,8 @@ class GameView(context: Context) : View(context) {
 
     private fun enchActTop851() = statsPanelRect().top + 210f
     private fun enchActH851() = 48f
-    private fun enchFilTop851() = enchActTop851() + enchActH851() + 6f
+    private fun enchCleanTop1026() = enchActTop851() + enchActH851() + 6f
+    private fun enchFilTop851() = enchCleanTop1026() + 50f   // v10.26 auto-combine row
     private fun enchFilH851() = 40f
     private fun enchantsListTop() = enchFilTop851() + enchFilH851() + 8f
     private fun enchActRect851(i: Int): RectF {
@@ -7502,6 +7518,7 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawButton(canvas, r3, 16f, gold, MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
         hintPaint.color = MenuUiArt.GOLD_BRIGHT
         canvas.drawText("SORT: " + EnchantTabRules.SORT_LABELS[enchSort851], r3.centerX(), r3.centerY() + 7f, hintPaint)
+        drawEnchCleanup1026(canvas)   // v10.26
         // filters
         for (i in 0..4) {
             val r = enchFilRect851(i)
@@ -7571,6 +7588,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun enchHeaderTap851(x: Float, y: Float): Boolean {
+        if (enchCleanupTap1026(x, y)) return true   // v10.26
         if (enchActRect851(1).contains(x, y)) {
             if (enchScrolls.size < 3) { sound.play("error"); enchSay851("You need at least 3 scrolls to combine.") }
             else { cbSel.clear(); openCard("CB:0", 1) }
@@ -7596,6 +7614,242 @@ class GameView(context: Context) : View(context) {
         val t = EnchantTabRules.tripleCount(enchScrolls)
         enchSay851(if (t > 0) "Organized — ★ " + t + " triple" + (if (t == 1) "" else "s") + " ready at the top!" else "Organized — identical sigils grouped together.")
     }
+    // ======================= v10.26: backpack cleanup =======================
+    /** Segment rects for a cleanup bar: [weights] split the panel width. */
+    private fun cleanupRects1026(top: Float, weights: FloatArray): List<RectF> {
+        val p = statsPanelRect(); val gap = 8f
+        val total = p.right - p.left - 48f - gap * (weights.size - 1)
+        val sum = weights.sum(); var l = p.left + 24f
+        return weights.map { w -> val ww = total * w / sum; val r = RectF(l, top, l + ww, top + 44f); l += ww + gap; r }
+    }
+    private fun cleanupButton1026(canvas: Canvas, r: RectF, label: String, color: Int, enabled: Boolean = true, primary: Boolean = false) {
+        MenuUiArt.drawButton(canvas, r, 14f, color, MenuUiArt.GOLD_BRIGHT, enabled = enabled, primary = primary)
+        hintPaint.textAlign = Paint.Align.CENTER
+        hintPaint.textSize = 18f
+        while (hintPaint.textSize > 12f && hintPaint.measureText(label) > r.width() - 14f) hintPaint.textSize -= 1f
+        hintPaint.color = if (primary) Color.rgb(0x1A, 0x12, 0x04) else if (enabled) MenuUiArt.GOLD_BRIGHT else Color.argb(130, 220, 220, 230)
+        canvas.drawText(label, r.centerX(), r.centerY() + hintPaint.textSize * 0.36f, hintPaint)
+    }
+
+    // ---- auto combine scrolls ----
+    private fun autoScrollCount1026(): Int {
+        var n = 0
+        if (autoScrollMode1026 == 0) {
+            val counts = HashMap<String, Int>()
+            for (sc in enchScrolls) { val pr = EnchantRules.parse(sc) ?: continue; if (pr.second < EnchantRules.MAX_RANK) counts[sc] = (counts[sc] ?: 0) + 1 }
+            // exact triples cascade upward under the same scroll id
+            var changed = true
+            while (changed) {
+                changed = false
+                for (code in counts.keys.toList()) {
+                    val c = counts[code] ?: 0; val pr = EnchantRules.parse(code) ?: continue
+                    if (c >= 3 && pr.second < EnchantRules.MAX_RANK) {
+                        val made = c / 3; n += made; counts[code] = c % 3
+                        val up = EnchantRules.encode(pr.first, pr.second + 1)
+                        if (pr.second + 1 < EnchantRules.MAX_RANK) counts[up] = (counts[up] ?: 0) + made
+                        changed = true
+                    }
+                }
+            }
+        } else {
+            val byRank = IntArray(EnchantRules.MAX_RANK + 2)
+            for (sc in enchScrolls) EnchantRules.parse(sc)?.let { if (it.second < EnchantRules.MAX_RANK) byRank[it.second]++ }
+            for (r in 1 until EnchantRules.MAX_RANK) { val c = byRank[r] / 3; n += c; byRank[r + 1] += c }
+        }
+        return n
+    }
+    private fun autoCombineScrolls1026() {
+        var done = 0
+        while (done < 500) {
+            if (autoScrollMode1026 == 0) {
+                // lowest-rank exact triple first, so results cascade upward
+                val groups = enchScrolls.mapNotNull { EnchantRules.parse(it) }
+                    .filter { it.second < EnchantRules.MAX_RANK }
+                    .groupBy { it }.filterValues { it.size >= 3 }.keys
+                    .sortedWith(compareBy({ it.second }, { it.first }))
+                val g = groups.firstOrNull() ?: break
+                val out = EnchantTabRules.upgradeSame(enchScrolls, g.first, g.second) ?: break
+                enchScrolls.clear(); enchScrolls.addAll(out); done++
+            } else {
+                val rank = (1 until EnchantRules.MAX_RANK).firstOrNull { r ->
+                    enchScrolls.count { EnchantRules.parse(it)?.second == r } >= 3
+                } ?: break
+                val idx = enchScrolls.indices.filter { EnchantRules.parse(enchScrolls[it])?.second == rank }
+                // keep the majority category: pick 3 from the biggest kind group
+                val byKind = idx.groupBy { EnchantRules.byId(EnchantRules.parse(enchScrolls[it])!!.first)?.kind }
+                val pick = (byKind.values.maxByOrNull { it.size }?.takeIf { it.size >= 3 } ?: idx).take(3)
+                val kinds = pick.mapNotNull { EnchantRules.byId(EnchantRules.parse(enchScrolls[it])!!.first)?.kind }
+                for (i in pick.sortedDescending()) enchScrolls.removeAt(i)
+                var nr = rank
+                if (Random.nextFloat() < 0.15f) nr = min(EnchantRules.MAX_RANK, nr + 1)
+                val cat = combineKindPick(kinds)
+                val pool = if (cat != null) EnchantRules.forKind(cat).ifEmpty { EnchantRules.ALL } else EnchantRules.ALL
+                enchScrolls.add(EnchantRules.encode(pool[Random.nextInt(pool.size)].id, nr)); done++
+            }
+        }
+        if (done == 0) { sound.play("error", 0.6f); enchSay851("No scroll triples to auto combine."); return }
+        cbSel.clear(); backpackScrollY = 0f
+        prefs.edit().putString("enchant_scrolls", enchScrolls.joinToString(",")).apply()
+        sound.play("levelup", 0.7f)
+        enchSay851("Auto combined ×" + done + " — " + enchScrolls.size + " scrolls left.")
+        addChat("Auto combine: " + done + " scroll combines (" + (if (autoScrollMode1026 == 0) "exact triples" else "same-rank triples") + "), " + enchScrolls.size + " scrolls left.", MenuUiArt.CYAN_ARCANE)
+    }
+    private fun drawEnchCleanup1026(canvas: Canvas) {
+        val rs = cleanupRects1026(enchCleanTop1026(), floatArrayOf(1f, 1.35f))
+        cleanupButton1026(canvas, rs[0], "MODE: " + if (autoScrollMode1026 == 0) "EXACT 3→1" else "ANY RANK 3→1", MenuUiArt.CYAN_ARCANE)
+        val n = autoScrollCount1026()
+        cleanupButton1026(canvas, rs[1], "AUTO COMBINE ×" + n, MenuUiArt.GOLD_BRIGHT, enabled = n > 0, primary = n > 0)
+    }
+    private fun enchCleanupTap1026(x: Float, y: Float): Boolean {
+        val rs = cleanupRects1026(enchCleanTop1026(), floatArrayOf(1f, 1.35f))
+        if (rs[0].contains(x, y)) { autoScrollMode1026 = 1 - autoScrollMode1026; cleanupSave1026(); sound.play("click"); return true }
+        if (rs[1].contains(x, y)) { autoCombineScrolls1026(); return true }
+        return false
+    }
+
+    // ---- auto salvage weapons / armor ----
+    /** Unequipped, unenchanted, un-forged, non-set gear at/below the chosen
+     *  rarity. Anything carrying an infusion/legendary as a last copy is
+     *  protected, as is everything Mythic and above. */
+    private fun autoGearCandidates1026(isWeapon: Boolean): List<GearInstance> = gearInst.filter { g ->
+        g.isWeapon == isWeapon && g.rarity <= autoGearSalvageRarity1026 && !giIsEquipped(g) &&
+            !giIsSet(g) && g.enchants.isEmpty() && g.level <= 0 && g.shopCost < 0 && giLastCopyLosses977(g).isEmpty()
+    }
+    private fun drawGearCleanup1026(canvas: Canvas, isWeapon: Boolean) {
+        val rs = cleanupRects1026(armoryListTop() + 6f, floatArrayOf(1f, 1.7f))
+        cleanupButton1026(canvas, rs[0], "SALVAGE ≤ " + GearLootRules.rarityName(autoGearSalvageRarity1026).uppercase(), MenuUiArt.CYAN_ARCANE)
+        val cands = autoGearCandidates1026(isWeapon)
+        val dust = cands.sumOf { giSalvageYield977(it).dust }; val ess = cands.sumOf { giSalvageYield977(it).essence }
+        val key = if (isWeapon) "gearW" else "gearA"
+        val label = when {
+            cands.isEmpty() -> "AUTO SALVAGE ×0"
+            cleanupArmed1026(key) -> "CONFIRM SALVAGE ×" + cands.size + "?"
+            else -> "AUTO SALVAGE ×" + cands.size + "  +" + dust + " dust" + if (ess > 0) " +" + ess + " ess" else ""
+        }
+        cleanupButton1026(canvas, rs[1], label, if (cleanupArmed1026(key)) Color.rgb(0xE0, 0x60, 0x40) else MenuUiArt.GOLD_BRIGHT,
+            enabled = cands.isNotEmpty(), primary = cands.isNotEmpty())
+    }
+    private fun gearCleanupTap1026(x: Float, y: Float, isWeapon: Boolean): Boolean {
+        val rs = cleanupRects1026(armoryListTop() + 6f, floatArrayOf(1f, 1.7f))
+        if (rs[0].contains(x, y)) {
+            autoGearSalvageRarity1026 = (autoGearSalvageRarity1026 + 1) % 5
+            cleanupArm1026 = ""; cleanupSave1026(); sound.play("click"); return true
+        }
+        if (!rs[1].contains(x, y)) return false
+        val key = if (isWeapon) "gearW" else "gearA"
+        val cands = autoGearCandidates1026(isWeapon)
+        if (cands.isEmpty()) { sound.play("error", 0.6f); return true }
+        if (!cleanupArmed1026(key)) { cleanupArm1026 = key; cleanupArmT1026 = time; sound.play("click"); return true }
+        cleanupArm1026 = ""
+        var dust = 0; var ess = 0
+        for (g in cands) {
+            if (!gearInst.remove(g)) continue
+            val y = giSalvageYield977(g); dust += y.dust; ess += y.essence
+            lastCopyCleanup939(g.isWeapon, g.itemName)
+        }
+        shardDust976 += dust; essence976 += ess; backpackScrollY = 0f
+        sound.play("coin"); saveGear()
+        addChat("Auto salvage: " + cands.size + (if (isWeapon) " weapons" else " armor pieces") + " (≤ " +
+            GearLootRules.rarityName(autoGearSalvageRarity1026) + ") → +" + dust + " Shard Dust" +
+            (if (ess > 0) ", +" + ess + " Essence" else "") + ". Equipped, set, enchanted and forged gear was kept.",
+            Color.rgb(0xC8, 0xA8, 0xFF))
+        netText(FloatText(hx, hz - 60f, "SALVAGED ×" + cands.size + "  +" + dust + " dust", 1.4f, MenuUiArt.GOLD_BRIGHT, true))
+        return true
+    }
+
+    // ---- auto fuse / auto salvage runes ----
+    private fun autoRuneFuseEligible1026(r: Rune) =
+        !isRuneEquipped(r) && !r.isMythic && r.slots.size < 4 && r.tier.ordinal <= autoRuneFuseTier1026 &&
+            RuneForgeRules.canFuseTier(r.tier.ordinal)
+    private fun autoRuneFuseCount1026(): Int {
+        val counts = IntArray(RuneTier.values().size)
+        for (r in runes) if (autoRuneFuseEligible1026(r)) counts[r.tier.ordinal]++
+        var n = 0
+        for (t in 0..autoRuneFuseTier1026) {
+            if (level < RuneForgeRules.fuseLevelNeeded(RuneForgeRules.fuseTarget(t))) break
+            val c = counts[t] / 3; n += c; if (t + 1 < counts.size) counts[t + 1] += c
+        }
+        return n
+    }
+    private fun autoFuseRunes1026() {
+        var done = 0
+        while (done < 200) {
+            var picked: List<Rune>? = null
+            for (t in 0..autoRuneFuseTier1026) {
+                if (level < RuneForgeRules.fuseLevelNeeded(RuneForgeRules.fuseTarget(t))) break
+                val elig = runes.filter { it.tier.ordinal == t && autoRuneFuseEligible1026(it) }
+                    .sortedWith(compareBy({ it.totalBonus }, { it.id }))
+                if (elig.size < 3) continue
+                val sameKind = elig.groupBy { it.kind }.values.filter { it.size >= 3 }
+                    .minByOrNull { g -> g.take(3).sumOf { it.totalBonus } }
+                picked = (sameKind ?: elig).take(3); break
+            }
+            val pick = picked ?: break
+            val t = pick[0].tier.ordinal; val target = RuneForgeRules.fuseTarget(t)
+            val wss = pick.map { it.kind }.toSet() == setOf(RuneKind.WEAPON, RuneKind.SPELL, RuneKind.SKILL)
+            val kind = if (wss) RuneKind.COMBO else combineKindPick(pick.map { it.kind }) ?: RuneRules.rollKind()
+            val id = nextRuneId()
+            val rune = if (t == RuneForgeRules.T_LEGENDARY && Random.nextFloat() < RuneForgeRules.LEGENDARY_FUSE_MYTHIC)
+                RuneRules.withBonuses(kind, RuneForgeRules.mythicBonuses(level), id, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
+            else {
+                val b = RuneForgeRules.fuseBonuses(target, RuneForgeRules.baseMaxBonus(level), Random, topLegendary = t == RuneForgeRules.T_LEGENDARY) ?: break
+                RuneRules.withBonuses(kind, b, id, -1, heroClass?.name)
+            }
+            for (r in pick) { unequipRune(r.id); runes.removeAll { it.id == r.id }; forgePicks.remove(r.id) }
+            runes.add(rune); done++
+        }
+        if (done == 0) { sound.play("error", 0.6f); forgeSay("No rune triples to auto fuse", RUNE_RED); return }
+        runeChanged { backpackScrollY = 0f }
+        sound.play("levelup", 0.7f)
+        forgeSay("AUTO FUSED ×" + done, MenuUiArt.GOLD_BRIGHT)
+        addChat("Auto fuse: " + done + " rune fusions (weakest unequipped first, ≤ " +
+            RuneTier.values()[autoRuneFuseTier1026].label + "), " + runes.size + " runes left. Equipped and golden/God runes were kept.",
+            MenuUiArt.CYAN_ARCANE)
+    }
+    private fun autoRuneSalvageCandidates1026(): List<Rune> = runes.filter { r ->
+        r.tier.ordinal <= autoRuneSalvageTier1026 && !isRuneEquipped(r) && !r.isMythic && r.slots.size < 4
+    }
+    private fun drawRuneCleanup1026(canvas: Canvas) {
+        val rs = cleanupRects1026(runeCleanTop1026(), floatArrayOf(1f, 1.15f, 1f, 1.35f))
+        cleanupButton1026(canvas, rs[0], "FUSE ≤ " + RuneTier.values()[autoRuneFuseTier1026].label.uppercase(), MenuUiArt.CYAN_ARCANE)
+        val fn = autoRuneFuseCount1026()
+        cleanupButton1026(canvas, rs[1], "AUTO FUSE ×" + fn, MenuUiArt.GOLD_BRIGHT, enabled = fn > 0, primary = fn > 0)
+        cleanupButton1026(canvas, rs[2], "SALVAGE ≤ " + RuneTier.values()[autoRuneSalvageTier1026].label.uppercase(), MenuUiArt.CYAN_ARCANE)
+        val cands = autoRuneSalvageCandidates1026()
+        val dust = cands.sumOf { it.salvageDust }
+        val label = when {
+            cands.isEmpty() -> "AUTO SALVAGE ×0"
+            cleanupArmed1026("rune") -> "CONFIRM ×" + cands.size + "?"
+            else -> "AUTO SALVAGE ×" + cands.size + " +" + dust
+        }
+        cleanupButton1026(canvas, rs[3], label, if (cleanupArmed1026("rune")) Color.rgb(0xE0, 0x60, 0x40) else MenuUiArt.GOLD_BRIGHT,
+            enabled = cands.isNotEmpty(), primary = cands.isNotEmpty())
+    }
+    private fun runeCleanupTap1026(x: Float, y: Float): Boolean {
+        val rs = cleanupRects1026(runeCleanTop1026(), floatArrayOf(1f, 1.15f, 1f, 1.35f))
+        if (rs[0].contains(x, y)) { autoRuneFuseTier1026 = (autoRuneFuseTier1026 + 1) % 4; cleanupSave1026(); sound.play("click"); return true }
+        if (rs[1].contains(x, y)) { cleanupArm1026 = ""; autoFuseRunes1026(); return true }
+        if (rs[2].contains(x, y)) { autoRuneSalvageTier1026 = (autoRuneSalvageTier1026 + 1) % 4; cleanupArm1026 = ""; cleanupSave1026(); sound.play("click"); return true }
+        if (!rs[3].contains(x, y)) return false
+        val cands = autoRuneSalvageCandidates1026()
+        if (cands.isEmpty()) { sound.play("error", 0.6f); return true }
+        if (!cleanupArmed1026("rune")) { cleanupArm1026 = "rune"; cleanupArmT1026 = time; sound.play("click"); return true }
+        cleanupArm1026 = ""
+        val dust = cands.sumOf { it.salvageDust }
+        runeChanged {
+            for (r in cands) { unequipRune(r.id); runes.removeAll { it.id == r.id }; forgePicks.remove(r.id) }
+            if (forgeWorkId in cands.map { it.id }) forgeWorkId = -1L
+            runeDust = min(RuneForgeRules.DUST_MAX, runeDust + dust)
+            backpackScrollY = 0f
+        }
+        sound.play("coin")
+        forgeSay("SALVAGED ×" + cands.size + "  +" + dust + " dust", MenuUiArt.GOLD_BRIGHT)
+        addChat("Auto salvage: " + cands.size + " runes (≤ " + RuneTier.values()[autoRuneSalvageTier1026].label +
+            ") → +" + dust + " rune dust. Equipped and golden/God runes were kept.", Color.rgb(0xC8, 0xA8, 0xFF))
+        return true
+    }
+    // ======================= end v10.26 =======================
+
     private fun enchRowTap851(y: Float) {
         if (y < enchantsListTop() || y > armoryListBottom()) return
         val row = ((y - enchantsListTop() + backpackScrollY) / armoryRowH()).toInt()
@@ -7794,7 +8048,8 @@ class GameView(context: Context) : View(context) {
     private fun runeSockH852() = 118f
     private fun runeActTop852() = runeSockTop852() + runeSockH852() + 6f
     private fun runeActH852() = 44f
-    private fun runeFilTop852() = runeActTop852() + runeActH852() + 6f
+    private fun runeCleanTop1026() = runeActTop852() + runeActH852() + 6f
+    private fun runeFilTop852() = runeCleanTop1026() + 50f   // v10.26 auto fuse/salvage row
     private fun runeFilH852() = 38f
     private fun runesListTop() = runeFilTop852() + runeFilH852() + 8f
     private fun runeSockRect852(sl: Int): RectF {
@@ -7878,6 +8133,7 @@ class GameView(context: Context) : View(context) {
             hintPaint.color = if (i == 3) Color.rgb(0xE0, 0xD0, 0xFF) else MenuUiArt.GOLD_BRIGHT
             canvas.drawText(labels[i], r.centerX(), r.centerY() + 7f, hintPaint)
         }
+        drawRuneCleanup1026(canvas)   // v10.26
         // filters
         val items = runeItems852()
         for (i in 0..RuneKind.values().size) {
@@ -7945,6 +8201,7 @@ class GameView(context: Context) : View(context) {
 
     /** Touches in the normal RUNES view header/list. */
     private fun runeTabTap852(x: Float, y: Float) {
+        if (runeCleanupTap1026(x, y)) return   // v10.26
         for (sl in 0 until RuneForgeRules.N_SLOTS) if (runeSockRect852(sl).contains(x, y)) {
             runeSellId = -1L; runeDiscardId = -1L
             val inSlot = runeInSlot(sl)
@@ -38575,24 +38832,26 @@ class GameView(context: Context) : View(context) {
                 menuTabTextPaint.textSize = savedSize
             }
             if (backpackTab == 0) {
+                drawGearCleanup1026(canvas, true)   // v10.26
                 val weapons = giWeaponRows()   // v8.38: one row per owned copy
                 if (weapons.isEmpty()) {
-                    canvas.drawText("No weapons yet — buy some in the Armory or find drops.", w / 2f, armoryListTop() + 60f, subPaint)
+                    canvas.drawText("No weapons yet — buy some in the Armory or find drops.", w / 2f, bpListTop() + 60f, subPaint)
                 }
                 for (i in weapons.indices) {
                     val r = backpackRowRect(i)
-                    if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+                    if (r.bottom < bpListTop() || r.top > armoryListBottom()) continue
                     drawBpWeaponRow857(canvas, r, weapons[i], i == 0)
                 }
             } else if (backpackTab == 1) {
+                drawGearCleanup1026(canvas, false)   // v10.26
                 val armors = giArmorRows()   // v8.38
                 drawArmorChips(canvas, backpackRowRect(0))   // v7.56: slot picker first
                 if (armors.isEmpty()) {
-                    canvas.drawText("Nothing for this slot yet — buy some in the Armory or find drops.", w / 2f, armoryListTop() + 180f, subPaint)
+                    canvas.drawText("Nothing for this slot yet — buy some in the Armory or find drops.", w / 2f, bpListTop() + 180f, subPaint)
                 }
                 for (i in armors.indices) {
                     val r = backpackRowRect(i + 1)
-                    if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
+                    if (r.bottom < bpListTop() || r.top > armoryListBottom()) continue
                     drawBpArmorRow858(canvas, r, armors[i], i == 0)
                 }
             } else if (backpackTab == 2) {
@@ -41654,7 +41913,7 @@ class GameView(context: Context) : View(context) {
 
     private fun backpackRowRect(i: Int): RectF {
         val p = statsPanelRect()
-        val top = armoryListTop() + i * armoryRowH() - backpackScrollY
+        val top = bpListTop() + i * armoryRowH() - backpackScrollY   // v10.26
         return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
     }
 
@@ -45503,12 +45762,16 @@ class GameView(context: Context) : View(context) {
                             if (!backpackMoved) {
                                 val row = ((y - bpListTop() + backpackScrollY) / armoryRowH()).toInt()   // v8.47
                                 if (backpackTab == 0) {
-                                    val weapons = giWeaponRows()
-                                    if (row in weapons.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("GI:" + weapons[row].id, 1)
+                                    if (!gearCleanupTap1026(x, y, true)) {   // v10.26
+                                        val weapons = giWeaponRows()
+                                        if (row in weapons.indices && y >= bpListTop() && y <= armoryListBottom()) openCard("GI:" + weapons[row].id, 1)
+                                    }
                                 } else if (backpackTab == 1) {
-                                    val armors = giArmorRows()
-                                    if (row == 0) armorChipTap(x, backpackRowRect(0))
-                                    else if (row - 1 in armors.indices && y >= armoryListTop() && y <= armoryListBottom()) openCard("GI:" + armors[row - 1].id, 1)
+                                    if (!gearCleanupTap1026(x, y, false)) {   // v10.26
+                                        val armors = giArmorRows()
+                                        if (row == 0 && y >= bpListTop()) armorChipTap(x, backpackRowRect(0))
+                                        else if (row - 1 in armors.indices && y >= bpListTop() && y <= armoryListBottom()) openCard("GI:" + armors[row - 1].id, 1)
+                                    }
                                 } else if (backpackTab == 2) {
                                     if (!pb847HeaderTap(x, y)) pb847RowTap(x, y)   // v8.47
                                 } else if (backpackTab == 3) {
