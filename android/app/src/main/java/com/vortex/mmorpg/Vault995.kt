@@ -1,7 +1,9 @@
 package com.vortex.mmorpg
 
 /**
- * v9.95: the Vault — 100 storage slots (v10.17: back to 100) for anything the hero can carry:
+ * v9.95: the Vault — 100 storage slots (v10.17: back to 100) for anything the hero can carry.
+ * v10.18: overflow-safe — a save over the cap (e.g. filled under v10.16's 150)
+ * loads and re-saves in full; deposits stay blocked until back under the cap.
  * gear copies, runes, enchantment scrolls, raw shards and potions
  * (including Mixed Elixirs). Every single item takes one slot, stackables
  * included, so a stack of 10 shards fills 10 slots.
@@ -34,15 +36,15 @@ object Vault995 {
     private fun unesc(s: String): String =
         s.replace("%0D", "\r").replace("%0A", "\n").replace("%09", "\t").replace("%25", "%")
 
+    /** Encode every entry, including any over-cap overflow (v10.18: never truncate on save). */
     fun encode(list: List<Entry>): String =
-        list.take(CAP).joinToString("\n") { it.kind + "\t" + esc(it.payload) }
+        list.joinToString("\n") { it.kind + "\t" + esc(it.payload) }
 
-    /** Decode a saved vault. Unknown kinds and blank payloads are dropped; over-cap saves keep the first 100. */
+    /** Decode a saved vault. Unknown kinds and blank payloads are dropped; over-cap saves load in full (v10.18). */
     fun decode(s: String?): MutableList<Entry> {
         val out = ArrayList<Entry>()
         if (s.isNullOrEmpty()) return out
         for (line in s.split("\n")) {
-            if (out.size >= CAP) break
             val i = line.indexOf('\t')
             if (i <= 0) continue
             val kind = line.substring(0, i)

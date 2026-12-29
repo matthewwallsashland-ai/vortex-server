@@ -11,6 +11,7 @@ object Legacy1016 {
         (0xFF shl 24) or 0x4ADE80, (0xFF shl 24) or 0xC07BFF)
     const val NODE_COUNT = 12
     const val NODE_RESPAWN = 45f
+    const val GATHER_SECONDS = 3f   // v10.18: stand at the node this long to gather
 
     class Guild(val name: String, val glyph: String, val color: Int, val perk: String)
     val GUILDS = arrayOf(

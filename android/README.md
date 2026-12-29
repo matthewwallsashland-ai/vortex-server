@@ -2417,3 +2417,37 @@ v10.16 raise to 150 is reversed): weapons, armor,
 runes, enchantment scrolls and potions each hold 100,
 and MENU > VAULT stores 100 items. The Dragon's Hoard
 achievement now asks for a full 100-slot vault.
+
+## v10.18 — Overflow-safe vault and rune bag
+
+Dropping the caps back to 100 in v10.17 could eat
+items filled under v10.16's 150 cap: the vault kept
+only its first 100 entries and excess unequipped
+runes were dropped on load. Now both load and
+re-save in full, however far over 100 they are, and
+nothing is silently lost. While over the cap, new
+deposits and new runes (pickups, shop, trade, vault
+withdrawals) stay blocked until you withdraw, sell
+or discard back under 100. A one-time chat notice
+explains the overflow when you start over the cap.
+
+Map gathering resources got a graphics overhaul:
+Timber is a layered tree with roots and cut logs,
+Star Ore a faceted rock with glowing star crystals,
+Moon Herb a flowered herb patch, and Shard Crystal
+a violet cluster with orbiting fragments — each over
+a ground shadow and glow pool, with a rotating ring,
+rising sparkles and a label pill. Gathered nodes no
+longer vanish: they stay as a dim regrowing marker
+with a progress ring and seconds left until ready.
+
+Gathering a resource node now takes a 3-second
+channel standing at the node, with a progress ring
+and countdown; stepping away restarts it.
+
+Crafted potions are findable: the craft note names
+the backpack row and count, crafted Healing/Might
+draughts save immediately, and Lantern Draughts
+(crafted or bought) now appear in Backpack >
+ELIXIRS with a drink card instead of hiding in the
+Corruption tab only.

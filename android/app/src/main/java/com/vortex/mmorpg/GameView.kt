@@ -3105,7 +3105,8 @@ class GameView(context: Context) : View(context) {
     private var corruptArm992 = ""
     private var traderArm993 = -1   // v9.93 shard trader: armed offer index
     // v9.95 vault: 100 stored items (v10.17: back to 100) (gear/runes/scrolls/shards/potions)
-    private val vault995: MutableList<Vault995.Entry> = Vault995.decode(prefs.getString("vault995", null))
+    private val vault995: MutableList<Vault995.Entry> = Vault995.decode(prefs.getString("vault995", null))   // v10.18: over-cap loads in full
+    private var vaultOverflowWarned1018 = false
     private var vaultMode995 = 0
     private var vaultFilter995 = 0
     private var vaultScrollY995 = 0f
@@ -3125,6 +3126,8 @@ class GameView(context: Context) : View(context) {
     private var guildXp1016 = prefs.getInt("guild_xp1016", 0).coerceAtLeast(0)
     private val res1016 = IntArray(4) { prefs.getInt("res1016_" + it, 0).coerceAtLeast(0) }
     private val nodeRespawn1016 = HashMap<String, Float>()
+    private var gatherKey1018 = ""   // v10.18: 3-second gather channel
+    private var gatherT1018 = 0f
     private val nodePos1016 = HashMap<String, Pair<Float, Float>>()
     private var legacyNote1016 = ""
 
@@ -4385,6 +4388,8 @@ class GameView(context: Context) : View(context) {
     // dropped on load.
     // v9.40: over-cap saves keep equipped runes first (they used to be
     // silently truncated away and unequipped); the overflow is reported.
+    // v10.18: overflow-safe — every rune loads (e.g. a bag filled under
+    // v10.16's 150 cap); adds stay blocked until back under the cap.
     private var runeOverflow940 = 0
     private val runes: MutableList<Rune> = run {
         val all = (prefs.getString("runes", null) ?: "").split(";").filter { it.isNotEmpty() }
@@ -4393,7 +4398,7 @@ class GameView(context: Context) : View(context) {
             .split(",").mapNotNull { it.substringAfter(":", "").toLongOrNull() }.toSet()
         val sorted = all.sortedByDescending { it.id in eqIds }
         runeOverflow940 = max(0, sorted.size - RuneRules.BAG_MAX)
-        sorted.take(RuneRules.BAG_MAX).toMutableList()
+        sorted.toMutableList()   // v10.18: keep overflow, never truncate
     }
     private val equippedRunes: MutableMap<RuneKind, Long> = mutableMapOf<RuneKind, Long>().also { map ->
         (prefs.getString("equipped_runes", null) ?: "").split(",").forEach { e ->
@@ -4935,9 +4940,13 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun resetRun() {
-        if (runeOverflow940 > 0) {   // v9.40 load-cap warning (equipped runes were kept)
-            addChat("Rune bag was over the " + RuneRules.BAG_MAX + " cap: " + runeOverflow940 + " unequipped rune(s) could not be loaded. Equipped runes were kept.", Color.rgb(0xFF, 0x80, 0x60))
+        if (runeOverflow940 > 0) {   // v10.18 overflow notice: everything was kept
+            addChat("Rune bag is over the " + RuneRules.BAG_MAX + " cap by " + runeOverflow940 + " — every rune was kept. New runes are blocked until you are back under " + RuneRules.BAG_MAX + ".", Color.rgb(0xFF, 0xC8, 0x60))
             runeOverflow940 = 0
+        }
+        if (!vaultOverflowWarned1018 && vault995.size > Vault995.CAP) {   // v10.18 overflow notice
+            vaultOverflowWarned1018 = true
+            addChat("Vault is over the " + Vault995.CAP + " cap (" + vault995.size + "/" + Vault995.CAP + ") — everything was kept. Deposits are blocked until you withdraw back under " + Vault995.CAP + ".", Color.rgb(0xFF, 0xC8, 0x60))
         }
         spreeKills927 = 0   // v9.31 spree resets each run
         // v9.40: buffs/cooldowns/combo no longer carry across runs
@@ -5085,6 +5094,7 @@ class GameView(context: Context) : View(context) {
             .putString("pb_auto", PotionAlchemyRules.encodeAuto(pbAutoMode)).putBoolean("pb_autobuy", pbAutoBuy).apply()
     }
     private fun pbCount(id: String): Int {
+        if (id == "lantern992") return lanternDraught992   // v10.18: visible in Backpack ELIXIRS
         val o = PotionBarRules.OLD_IDS.indexOf(id)
         if (o >= 0) return potionCount(Potion.values()[o])
         if (PotionAlchemyRules.isMix(id)) return pbMixes[id] ?: 0   // v8.47
@@ -6817,8 +6827,9 @@ class GameView(context: Context) : View(context) {
     }
 
     // ======================= v8.47: potion belt overhaul, alchemy, auto-drink, drops =======================
-    private fun pb847Color(id: String) = if (PotionAlchemyRules.isMix(id)) PotionAlchemyRules.colors(id).first else if (PotionBarRules.isOld(id)) bpPotionColor(id) else PotionBarRules.color(id)
+    private fun pb847Color(id: String) = if (id == "lantern992") Color.rgb(0xFF, 0xE8, 0x9A) else if (PotionAlchemyRules.isMix(id)) PotionAlchemyRules.colors(id).first else if (PotionBarRules.isOld(id)) bpPotionColor(id) else PotionBarRules.color(id)
     private fun pb847Desc(id: String): String {
+        if (id == "lantern992") return "Drink to cleanse " + Corruption992.DRAUGHT_REMOVE + " Corruption."
         val m = PotionAlchemyRules.mixParts(id)
         if (m != null) return "Mix: " + PotionAlchemyRules.label(m.first) + " + " + PotionAlchemyRules.label(m.second)
         val o = Potion.values().indexOfFirst { it.id == id }
@@ -7064,7 +7075,10 @@ class GameView(context: Context) : View(context) {
         for (p in Potion.values()) if (potionCount(p) > 0) out.add(p.id)
         out.addAll(pbCarriedNew())
         out.addAll(pbMixes.entries.filter { it.value > 0 }.map { it.key }.sorted())
-        return out.filter { pbCount(it) > 0 && PotionAlchemyRules.inCategory(it, pb847Cat) }
+        if (lanternDraught992 > 0) out.add("lantern992")   // v10.18: crafted/bought draughts show here
+        return out.filter { pbCount(it) > 0 &&
+            (if (it == "lantern992") pb847Cat == PotionAlchemyRules.ALL || pb847Cat == PotionAlchemyRules.RECOVERY
+             else PotionAlchemyRules.inCategory(it, pb847Cat)) }
     }
 
     private fun pb847Pill(canvas: Canvas, r: RectF, text: String, fill: Int, rim: Int, textCol: Int, ts: Float) {
@@ -7175,11 +7189,11 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawRowCard(canvas, r, 18f, if (sel) MenuUiArt.VIOLET_ARCANE else if (onBar) MenuUiArt.GOLD_BRIGHT else pb847Color(id), onBar || sel)
         val (ca, cb) = PotionAlchemyRules.colors(id)
         if (!ItemIcons.draw(canvas, "potion_" + id, r.left + 52f, r.centerY() - 2f, 84f, context.resources))
-            drawPotionVial(canvas, r.left + 52f, r.centerY() - 2f, 84f, if (PotionBarRules.isOld(id)) bpPotionColor(id) else ca, cb, true)
+            drawPotionVial(canvas, r.left + 52f, r.centerY() - 2f, 84f, if (PotionBarRules.isOld(id) || id == "lantern992") pb847Color(id) else ca, cb, true)
         val tx = r.left + 100f
         hintPaint.textAlign = Paint.Align.LEFT
         hintPaint.textSize = 26f; hintPaint.color = pb847Color(id)
-        val name = PotionAlchemyRules.label(id)
+        val name = if (id == "lantern992") "Lantern Draught" else PotionAlchemyRules.label(id)
         canvas.drawText(name, tx, r.top + 38f, hintPaint)
         var bx = tx + hintPaint.measureText(name) + 12f
         fun badge(t: String, col: Int) {
@@ -7190,6 +7204,7 @@ class GameView(context: Context) : View(context) {
             hintPaint.textAlign = Paint.Align.LEFT
         }
         if (PotionAlchemyRules.isMix(id)) badge("[MIX]", MenuUiArt.VIOLET_ARCANE)
+        else if (id == "lantern992") badge("CLEANSE", MenuUiArt.GOLD_RIM)
         else if (!PotionBarRules.isOld(id)) badge(PotionBarRules.TIER_NAMES[PotionBarRules.tierOf(id)].uppercase(), MenuUiArt.GOLD_RIM)
         val slot = pbBar.indexOfFirst { it == id }
         if (slot >= 0) badge("SLOT " + (slot + 1), MenuUiArt.EMERALD)
@@ -7235,12 +7250,14 @@ class GameView(context: Context) : View(context) {
         if (row !in rows.indices) return
         val id = rows[row]
         if (pb847MixMode) {
+            if (id == "lantern992") { sound.play("error"); pb847Say("Lantern Draughts can't be mixed."); return }
             if (PotionAlchemyRules.isMix(id)) { sound.play("error"); pb847Say("Pick base potions, not Mixed Elixirs."); return }
             if (pb847MixSel.contains(id)) pb847MixSel.remove(id)
             else if (pb847MixSel.size < 2) pb847MixSel.add(id)
             sound.play("click")
             return
         }
+        if (id == "lantern992") { openCard("LD:0", 1); return }
         val o = PotionBarRules.OLD_IDS.indexOf(id)
         if (o >= 0) openCard("PB:" + o, 1)
         else if (PotionAlchemyRules.isMix(id)) openCard("MX:" + id, 1)
@@ -7266,6 +7283,18 @@ class GameView(context: Context) : View(context) {
         btns.add(MBtn("DRINK", CARD_GREEN, enabled = id.isNotEmpty()) { if (id.isNotEmpty()) pbDrink(id, true) })
         btns.add(MBtn("CLEAR SLOT", RUNE_GOLD, enabled = id.isNotEmpty()) { pbBar[i] = ""; pbSave(); sound.play("click") })
         return MCard("Belt Slot " + (i + 1), "BELT SLOT", if (id.isEmpty()) MenuUiArt.SLATE_RIM else pb847Color(id), lines, btns)
+    }
+    /** v10.18: Lantern Draught card from Backpack > ELIXIRS. */
+    private fun lanternCard1018(u: Float): MCard? {
+        if (lanternDraught992 <= 0) return null
+        val body = listOf(
+            "Drink to cleanse " + Corruption992.DRAUGHT_REMOVE + " Corruption.",
+            "You carry " + lanternDraught992 + ". Corruption now: " + corruption992 + "/100.",
+            "Also drinkable from MENU > CORRUPT.")
+        val lines = toRd(MenuViewRules.plainLines("Lantern Draught", "CLEANSE", "", body, emptyList()), Color.WHITE, u)
+        val btns = ArrayList<MBtn>()
+        btns.add(MBtn("DRINK", CARD_GREEN, enabled = corruption992 > 0) { corruptDrinkDraught992() })
+        return MCard("Lantern Draught", "ITEM DETAILS", Color.rgb(0xFF, 0xE8, 0x9A), lines, btns)
     }
     private fun pb847MixCard(id: String, u: Float): MCard? {
         val m = PotionAlchemyRules.mixParts(id) ?: return null
@@ -16800,7 +16829,7 @@ class GameView(context: Context) : View(context) {
                 val info = legacyRowRect1016(0)
                 MenuUiArt.drawRowCard(canvas, info, 18f, accentColor = Color.rgb(0x4A, 0xDE, 0x80), highlighted = false)
                 legacyRowText1016(canvas, info, "🌿 Gathering nodes",
-                    "Walk up to a glowing node in the arena to gather it. Nodes regrow in 45s.", "12 nodes per map")
+                    "Stand at a glowing node for 3 seconds to gather it. Nodes regrow in 45s.", "12 nodes per map")
                 for (i in 0..3) {
                     val r = legacyRowRect1016(i + 1)
                     MenuUiArt.drawRowCard(canvas, r, 18f, accentColor = Legacy1016.RES_COLORS[i], highlighted = false)
@@ -16886,8 +16915,15 @@ class GameView(context: Context) : View(context) {
             }
         }
         achCraft1016++; guildXp1016 += 5
-        legacyNote1016 = "⚒ Crafted " + rec.name + (if (bonus) " ×2 (Hullguard bonus!)" else "")
-        sound.play("coin"); saveGear(); pbSave()
+        // v10.18: crafted potions say where they went; heal/might counts
+        // save via savePotions (pbSave alone never persisted them).
+        legacyNote1016 = "⚒ Crafted " + rec.name + (if (bonus) " ×2 (Hullguard bonus!)" else "") + when (rec.output) {
+            0 -> " — Backpack > ELIXIRS, Lantern Healing Draught ×" + potionHeal
+            1 -> " — Backpack > ELIXIRS, Draught of Hull Might ×" + potionMight
+            5 -> " — Backpack > ELIXIRS, Lantern Draught ×" + lanternDraught992
+            else -> ""
+        }
+        sound.play("coin"); saveGear(); savePotions(); pbSave()
     }
     private fun nodePos1016(mapOrd: Int, i: Int): Pair<Float, Float> {
         val key = mapOrd.toString() + ":" + i
@@ -16906,13 +16942,25 @@ class GameView(context: Context) : View(context) {
             val iter = nodeRespawn1016.entries.iterator()
             while (iter.hasNext()) { val e = iter.next(); e.setValue(e.value - dt); if (e.value <= 0f) iter.remove() }
         }
-        if (!nodesActive1016() || dead || menuOpen) return
+        if (!nodesActive1016() || dead || menuOpen) { gatherKey1018 = ""; gatherT1018 = 0f; return }
+        // v10.18: gathering takes 3 seconds standing at the node; stepping
+        // away (or to another node) restarts the channel.
+        var nearKey = ""; var nearI = -1; var nearD = 80f * 80f
         for (i in 0 until Legacy1016.NODE_COUNT) {
             val key = currentMap.ordinal.toString() + ":" + i
             if (nodeRespawn1016.containsKey(key)) continue
             val (nx, ny) = nodePos1016(currentMap.ordinal, i)
-            val dx = hx - nx; val dy = hz - ny
-            if (dx * dx + dy * dy > 80f * 80f) continue
+            val dx = hx - nx; val dy = hz - ny; val d = dx * dx + dy * dy
+            if (d <= nearD) { nearD = d; nearKey = key; nearI = i }
+        }
+        if (nearI < 0) { gatherKey1018 = ""; gatherT1018 = 0f; return }
+        if (gatherKey1018 != nearKey) { gatherKey1018 = nearKey; gatherT1018 = 0f }
+        gatherT1018 += dt
+        if (gatherT1018 < Legacy1016.GATHER_SECONDS) return
+        gatherKey1018 = ""; gatherT1018 = 0f
+        run {
+            val i = nearI; val key = nearKey
+            val (nx, ny) = nodePos1016(currentMap.ordinal, i)
             val res = i % 4
             var yieldAmt = 2 + Random.nextInt(3)
             if (guild1016 == 0) yieldAmt += guildLv1016() / 5
@@ -16923,35 +16971,205 @@ class GameView(context: Context) : View(context) {
             sound.play("coin"); saveGear()
         }
     }
+    /** v10.18 graphics overhaul: map gathering resources — detailed
+     *  per-resource art (layered timber canopy + cut logs, faceted star-ore
+     *  rock, moon-herb patch with flowers, shard-crystal cluster) over a
+     *  ground shadow and glow pool, with a rotating dashed ring, rising
+     *  sparkles and a label pill. Depleted nodes stay visible as a dim
+     *  regrowing marker with a progress ring instead of vanishing. */
     private fun drawNodes1016(canvas: Canvas) {
         if (!nodesActive1016()) return
+        fun poly(pts: FloatArray, color: Int) {
+            val path = Path(); path.moveTo(pts[0], pts[1])
+            var j = 2; while (j < pts.size) { path.lineTo(pts[j], pts[j + 1]); j += 2 }
+            path.close(); paint.style = Paint.Style.FILL; paint.color = color; canvas.drawPath(path, paint)
+        }
+        fun disc(x: Float, y: Float, r: Float, color: Int) {
+            paint.style = Paint.Style.FILL; paint.color = color; canvas.drawCircle(x, y, r, paint)
+        }
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, w: Float, color: Int) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = w
+            paint.strokeCap = Paint.Cap.ROUND; paint.color = color
+            canvas.drawLine(x1, y1, x2, y2, paint)
+        }
         for (i in 0 until Legacy1016.NODE_COUNT) {
             val key = currentMap.ordinal.toString() + ":" + i
-            if (nodeRespawn1016.containsKey(key)) continue
+            val remain = nodeRespawn1016[key]
             val (nx, ny) = nodePos1016(currentMap.ordinal, i)
-            if (nx < camX - width / 2f - 80f || nx > camX + width / 2f + 80f ||
-                ny < camY - height / 2f - 80f || ny > camY + height / 2f + 80f) continue
+            if (nx < camX - width / 2f - 110f || nx > camX + width / 2f + 110f ||
+                ny < camY - height / 2f - 110f || ny > camY + height / 2f + 110f) continue
             val res = i % 4; val col = Legacy1016.RES_COLORS[res]
-            val pulse = 1f + 0.12f * sin(time * 3f + i)
-            paint.style = Paint.Style.FILL
-            paint.color = Color.argb(70, Color.red(col), Color.green(col), Color.blue(col))
-            canvas.drawCircle(nx, ny, 42f * pulse, paint)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = col
-            canvas.drawCircle(nx, ny, 34f * pulse, paint)
-            paint.style = Paint.Style.FILL; paint.color = col
-            when (res) {
-                0 -> { canvas.drawRect(RectF(nx - 6f, ny - 6f, nx + 6f, ny + 24f), paint)
-                       canvas.drawCircle(nx, ny - 22f, 24f, paint); canvas.drawCircle(nx - 18f, ny - 8f, 16f, paint); canvas.drawCircle(nx + 18f, ny - 8f, 16f, paint) }
-                1 -> { val path = Path(); path.moveTo(nx - 26f, ny + 22f); path.lineTo(nx - 8f, ny - 20f)
-                       path.lineTo(nx + 10f, ny - 28f); path.lineTo(nx + 26f, ny + 22f); path.close(); canvas.drawPath(path, paint) }
-                2 -> { for (k in -1..1) canvas.drawOval(RectF(nx + k * 14f - 7f, ny - 30f, nx + k * 14f + 7f, ny + 22f), paint) }
-                else -> { val path = Path(); path.moveTo(nx, ny - 34f); path.lineTo(nx + 16f, ny - 4f)
-                          path.lineTo(nx + 8f, ny + 26f); path.lineTo(nx - 8f, ny + 26f); path.lineTo(nx - 16f, ny - 4f)
-                          path.close(); canvas.drawPath(path, paint) }
+            val cr = Color.red(col); val cg = Color.green(col); val cb = Color.blue(col)
+            val bob = sin(time * 2.2f + i * 1.7f) * 2.5f
+            // Ground shadow + glow pool.
+            paint.style = Paint.Style.FILL; paint.color = Color.argb(90, 0, 0, 0)
+            canvas.drawOval(RectF(nx - 46f, ny + 16f, nx + 46f, ny + 38f), paint)
+            if (remain == null) {
+                val pulse = 1f + 0.10f * sin(time * 3f + i)
+                paint.color = Color.argb(46, cr, cg, cb)
+                canvas.drawCircle(nx, ny + 4f, 56f * pulse, paint)
+                paint.color = Color.argb(34, cr, cg, cb)
+                canvas.drawCircle(nx, ny + 4f, 72f * pulse, paint)
+                // Rotating dashed ring.
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.5f
+                paint.strokeCap = Paint.Cap.ROUND; paint.color = Color.argb(210, cr, cg, cb)
+                for (k in 0 until 8) {
+                    val a = time * 0.9f + i + k * (PI.toFloat() / 4f)
+                    canvas.drawArc(RectF(nx - 48f, ny - 44f, nx + 48f, ny + 52f),
+                        a * 180f / PI.toFloat(), 22f, false, paint)
+                }
             }
-            menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 19f
-            menuTabTextPaint.color = Color.WHITE
-            canvas.drawText(Legacy1016.RES_NAMES[res], nx, ny + 52f, menuTabTextPaint)
+            val dim = if (remain == null) 255 else 105
+            fun dc(c: Int) = Color.argb(dim, Color.red(c), Color.green(c), Color.blue(c))
+            when (res) {
+                0 -> { // Timber: layered tree, roots, cut logs
+                    line(nx, ny + 26f, nx - 22f, ny + 34f, 7f, dc(Color.rgb(0x5A, 0x3A, 0x1E)))
+                    line(nx, ny + 26f, nx + 22f, ny + 34f, 7f, dc(Color.rgb(0x5A, 0x3A, 0x1E)))
+                    poly(floatArrayOf(nx - 8f, ny + 30f, nx - 4f, ny - 18f, nx + 4f, ny - 18f, nx + 9f, ny + 30f),
+                        dc(Color.rgb(0x7A, 0x4E, 0x26)))
+                    line(nx - 2f, ny + 24f, nx - 1f, ny - 12f, 3f, dc(Color.rgb(0x9A, 0x6A, 0x36)))
+                    line(nx, ny - 8f, nx - 24f, ny - 26f + bob, 6f, dc(Color.rgb(0x6A, 0x44, 0x22)))
+                    line(nx, ny - 10f, nx + 24f, ny - 28f + bob, 6f, dc(Color.rgb(0x6A, 0x44, 0x22)))
+                    disc(nx - 26f, ny - 24f + bob, 21f, dc(Color.rgb(0x1E, 0x5C, 0x2E)))
+                    disc(nx + 26f, ny - 26f + bob, 21f, dc(Color.rgb(0x1E, 0x5C, 0x2E)))
+                    disc(nx, ny - 44f + bob, 27f, dc(Color.rgb(0x27, 0x73, 0x3A)))
+                    disc(nx - 14f, ny - 34f + bob, 18f, dc(Color.rgb(0x35, 0x8F, 0x49)))
+                    disc(nx + 15f, ny - 36f + bob, 17f, dc(Color.rgb(0x35, 0x8F, 0x49)))
+                    disc(nx - 6f, ny - 52f + bob, 12f, dc(Color.rgb(0x4C, 0xB8, 0x62)))
+                    disc(nx + 10f, ny - 46f + bob, 8f, dc(Color.rgb(0x6E, 0xD6, 0x84)))
+                    // Cut logs at the base.
+                    for (k in 0..1) {
+                        val lx = nx + 24f + k * 4f; val ly = ny + 26f - k * 11f
+                        paint.style = Paint.Style.FILL; paint.color = dc(Color.rgb(0x8A, 0x5A, 0x30))
+                        canvas.drawRoundRect(RectF(lx - 16f, ly - 6f, lx + 14f, ly + 6f), 6f, 6f, paint)
+                        disc(lx + 14f, ly, 6f, dc(Color.rgb(0xD9, 0xB0, 0x7A)))
+                        disc(lx + 14f, ly, 3f, dc(Color.rgb(0xB0, 0x82, 0x4E)))
+                    }
+                }
+                1 -> { // Star Ore: faceted rock with glowing star crystals
+                    poly(floatArrayOf(nx - 40f, ny + 30f, nx - 30f, ny - 6f, nx - 10f, ny - 26f, nx + 6f, ny + 30f),
+                        dc(Color.rgb(0x4A, 0x52, 0x63)))
+                    poly(floatArrayOf(nx - 6f, ny + 30f, nx + 4f, ny - 34f, nx + 26f, ny - 16f, nx + 40f, ny + 30f),
+                        dc(Color.rgb(0x5D, 0x67, 0x7D)))
+                    poly(floatArrayOf(nx + 4f, ny - 34f, nx + 26f, ny - 16f, nx + 14f, ny + 8f, nx + 2f, ny - 2f),
+                        dc(Color.rgb(0x7C, 0x88, 0xA3)))
+                    poly(floatArrayOf(nx - 30f, ny - 6f, nx - 10f, ny - 26f, nx - 4f, ny + 2f, nx - 18f, ny + 12f),
+                        dc(Color.rgb(0x66, 0x72, 0x8A)))
+                    line(nx - 22f, ny + 24f, nx - 12f, ny + 2f, 2.5f, dc(Color.rgb(0x33, 0x39, 0x47)))
+                    line(nx + 24f, ny + 26f, nx + 16f, ny + 6f, 2.5f, dc(Color.rgb(0x33, 0x39, 0x47)))
+                    // Embedded star crystals.
+                    val stars = arrayOf(floatArrayOf(-16f, -12f, 9f), floatArrayOf(10f, -20f, 11f),
+                        floatArrayOf(20f, 8f, 8f), floatArrayOf(-4f, 14f, 7f))
+                    for (st in stars) {
+                        val sx = nx + st[0]; val sy = ny + st[1] + bob * 0.4f; val sr = st[2]
+                        poly(floatArrayOf(sx, sy - sr, sx + sr * 0.45f, sy, sx, sy + sr, sx - sr * 0.45f, sy),
+                            dc(Color.rgb(0xC8, 0xE6, 0xFF)))
+                        disc(sx, sy, sr * 0.32f, dc(Color.WHITE))
+                    }
+                    disc(nx - 34f, ny + 30f, 7f, dc(Color.rgb(0x5D, 0x67, 0x7D)))
+                    disc(nx + 36f, ny + 31f, 6f, dc(Color.rgb(0x4A, 0x52, 0x63)))
+                }
+                2 -> { // Moon Herb: soil mound, stems, leaves, moon flowers
+                    paint.style = Paint.Style.FILL; paint.color = dc(Color.rgb(0x3E, 0x2C, 0x1C))
+                    canvas.drawOval(RectF(nx - 42f, ny + 12f, nx + 42f, ny + 38f), paint)
+                    paint.color = dc(Color.rgb(0x55, 0x3E, 0x26))
+                    canvas.drawOval(RectF(nx - 34f, ny + 10f, nx + 34f, ny + 32f), paint)
+                    for (k in -3..3) {
+                        val sway = sin(time * 2f + i + k * 0.9f) * 4f
+                        val bx = nx + k * 10f; val tx = bx + k * 4f + sway
+                        val ty = ny - 26f - (3 - abs(k)) * 7f + bob * 0.5f
+                        line(bx, ny + 22f, tx, ty, 3.5f, dc(Color.rgb(0x2E, 0x7D, 0x43)))
+                        // Leaves along the stem.
+                        for (s in 1..2) {
+                            val lx = bx + (tx - bx) * s / 3f; val ly = ny + 22f + (ty - ny - 22f) * s / 3f
+                            val side = if ((k + s) % 2 == 0) 1f else -1f
+                            canvas.save(); canvas.translate(lx, ly); canvas.rotate(side * 38f)
+                            paint.style = Paint.Style.FILL
+                            paint.color = dc(if (s == 1) Color.rgb(0x35, 0xA8, 0x57) else Color.rgb(0x4C, 0xC9, 0x6E))
+                            canvas.drawOval(RectF(0f, -5f, side * 17f, 5f), paint)
+                            canvas.restore()
+                        }
+                        // Moon flower on the taller stems.
+                        if (abs(k) <= 1) {
+                            for (pt in 0 until 5) {
+                                val a = pt * (PI.toFloat() * 2f / 5f) + time * 0.4f
+                                disc(tx + cos(a) * 7f, ty + sin(a) * 7f, 5.5f, dc(Color.rgb(0xF2, 0xF6, 0xFF)))
+                            }
+                            disc(tx, ty, 5f, dc(Color.rgb(0xFF, 0xE3, 0x7A)))
+                        } else disc(tx, ty, 4.5f, dc(Color.rgb(0xA7, 0xF3, 0xC0)))
+                    }
+                }
+                else -> { // Shard Crystal: violet cluster with orbiting fragments
+                    paint.style = Paint.Style.FILL; paint.color = dc(Color.rgb(0x2A, 0x1E, 0x40))
+                    canvas.drawOval(RectF(nx - 40f, ny + 14f, nx + 40f, ny + 38f), paint)
+                    val shards = arrayOf(
+                        floatArrayOf(-24f, 26f, -34f, -14f, -12f, 26f),
+                        floatArrayOf(22f, 26f, 34f, -20f, 12f, 26f),
+                        floatArrayOf(-10f, 28f, 0f, -52f, 12f, 28f))
+                    for ((si, sh) in shards.withIndex()) {
+                        val lift = bob * (0.5f + si * 0.25f)
+                        poly(floatArrayOf(nx + sh[0], ny + sh[1], nx + sh[2], ny + sh[3] + lift, nx + sh[4], ny + sh[5]),
+                            dc(if (si == 2) Color.rgb(0x8B, 0x4D, 0xE8) else Color.rgb(0x6D, 0x36, 0xC4)))
+                        poly(floatArrayOf(nx + (sh[0] + sh[4]) / 2f, ny + sh[1], nx + sh[2], ny + sh[3] + lift, nx + sh[4], ny + sh[5]),
+                            dc(if (si == 2) Color.rgb(0xC0, 0x7B, 0xFF) else Color.rgb(0x9A, 0x5F, 0xE8)))
+                        line(nx + sh[2], ny + sh[3] + lift, nx + (sh[0] + sh[4]) / 2f, ny + sh[1] - 4f, 2f,
+                            dc(Color.rgb(0xE9, 0xD5, 0xFF)))
+                    }
+                    disc(nx, ny - 6f + bob, 7f, dc(Color.argb(160, 0xE9, 0xD5, 0xFF)))
+                    if (remain == null) for (k in 0 until 3) {
+                        val a = time * 1.6f + i + k * (PI.toFloat() * 2f / 3f)
+                        val ox = nx + cos(a) * 40f; val oy = ny - 12f + sin(a) * 16f
+                        poly(floatArrayOf(ox, oy - 8f, ox + 5f, oy, ox, oy + 8f, ox - 5f, oy),
+                            Color.rgb(0xC0, 0x7B, 0xFF))
+                    }
+                }
+            }
+            if (remain == null && gatherKey1018 == key) {
+                // v10.18 gather channel: progress ring + seconds left.
+                val prog = (gatherT1018 / Legacy1016.GATHER_SECONDS).coerceIn(0f, 1f)
+                paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = 7f; paint.color = Color.argb(100, 0, 0, 0)
+                canvas.drawArc(RectF(nx - 58f, ny - 54f, nx + 58f, ny + 62f), 0f, 360f, false, paint)
+                paint.color = Color.WHITE
+                canvas.drawArc(RectF(nx - 58f, ny - 54f, nx + 58f, ny + 62f), -90f, 360f * prog, false, paint)
+                menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 22f
+                menuTabTextPaint.color = Color.WHITE
+                canvas.drawText("GATHERING " + ((Legacy1016.GATHER_SECONDS - gatherT1018).coerceAtLeast(0f) * 10f).toInt() / 10f + "s",
+                    nx, ny - 66f, menuTabTextPaint)
+            }
+            if (remain == null) {
+                // Rising sparkles.
+                for (k in 0 until 6) {
+                    val ph = ((time * 0.45f + k / 6f + i * 0.13f) % 1f)
+                    val sx = nx + sin(i * 7f + k * 2.4f) * 36f
+                    val sy = ny + 26f - ph * 84f
+                    paint.style = Paint.Style.FILL
+                    paint.color = Color.argb((200f * (1f - ph)).toInt(), 255, 255, 255)
+                    canvas.drawCircle(sx, sy, 2.6f * (1f - ph * 0.5f), paint)
+                }
+                // Label pill.
+                menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 19f
+                val tw = menuTabTextPaint.measureText(Legacy1016.RES_NAMES[res])
+                val pill = RectF(nx - tw / 2f - 13f, ny + 40f, nx + tw / 2f + 13f, ny + 68f)
+                paint.style = Paint.Style.FILL; paint.color = Color.argb(190, 0x10, 0x0E, 0x1C)
+                canvas.drawRoundRect(pill, 14f, 14f, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = col
+                canvas.drawRoundRect(pill, 14f, 14f, paint)
+                menuTabTextPaint.color = Color.WHITE
+                canvas.drawText(Legacy1016.RES_NAMES[res], nx, ny + 60f, menuTabTextPaint)
+            } else {
+                // Depleted: regrowth progress ring + seconds left.
+                val prog = (1f - remain / Legacy1016.NODE_RESPAWN).coerceIn(0f, 1f)
+                paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = 5f; paint.color = Color.argb(90, 255, 255, 255)
+                canvas.drawArc(RectF(nx - 30f, ny - 30f, nx + 30f, ny + 30f), 0f, 360f, false, paint)
+                paint.color = Color.argb(220, cr, cg, cb)
+                canvas.drawArc(RectF(nx - 30f, ny - 30f, nx + 30f, ny + 30f), -90f, 360f * prog, false, paint)
+                menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 19f
+                menuTabTextPaint.color = Color.argb(220, 255, 255, 255)
+                canvas.drawText(((remain + 0.99f).toInt()).toString() + "s", nx, ny + 58f, menuTabTextPaint)
+            }
+            paint.alpha = 255
         }
     }
 
@@ -17329,7 +17547,7 @@ class GameView(context: Context) : View(context) {
         }
         val space = Vault995.CAP - vault995.size
         if (space <= 0) {
-            vaultNote995 = "The vault is full (" + Vault995.CAP + "/" + Vault995.CAP + ")."
+            vaultNote995 = "The vault is full (" + vault995.size + "/" + Vault995.CAP + ") — withdraw first."
             sound.play("error", 0.6f)
             return
         }
@@ -20059,6 +20277,7 @@ class GameView(context: Context) : View(context) {
             "PB" -> potionCard(Potion.values().getOrNull(n ?: return null) ?: return null, false, u)
             "NP" -> pbNewCard(arg, false)
             "MX" -> pb847MixCard(arg, u)   // v8.47
+            "LD" -> lanternCard1018(u)   // v10.18
             "BELT" -> pb847BeltCard(n ?: return null, u)   // v8.47
             "NS" -> pbNewCard(arg, true)
             "SC" -> pbScrollCard851(n ?: return null)   // v8.51
@@ -36756,7 +36975,7 @@ class GameView(context: Context) : View(context) {
     private fun buyRandomRune(kind: RuneKind?) {
         val price = if (kind == null) randomRunePrice() else runeKindPrice(kind)
         if (runes.size >= RuneRules.BAG_MAX) {
-            shopRuneMsg = "Rune bag full (" + RuneRules.BAG_MAX + "). Sell or discard a rune first."; shopRuneColor = Color.rgb(0xE0, 0x60, 0x40)
+            shopRuneMsg = "Rune bag full (" + runes.size + "/" + RuneRules.BAG_MAX + "). Sell or discard a rune first."; shopRuneColor = Color.rgb(0xE0, 0x60, 0x40)
             sound.play("error"); return
         }
         if (coins < price) {
