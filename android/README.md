@@ -2642,3 +2642,33 @@ Fortune +1% a level, Range +3% a level and Thorns
 already in line and are unchanged. Spent points
 and saves are untouched — only the values change,
 and free resets still refund in full.
+
+## v10.25 — Rune salvage dust scales with rarity and points
+
+Grinding a rune down in the Rune Forge used to
+pay a flat amount by tier (Common 2, Uncommon
+5, Rare 12, Epic 30, Legendary 75, Mythic 200)
+plus 4 dust per point past +5, so two runes of
+the same tier paid nearly the same however many
+points they carried. Salvage now pays the tier
+base plus every bonus point on the rune at a
+per-point rate that climbs with rarity: Common
+1, Uncommon 2, Rare 4, Epic 7, Legendary 12,
+Mythic 20 dust a point, still plus 4 per point
+past +5. Examples: Common +1 grinds to 3 dust,
+Rare +5 to 32, Epic +8 to 86, Legendary +11 to
+207, and a Mythic with three +10 slots to 860.
+The golden/God slot floor sets the rate, so a
+4-slot golden rune grinds at Legendary rates
+(a +4 total pays 123) and a 6-slot God rune at
+Mythic rates (a +6 total pays 320), whatever
+their total. Fusing low runes before salvaging
+pays a little more than salvaging them raw.
+One guard: a forged point that crosses a tier
+reprices every point on the rune (Epic +10
+salvages for 100, Legendary +11 for 207), so
+that point costs the salvage increase + 1 dust
+instead of its usual price — forging a rune up
+and grinding it back always loses dust, never
+prints it. Points that do not cross a tier keep
+their old price.

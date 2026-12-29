@@ -119,7 +119,26 @@ object RuneForgeRules {
         val vt = valueTier(tier, slots)
         return SELL_BASE[vt] + over * (if (vt >= T_MYTHIC) SELL_PER_OVER_MYTHIC else SELL_PER_OVER)
     }
-    fun salvageDust(tier: Int, over: Int, slots: Int = 0) = salvage(valueTier(tier, slots)) + over * DUST_PER_OVER
+    /** v10.25: grinding a rune down pays for rarity AND points: the tier base,
+     *  plus every bonus point on the rune at a per-point rate that climbs with
+     *  rarity (Common 1, Uncommon 2, Rare 4, Epic 7, Legendary 12, Mythic 20),
+     *  plus DUST_PER_OVER for each point past +5. The golden/God slot floor
+     *  (valueTier) sets the rate, so a 4-slot golden grinds at Legendary rates
+     *  and a 6-slot God rune at Mythic rates whatever its total. Examples:
+     *  Common +1 = 3, Rare +5 = 32, Epic +8 = 86, Legendary +11 = 207,
+     *  Mythic +30 (three +10s) = 860. Fusing low runes before salvaging
+     *  pays a little more than salvaging them raw (3 Common +1s grind to
+     *  9, fused into an Uncommon they grind to 11-13) — that is the grind
+     *  working as intended and it still consumes the runes. The one
+     *  hazard is a forged point that crosses a tier: the base jumps and
+     *  every point reprices at the higher rate (Epic +10 = 100 dust,
+     *  Legendary +11 = 207), which used to cost as little as 24 dust to
+     *  forge — a dust printer. [raiseCostFor] closes it by charging at
+     *  least the salvage increase + 1 for such a point. */
+    fun salvageDust(tier: Int, total: Int, over: Int, slots: Int = 0): Int {
+        val vt = valueTier(tier, slots)
+        return salvage(vt) + total.coerceAtLeast(0) * DUST_PER_POINT[vt] + over.coerceAtLeast(0) * DUST_PER_OVER
+    }
     /** Weapon runes: +hit counts in full, but damage counts in full only to +10 (the old top) and half above (a +20 stack is +15 damage). */
     const val WEAPON_DMG_FULL = 10
     fun weaponDmg(b: Int) = if (b <= WEAPON_DMG_FULL) b else WEAPON_DMG_FULL + (b - WEAPON_DMG_FULL) / 2
@@ -143,8 +162,10 @@ object RuneForgeRules {
     }
 
     // ---- the forge ----
-    /** Rune Dust from salvaging a rune, by tier. */
+    /** Rune Dust from salvaging a rune: base by tier, plus DUST_PER_POINT
+     *  for every bonus point on the rune (v10.25, see salvageDust). */
     val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200)
+    val DUST_PER_POINT = intArrayOf(1, 2, 4, 7, 12, 20)
     /** Rerolling one slot's ability, by tier. */
     val REROLL_COST = intArrayOf(4, 8, 16, 35, 80, 150)
     /** Raising one slot by 1, in Rune Dust.
@@ -161,6 +182,25 @@ object RuneForgeRules {
         var cost = 100L * (tier.coerceIn(0, T_MYTHIC) + 1)
         repeat(min(newBonus - FORGE_MAX - 1, 40)) { cost *= 2L }
         return cost
+    }
+    /** v10.25: what forging +1 onto one slot of a real rune costs. The
+     *  plain [raiseCost], unless that point raises the rune's salvage
+     *  value by more than the plain cost — which happens when the point
+     *  crosses a tier (total 2/4/7/10 -> 3/5/8/11: the salvage base
+     *  jumps and every point reprices at the higher per-point rate, e.g.
+     *  Epic +10 salvages for 100 and Legendary +11 for 207, a +107 gain
+     *  for a 24-dust forge) and on a 6-slot God rune still at a Rare
+     *  total (Mythic salvage rate, Rare forge price: +20 gain for 18).
+     *  Those points cost the salvage increase + 1 instead, so every
+     *  forged point costs strictly more dust than grinding the rune
+     *  afterwards can ever return for it — forge-then-grind always
+     *  loses dust, one point or many. Points that do not cross (the
+     *  great majority) keep their old price. */
+    fun raiseCostFor(tier: Int, total: Int, over: Int, slots: Int, mythic: Boolean, slotBonus: Int): Long {
+        val plain = raiseCost(tier, slotBonus + 1)
+        val before = salvageDust(tier, total, over, slots)
+        val after = salvageDust(tierOf(total + 1, mythic), total + 1, over + if (slotBonus >= FORGE_MAX) 1 else 0, slots)
+        return max(plain, (after - before + 1).toLong())
     }
     fun salvage(tier: Int) = DUST_SALVAGE[tier.coerceIn(0, T_MYTHIC)]
     fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_MYTHIC)]

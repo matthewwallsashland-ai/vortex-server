@@ -389,7 +389,7 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
     val overFive: Int get() = RuneForgeRules.overFive(slots.map { it.bonus })
     // v10.07: golden/God runes floor at Legendary/Mythic value (see RuneForgeRules).
     val sellPrice: Int get() = RuneForgeRules.sellPrice(tier.ordinal, overFive, slots.size)
-    val salvageDust: Int get() = RuneForgeRules.salvageDust(tier.ordinal, overFive, slots.size)
+    val salvageDust: Int get() = RuneForgeRules.salvageDust(tier.ordinal, totalBonus, overFive, slots.size)   // v10.25: rarity + points
     /** v10.07: rarity sort rank, floored by slot count. */
     val sortRank: Int get() = RuneForgeRules.sortRank(tier.ordinal, slots.size)
     /** v7.69: a Mythic rune (mythic = its effect, 0..5) is Mythic whatever its total. */
@@ -21252,7 +21252,7 @@ class GameView(context: Context) : View(context) {
             when (row.type) {
                 RR_HEAD -> when (runeMode) {
                     1 -> drawRunePanelRow(canvas, r, "RUNE FORGE · $runeDust dust", RUNE_GOLD,
-                        runePowerText() + " · tap a rune to work on it · PICK 3 of one tier to fuse · SALVAGE for dust", "BOOK", RUNE_VIOLET, false, "BACK", RUNE_GREY, false)
+                        runePowerText() + " · tap a rune to work on it · PICK 3 of one tier to fuse · SALVAGE for dust (rarity + points pay more)", "BOOK", RUNE_VIOLET, false, "BACK", RUNE_GREY, false)
                     2 -> drawRunePanelRow(canvas, r, "RUNEWORD BOOK" + runewordsFound.size + "/" + RuneForgeRules.WORDS.size + " found", RUNE_VIOLET,
                         runePowerText() + " · equip the right slots together to wake a runeword.", "FORGE", RUNE_GOLD, false, "BACK", RUNE_GREY, false)
                     else -> drawRunePanelRow(canvas, r, "RUNE DUST $runeDust · RUNEWORDS " + runewordsFound.size + "/" + RuneForgeRules.WORDS.size, RUNE_GOLD,
@@ -21299,10 +21299,10 @@ class GameView(context: Context) : View(context) {
                     val t = work.tier.ordinal
                     val rc = RuneForgeRules.rerollCost(t)
                     val canUp = RuneForgeRules.canForgeRaise(level, work.isMythic, sl.bonus)
-                    val uc = RuneForgeRules.raiseCost(t, sl.bonus + 1)
+                    val uc = RuneForgeRules.raiseCostFor(t, work.totalBonus, work.overFive, work.slots.size, work.isMythic, sl.bonus)   // v10.25: tier-jump points cover their salvage gain
                     val ucTxt = String.format("%,d", uc)
                     drawRunePanelRow(canvas, r, "Slot " + (row.a + 1) + ": " + sl.abilityName + " +" + sl.bonus, Color.WHITE,
-                        "Reroll: $rc dust" + (if (canUp) "Raise to +" + (sl.bonus + 1) + ": $ucTxt dust" + (if (sl.bonus >= RuneForgeRules.FORGE_MAX) " (past +5: doubles each step, no limit)" else "") else "at your level's limit"),
+                        "Reroll: $rc dust" + (if (canUp) "Raise to +" + (sl.bonus + 1) + ": $ucTxt dust" + (if (uc > RuneForgeRules.raiseCost(t, sl.bonus + 1)) " (tier jump)" else if (sl.bonus >= RuneForgeRules.FORGE_MAX) " (past +5: doubles each step, no limit)" else "") else "at your level's limit"),
                         "REROLL $rc", RUNE_GOLD, false, if (canUp) "+1 $ucTxt" else "MAX", if (canUp) RUNE_GOLD else RUNE_GREY, false)
                 }
                 RR_WORD -> {
@@ -21320,7 +21320,7 @@ class GameView(context: Context) : View(context) {
         if (picked.size < RuneForgeRules.FUSE_COUNT) return Triple("FUSE" + picked.size + "/3 picked", "Pick 3 runes of the same tier below; get 1 random rune of the next tier.", false)
         val t = picked[0].tier.ordinal
         if (picked.any { it.tier.ordinal != t }) return Triple("FUSE · tiers differ", "All 3 must be the same tier.", false)
-        if (!RuneForgeRules.canFuseTier(t)) return Triple("FUSE · Mythic", "Mythic runes can't be fused (salvage gives 200 dust).", false)
+        if (!RuneForgeRules.canFuseTier(t)) return Triple("FUSE · Mythic", "Mythic runes can't be fused — salvage them instead (rarer and more points = more dust).", false)
         val target = RuneForgeRules.fuseTarget(t)
         val need = RuneForgeRules.fuseLevelNeeded(target)
         if (level < need) return Triple("FUSE · needs hero Lv$need", "Your level's bonus limit can't reach " + RuneTier.values()[target].label + " yet.", false)
@@ -21388,7 +21388,7 @@ class GameView(context: Context) : View(context) {
         val r = runes.firstOrNull { it.id == forgeWorkId } ?: return
         val s0 = r.slots.getOrNull(slot) ?: return
         if (!RuneForgeRules.canForgeRaise(level, r.isMythic, s0.bonus)) { sound.play("error", 0.5f); forgeSay("At your level's forge limit", RUNE_RED); return }
-        val cost = RuneForgeRules.raiseCost(r.tier.ordinal, s0.bonus + 1)
+        val cost = RuneForgeRules.raiseCostFor(r.tier.ordinal, r.totalBonus, r.overFive, r.slots.size, r.isMythic, s0.bonus)   // v10.25: same price the row showed
         if (runeDust < cost) { sound.play("error", 0.5f); forgeSay("Need " + String.format("%,d", cost) + " dust", RUNE_RED); return }
         runeDust -= cost.toInt()
         forgeReplace(r, r.copy(slots = r.slots.toMutableList().also { it[slot] = s0.copy(bonus = s0.bonus + 1) }))
