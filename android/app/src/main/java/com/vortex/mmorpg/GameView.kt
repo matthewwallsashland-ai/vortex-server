@@ -3856,6 +3856,7 @@ class GameView(context: Context) : View(context) {
     // scrolls the ENTIRE tab (header, sub-tabs and list together) under
     // the fixed tab rows; the tab's own list scroll chains after it.
     private var menuScroll1015 = 0f
+    private val MENU_END_PAD1028 = 96f   // v10.28: overscroll past the end of every menu tab
     private var menuDragPointer1015 = -1
     private var menuDragDownX1015 = 0f
     private var menuDragDownY1015 = 0f
@@ -16745,7 +16746,7 @@ class GameView(context: Context) : View(context) {
         val p = statsPanelRect()
         // Content: meter 44 + chips 62 + trait cards 248 + summary +
         // 2x2 cleansing buttons 140, plus gaps/padding = 584 tall.
-        return max(0f, p.top + 208f + 584f - armoryListBottom())
+        return max(0f, p.top + 208f + 584f - armoryListBottom() + 20f)   // v10.28: end pad clear of the CLOSE/SOUND bar
     }
 
     /** v10.00: cleansing buttons in a roomy 2x2 grid (rite / buy
@@ -41778,7 +41779,10 @@ class GameView(context: Context) : View(context) {
      *  of the CLOSE row, even on shorter screens. */
     private fun menuWholeMax1015(): Float {
         val p = statsPanelRect()
-        return menuContentShift1017() + when (menuTab) {   // v10.17
+        // v10.28: every tab scrolls a little past its end (+96) so the
+        // bottom row can be brought clear of the fixed CLOSE/SOUND bar
+        // instead of stopping tucked behind it.
+        return menuContentShift1017() + MENU_END_PAD1028 + when (menuTab) {   // v10.17
             13 -> max(240f, p.top + 722f - (continueRect().top - 8f))   // dungeon contents end ~p.top+714
             14 -> max(240f, legacyContentH1016() - (continueRect().top - 8f - p.top))
             0, 11 -> 240f
@@ -41863,7 +41867,14 @@ class GameView(context: Context) : View(context) {
     // v10.15: in content coords the list viewport grows by the whole-menu
     // scroll, so row culling/clips/tap bounds and list max-scrolls all
     // account for the header having scrolled away.
-    private fun armoryListBottom() = statsPanelRect().bottom - 90f + menuScroll1015
+    // v10.28: this used to be panel.bottom - 90, which sits 42px BELOW
+    // the real contents clip (continueRect().top - 4 on screen), so
+    // every list's max-scroll stopped with its last row still hidden
+    // behind the CLOSE/SOUND bar. It is now the clip's bottom edge in
+    // content coords, so all list max-scrolls gain that 42px and the
+    // last row ends clear of the bar (their +20 end pad is the margin).
+    private fun armoryListBottom() =
+        continueRect().top - 4f - menuContentShift1017() + menuScroll1015
     private fun armoryRowH() = 118f
 
     private fun armoryRowRect(i: Int): RectF {
@@ -41913,8 +41924,10 @@ class GameView(context: Context) : View(context) {
         return RectF(p.left + 24f, top, p.right - 24f, top + 110f)
     }
 
-    private fun spellMaxScroll() = max(0f, kitSpellOrder().size * armoryRowH() - (armoryListBottom() - armoryListTop()))
-    private fun skillMaxScroll() = max(0f, SkillType.values().size * armoryRowH() - (armoryListBottom() - armoryListTop()))
+    // v10.28: +20 end pad, same as the other lists, so the last row
+    // stops clear of the CLOSE/SOUND bar instead of touching it.
+    private fun spellMaxScroll() = max(0f, kitSpellOrder().size * armoryRowH() - (armoryListBottom() - armoryListTop()) + 20f)
+    private fun skillMaxScroll() = max(0f, SkillType.values().size * armoryRowH() - (armoryListBottom() - armoryListTop()) + 20f)
 
     /** The potions you actually carry — the backpack
      *  only lists these, so you can drink them. */

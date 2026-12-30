@@ -2734,3 +2734,19 @@ lobby and HUD plates/buttons/pills — gold text and
 accents, silver borders throughout. Gameplay
 semantics keep their colours (HP/magic/power bars,
 rarity and element colours) so they stay readable.
+
+## v10.28 — Menu tabs scroll past the end
+
+Every tab in the menu now scrolls a little past
+its end, so the bottom row can be brought clear
+of the fixed CLOSE/SOUND bar instead of stopping
+tucked behind it. The whole-tab scroll gained
+96px of overscroll on every tab, and the list
+viewport's bottom edge now matches the real
+contents clip above the bar — it sat 42px too
+low, so every list's max scroll stopped with its
+last row still hidden behind the sound button
+area. Spells, Techniques and Corrupt also gained
+the same 20px end pad the other lists already
+had. The last row now ends clear above the bar
+on every tab.
