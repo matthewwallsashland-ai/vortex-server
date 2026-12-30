@@ -4593,7 +4593,7 @@ class GameView(context: Context) : View(context) {
         textAlign = Paint.Align.CENTER
     }
     private val buttonTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(0x1A, 0x1A, 0x1A)
+        color = MenuUiArt.GOLD_TEXT   // v10.27 black button, gold text
         textSize = 44f
         typeface = Typeface.DEFAULT_BOLD
         textAlign = Paint.Align.CENTER
@@ -5396,7 +5396,7 @@ class GameView(context: Context) : View(context) {
         val old = menuTabTextPaint.textSize
         menuTabTextPaint.textSize = 20f
         while (menuTabTextPaint.textSize > 12f && menuTabTextPaint.measureText(txt) > r.width() - 16f) menuTabTextPaint.textSize -= 1f
-        menuTabTextPaint.color = Color.WHITE
+        menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(ellipsize(menuTabTextPaint, txt, r.width() - 8f), r.centerX(), r.centerY() + menuTabTextPaint.textSize * 0.36f, menuTabTextPaint)
         menuTabTextPaint.textSize = old
     }
@@ -6730,7 +6730,7 @@ class GameView(context: Context) : View(context) {
             if (armed) MenuUiArt.GOLD_BRIGHT else MenuUiArt.SLATE_RIM,
             enabled = armed || coins >= price, primary = armed
         )
-        menuTabTextPaint.color = Color.WHITE
+        menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
         val txt = if (armed) "CONFIRM RESET " + price + "c (+" + resetRefundAmount() + " pts)" else "RESET POINTS " + price + "c"
         canvas.drawText(txt, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
     }
@@ -7128,13 +7128,14 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun pb847Pill(canvas: Canvas, r: RectF, text: String, fill: Int, rim: Int, textCol: Int, ts: Float) {
-        paint.style = Paint.Style.FILL; paint.color = fill
+        // v10.27: menu pills are black buttons with gold text, silver outline
+        paint.style = Paint.Style.FILL; paint.color = MenuUiArt.BTN_BLACK
         canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, paint)
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = rim
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = MenuUiArt.SILVER_RIM
         canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, paint)
         paint.style = Paint.Style.FILL
         val sv = hintPaint.textSize; val sa = hintPaint.textAlign; val sc = hintPaint.color
-        hintPaint.textSize = ts; hintPaint.textAlign = Paint.Align.CENTER; hintPaint.color = textCol
+        hintPaint.textSize = ts; hintPaint.textAlign = Paint.Align.CENTER; hintPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(text, r.centerX(), r.centerY() + ts * 0.36f, hintPaint)
         hintPaint.textSize = sv; hintPaint.textAlign = sa; hintPaint.color = sc
     }
@@ -7194,7 +7195,7 @@ class GameView(context: Context) : View(context) {
             val on = (i == 1 && pbAutoBuy) || (i == 2 && pb847MixMode)
             MenuUiArt.drawButton(canvas, r, 16f, if (on) MenuUiArt.EMERALD else gold, if (on) MenuUiArt.EMERALD else MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
             hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 19f
-            hintPaint.color = if (i == 1 && !pbAutoBuy) Color.argb(190, 255, 255, 255) else MenuUiArt.GOLD_BRIGHT
+            hintPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(acts[i], r.centerX(), r.centerY() + 7f, hintPaint)
         }
         // category pills
@@ -7501,7 +7502,7 @@ class GameView(context: Context) : View(context) {
         }
         MenuUiArt.drawButton(canvas, r1, 16f, if (glow) MenuUiArt.GOLD_BRIGHT else gold, MenuUiArt.GOLD_BRIGHT, enabled = enchScrolls.size >= 3, primary = glow)
         hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 20f
-        hintPaint.color = if (glow) Color.rgb(0x1A, 0x12, 0x04) else MenuUiArt.GOLD_BRIGHT
+        hintPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText("COMBINE 3→1", r1.centerX(), r1.centerY() + 7f, hintPaint)
         // v9.63 ORGANIZE: identical sigils together, ready triples first/highlighted
         val triples963 = EnchantTabRules.tripleCount(enchScrolls)
@@ -7512,7 +7513,7 @@ class GameView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(r2.left - 5f, r2.top - 5f, r2.right + 5f, r2.bottom + 5f), 18f, 18f, paint)
         }
         MenuUiArt.drawButton(canvas, r2, 16f, if (triples963 > 0) MenuUiArt.CYAN_ARCANE else gold, MenuUiArt.GOLD_BRIGHT, enabled = enchScrolls.isNotEmpty(), primary = triples963 > 0)
-        hintPaint.color = if (triples963 > 0) Color.rgb(0x04, 0x14, 0x1A) else MenuUiArt.GOLD_BRIGHT
+        hintPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(if (triples963 > 0) "★ ORGANIZE ×" + triples963 else "ORGANIZE", r2.centerX(), r2.centerY() + 7f, hintPaint)
         val r3 = enchActRect851(3)
         MenuUiArt.drawButton(canvas, r3, 16f, gold, MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
@@ -7627,7 +7628,7 @@ class GameView(context: Context) : View(context) {
         hintPaint.textAlign = Paint.Align.CENTER
         hintPaint.textSize = 18f
         while (hintPaint.textSize > 12f && hintPaint.measureText(label) > r.width() - 14f) hintPaint.textSize -= 1f
-        hintPaint.color = if (primary) Color.rgb(0x1A, 0x12, 0x04) else if (enabled) MenuUiArt.GOLD_BRIGHT else Color.argb(130, 220, 220, 230)
+        hintPaint.color = if (enabled) MenuUiArt.GOLD_TEXT else Color.argb(140, 0xF4, 0xD0, 0x6F)
         canvas.drawText(label, r.centerX(), r.centerY() + hintPaint.textSize * 0.36f, hintPaint)
     }
 
@@ -7709,11 +7710,13 @@ class GameView(context: Context) : View(context) {
 
     // ---- auto salvage weapons / armor ----
     /** Unequipped, unenchanted, un-forged, non-set gear at/below the chosen
-     *  rarity. Anything carrying an infusion/legendary as a last copy is
-     *  protected, as is everything Mythic and above. */
+     *  rarity. Every copy of a kind carrying a shard infusion or legendary
+     *  binding is protected (v10.27: not just a lone last copy — a bulk run
+     *  removing all copies would otherwise erase the binding in
+     *  lastCopyCleanup939), as is everything Mythic and above. */
     private fun autoGearCandidates1026(isWeapon: Boolean): List<GearInstance> = gearInst.filter { g ->
         g.isWeapon == isWeapon && g.rarity <= autoGearSalvageRarity1026 && !giIsEquipped(g) &&
-            !giIsSet(g) && g.enchants.isEmpty() && g.level <= 0 && g.shopCost < 0 && giLastCopyLosses977(g).isEmpty()
+            !giIsSet(g) && g.enchants.isEmpty() && g.level <= 0 && g.shopCost < 0 && giBindingLosses1027(g).isEmpty()
     }
     private fun drawGearCleanup1026(canvas: Canvas, isWeapon: Boolean) {
         val rs = cleanupRects1026(armoryListTop() + 6f, floatArrayOf(1f, 1.7f))
@@ -7751,7 +7754,7 @@ class GameView(context: Context) : View(context) {
         sound.play("coin"); saveGear()
         addChat("Auto salvage: " + cands.size + (if (isWeapon) " weapons" else " armor pieces") + " (≤ " +
             GearLootRules.rarityName(autoGearSalvageRarity1026) + ") → +" + dust + " Shard Dust" +
-            (if (ess > 0) ", +" + ess + " Essence" else "") + ". Equipped, set, enchanted and forged gear was kept.",
+            (if (ess > 0) ", +" + ess + " Essence" else "") + ". Equipped, set, enchanted, forged, infused and legendary-bound gear was kept.",
             Color.rgb(0xC8, 0xA8, 0xFF))
         netText(FloatText(hx, hz - 60f, "SALVAGED ×" + cands.size + "  +" + dust + " dust", 1.4f, MenuUiArt.GOLD_BRIGHT, true))
         return true
@@ -8130,7 +8133,7 @@ class GameView(context: Context) : View(context) {
         for (i in 1..3) {
             val r = runeActRect852(i)
             MenuUiArt.drawButton(canvas, r, 16f, if (i == 3) MenuUiArt.VIOLET_ARCANE else gold, MenuUiArt.GOLD_BRIGHT, enabled = true, primary = false)
-            hintPaint.color = if (i == 3) Color.rgb(0xE0, 0xD0, 0xFF) else MenuUiArt.GOLD_BRIGHT
+            hintPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(labels[i], r.centerX(), r.centerY() + 7f, hintPaint)
         }
         drawRuneCleanup1026(canvas)   // v10.26
@@ -15186,10 +15189,10 @@ class GameView(context: Context) : View(context) {
             val active = dungTier1008 == i
             MenuUiArt.drawTab(canvas, r, 16f, active, accentColor = Color.rgb(0xC0, 0x7B, 0xFF))
             menuTabTextPaint.textSize = 27f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.WHITE
+            menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText("Tier " + Dungeons1008.TIER_NAMES[i], r.centerX(), r.top + 40f, menuTabTextPaint)
             menuTabTextPaint.textSize = 23f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 214, 222, 240)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText("starts Lv" + Dungeons1008.TIER_START[i] + " · boss Lv" + (Dungeons1008.TIER_START[i] + 3) +
                 if (i == suggested) " ★" else "", r.centerX(), r.top + 74f, menuTabTextPaint)
         }
@@ -15197,7 +15200,7 @@ class GameView(context: Context) : View(context) {
         MenuUiArt.drawButton(canvas, b, 22f, Color.rgb(0xC0, 0x7B, 0xFF), Color.rgb(0xE2, 0xC8, 0xFF),
             enabled = true, primary = true)
         menuTabTextPaint.textSize = 32f
-        menuTabTextPaint.color = Color.rgb(0x14, 0x12, 0x10)
+        menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(
             if (dungActive1008 && dungExitArm1010) "⬆ LEAVE? TAP AGAIN TO CONFIRM (Floor " + dungFloor1008 + ")"
             else if (dungActive1008) "⬆ LEAVE THE DUNGEON (Floor " + dungFloor1008 + ")"
@@ -16174,9 +16177,9 @@ class GameView(context: Context) : View(context) {
         val oldSize = menuTabTextPaint.textSize; val oldAlign = menuTabTextPaint.textAlign
         menuTabTextPaint.textAlign = Paint.Align.CENTER
         menuTabTextPaint.textSize = 17f
-        menuTabTextPaint.color = Color.argb(200, 200, 210, 232)
+        menuTabTextPaint.color = Color.argb(200, 0xF4, 0xD0, 0x6F)
         canvas.drawText(ellipsize(menuTabTextPaint, label, r.width() - 16f), r.centerX(), r.top + 22f, menuTabTextPaint)
-        menuTabTextPaint.textSize = 26f; menuTabTextPaint.color = Color.WHITE
+        menuTabTextPaint.textSize = 26f; menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(ellipsize(menuTabTextPaint, value, r.width() - 16f), r.centerX(), r.top + 52f, menuTabTextPaint)
         menuTabTextPaint.textSize = oldSize; menuTabTextPaint.textAlign = oldAlign
     }
@@ -16298,7 +16301,7 @@ class GameView(context: Context) : View(context) {
                     else -> def.color
                 },
                 enabled = true, primary = armed || done)
-            menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = Color.WHITE
+            menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(when {
                 armed -> "REROLL?"
                 done -> "✓ DONE"
@@ -16878,10 +16881,10 @@ class GameView(context: Context) : View(context) {
                 if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(140, 190, 190, 205),
                 enabled = enabled[i], primary = enabled[i] && i == 0)
             menuTabTextPaint.textSize = 25f
-            menuTabTextPaint.color = if (enabled[i]) Color.WHITE else Color.argb(150, 200, 200, 215)
+            menuTabTextPaint.color = if (enabled[i]) MenuUiArt.GOLD_TEXT else Color.argb(140, 0xF4, 0xD0, 0x6F)
             canvas.drawText(ellipsize(menuTabTextPaint, titles[i], r.width() - 20f), r.centerX(), r.top + 32f, menuTabTextPaint)
             menuTabTextPaint.textSize = 20f
-            menuTabTextPaint.color = if (enabled[i]) Color.rgb(0xFF, 0xE8, 0x9A) else Color.argb(130, 200, 200, 215)
+            menuTabTextPaint.color = if (enabled[i]) MenuUiArt.GOLD_TEXT else Color.argb(120, 0xF4, 0xD0, 0x6F)
             canvas.drawText(ellipsize(menuTabTextPaint, subs[i], r.width() - 20f), r.centerX(), r.top + 58f, menuTabTextPaint)
         }
         canvas.restore()
@@ -16961,7 +16964,7 @@ class GameView(context: Context) : View(context) {
                 enabled = afford, primary = armed)
             menuTabTextPaint.textAlign = Paint.Align.LEFT
             menuTabTextPaint.textSize = 27f
-            menuTabTextPaint.color = if (afford) offer.color else Color.argb(150, 200, 200, 215)
+            menuTabTextPaint.color = if (afford) MenuUiArt.GOLD_TEXT else Color.argb(140, 0xF4, 0xD0, 0x6F)
             canvas.drawText(ellipsize(menuTabTextPaint, offer.title, r.width() - 190f), r.left + 22f, r.top + 38f, menuTabTextPaint)
             menuTabTextPaint.textSize = 21f
             menuTabTextPaint.color = Color.argb(if (afford) 215 else 130, 230, 225, 245)
@@ -17083,7 +17086,7 @@ class GameView(context: Context) : View(context) {
                 if (legacySub1016 == i) Color.rgb(0x4A, 0x3A, 0x10) else Color.rgb(0x18, 0x1E, 0x32),
                 MenuUiArt.GOLD_BRIGHT, enabled = true, primary = legacySub1016 == i)
             menuTabTextPaint.textAlign = Paint.Align.CENTER; menuTabTextPaint.textSize = 22f
-            menuTabTextPaint.color = Color.WHITE
+            menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(ellipsize(menuTabTextPaint, subs[i], r.width() - 12f), r.centerX(), r.centerY() + 8f, menuTabTextPaint)
         }
         if (legacyNote1016.isNotEmpty()) {
@@ -17761,7 +17764,7 @@ class GameView(context: Context) : View(context) {
             MenuUiArt.drawTab(canvas, r, 16f, active,
                 accentColor = if (i == 0) Color.rgb(0x8A, 0xE0, 0xFF) else MenuUiArt.GOLD_BRIGHT)
             menuTabTextPaint.textSize = 25f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(225, 238, 242, 252)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText(if (i == 0) "⬇ DEPOSIT" else "⬆ WITHDRAW", r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
         val filters = listOf("✦ ALL", "⚔ GEAR", "◈ RUNES", "📜 SCROLLS", "◆ SHARDS", "🧪 POTIONS")
@@ -17778,7 +17781,7 @@ class GameView(context: Context) : View(context) {
                 paint.alpha = 255
             }
             menuTabTextPaint.textSize = 21f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(225, 238, 242, 252)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText(ellipsize(menuTabTextPaint, filters[i], r.width() - 12f), r.centerX(), r.centerY() + 6f, menuTabTextPaint)
         }
         if (rows.isEmpty()) {
@@ -17839,7 +17842,7 @@ class GameView(context: Context) : View(context) {
                     if (blocked) Color.rgb(0x33, 0x33, 0x40) else Color.rgb(0x2A, 0x3A, 0x4A),
                     if (blocked) Color.argb(160, 200, 205, 220) else MenuUiArt.CYAN_ARCANE,
                     enabled = !blocked, primary = false)
-                menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = Color.WHITE
+                menuTabTextPaint.textSize = 23f; menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
                 canvas.drawText("×10", br.centerX(), br.centerY() + 8f, menuTabTextPaint)
             }
             val br = RectF(r.right - 16f - btnW, r.centerY() - 28f, r.right - 16f, r.centerY() + 28f)
@@ -17848,7 +17851,7 @@ class GameView(context: Context) : View(context) {
                 if (blocked) Color.argb(160, 200, 205, 220) else Color.rgb(0xFF, 0xEE, 0xB4),
                 enabled = !blocked, primary = !blocked)
             menuTabTextPaint.textSize = 23f
-            menuTabTextPaint.color = if (blocked) Color.WHITE else Color.rgb(0x14, 0x12, 0x10)
+            menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(if (blocked) row.blocked else if (vaultMode995 == 0) "⬇ DEPOSIT" else "⬆ WITHDRAW",
                 br.centerX(), br.centerY() + 8f, menuTabTextPaint)
         }
@@ -18138,7 +18141,7 @@ class GameView(context: Context) : View(context) {
                 if (equipped) Color.rgb(0x2A, 0x3A, 0x2E) else if (owned != null || canBuy) MenuUiArt.GOLD_BRIGHT else Color.rgb(0x33, 0x33, 0x40),
                 if (equipped) MenuUiArt.EMERALD else if (owned != null || canBuy) Color.rgb(0xFF, 0xEE, 0xB4) else Color.argb(160, 200, 205, 220),
                 enabled = !equipped, primary = owned != null && !equipped)
-            menuTabTextPaint.color = if (owned != null && !equipped || canBuy) Color.rgb(0x14, 0x12, 0x10) else Color.WHITE
+            menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(label, br.centerX(), br.centerY() + 8f, menuTabTextPaint)
         }
     }
@@ -18398,14 +18401,14 @@ class GameView(context: Context) : View(context) {
             val ownedHere = gearInst.count { !it.isWeapon && giArmorOf(it)?.slot == sl }
             menuTabTextPaint.textAlign = Paint.Align.CENTER
             menuTabTextPaint.textSize = 19f
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 235, 240, 252)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText(sl.label, c.centerX(), c.centerY() - 2f, menuTabTextPaint)
             menuTabTextPaint.textSize = 16f
-            menuTabTextPaint.color = if (active) Color.rgb(0x4A, 0x38, 0x14) else MenuUiArt.GOLD_BRIGHT
+            menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText(ownedHere.toString() + " owned", c.centerX(), c.centerY() + 22f, menuTabTextPaint)
             if (pieceIn(sl) != null) {
                 paint.style = Paint.Style.FILL
-                paint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else MenuUiArt.GOLD_BRIGHT
+                paint.color = MenuUiArt.GOLD_TEXT
                 MenuUiArt.drawDiamond(canvas, c.centerX(), c.top + 13f, 5f, paint)
             }
         }
@@ -19026,16 +19029,16 @@ class GameView(context: Context) : View(context) {
                     val br = enchRemoveRect(r)
                     val armed = enchRemoveArm == d.id + "#" + row.idx
                     paint.style = Paint.Style.FILL
-                    paint.color = if (armed) Color.argb(70, 0xE8, 0x5D, 0x4A) else Color.argb(40, 0x40, 0x48, 0x60)
+                    paint.color = MenuUiArt.BTN_BLACK   // v10.27
                     canvas.drawRoundRect(br, 14f, 14f, paint)
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 2f
-                    paint.color = if (armed) MenuUiArt.CRIMSON else MenuUiArt.SLATE_RIM
+                    paint.color = MenuUiArt.SILVER_RIM
                     canvas.drawRoundRect(br, 14f, 14f, paint)
                     paint.style = Paint.Style.FILL
                     menuTabTextPaint.textAlign = Paint.Align.CENTER
                     menuTabTextPaint.textSize = 20f
-                    menuTabTextPaint.color = if (armed) Color.rgb(0xFF, 0xC9, 0xBE) else Color.argb(200, 220, 226, 240)
+                    menuTabTextPaint.color = MenuUiArt.GOLD_TEXT
                     canvas.drawText(if (armed) "SURE?" else "REMOVE", br.centerX(), br.centerY() + 7f, menuTabTextPaint)
                     if (firstOfSection) enchRibbon855(canvas, r, "SOCKETED")
                 }
@@ -19572,14 +19575,14 @@ class GameView(context: Context) : View(context) {
         val pw = 170f; val ph = 58f
         val pill = RectF(r.right - pw - 18f, r.centerY() - ph / 2f, r.right - 18f, r.centerY() + ph / 2f)
         paint.style = Paint.Style.FILL
-        paint.color = if (can) Color.rgb(0x2E, 0x24, 0x0C) else Color.rgb(0x1A, 0x1F, 0x2E)
+        paint.color = MenuUiArt.BTN_BLACK   // v10.27
         canvas.drawRoundRect(pill, ph / 2f, ph / 2f, paint)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.5f
-        paint.color = if (can) MenuUiArt.GOLD_BRIGHT else MenuUiArt.SLATE_RIM
+        paint.color = MenuUiArt.SILVER_RIM
         canvas.drawRoundRect(pill, ph / 2f, ph / 2f, paint)
         paint.style = sv
         hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 24f
-        hintPaint.color = if (can) MenuUiArt.GOLD_BRIGHT else Color.argb(140, 220, 220, 230)
+        hintPaint.color = if (can) MenuUiArt.GOLD_TEXT else Color.argb(140, 0xF4, 0xD0, 0x6F)
         val lab = if (giBagFull(!armor)) "BAG FULL" else if (coins < price) price.toString() + "c · NEED" else price.toString() + "c · OPEN"
         hintPaint.textSize = if (hintPaint.measureText(lab) > pw - 16f) 19f else 24f
         canvas.drawText(lab, pill.centerX(), pill.centerY() + 8f, hintPaint)
@@ -19805,9 +19808,10 @@ class GameView(context: Context) : View(context) {
         return if (g.shopCost >= 0) Craft976.Yield(0, y.essence) else y
     }
 
-    /** v9.77: what lastCopyCleanup939 would silently erase if this copy goes. */
-    private fun giLastCopyLosses977(g: GearInstance): List<String> {
-        if (gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName } != 1) return emptyList()
+    /** v10.27: shard infusion / legendary binding carried by this kind,
+     *  regardless of how many copies are owned. Auto salvage keeps every
+     *  such copy; manual salvage only warns on the last one. */
+    private fun giBindingLosses1027(g: GearInstance): List<String> {
         val out = ArrayList<String>()
         val infusion = if (g.isWeapon) weaponInfusion925[g.itemName] else armorInfusion925[g.itemName]
         if (!infusion.isNullOrEmpty()) out.add(infusion + " shard infusion")
@@ -19819,6 +19823,11 @@ class GameView(context: Context) : View(context) {
         if (legendary.isNotEmpty()) out.add("legendary " + legendary)
         return out
     }
+
+    /** v9.77: what lastCopyCleanup939 would silently erase if this copy goes. */
+    private fun giLastCopyLosses977(g: GearInstance): List<String> =
+        if (gearInst.count { it.isWeapon == g.isWeapon && it.itemName == g.itemName } != 1) emptyList()
+        else giBindingLosses1027(g)
     private fun giLastCopyWarning977(g: GearInstance): String {
         val losses = giLastCopyLosses977(g)
         return if (losses.isEmpty()) "" else
@@ -20405,7 +20414,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         val tp = shopPricePaint
         tp.textAlign = Paint.Align.CENTER
-        tp.color = if (armed) Color.rgb(0x1A, 0x1A, 0x1A) else color
+        tp.color = MenuUiArt.GOLD_TEXT
         val size = tp.textSize
         var shown = text
         while (tp.measureText(shown) > b.width() - 16f && tp.textSize > 18f) tp.textSize -= 2f
@@ -21043,7 +21052,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         rdBoldPaint.textAlign = Paint.Align.CENTER
         rdBoldPaint.textSize = 34f * u
-        rdBoldPaint.color = col
+        rdBoldPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(label, r.centerX(), r.centerY() + rdBoldPaint.textSize * 0.36f, rdBoldPaint)
     }
 
@@ -21307,7 +21316,7 @@ class GameView(context: Context) : View(context) {
             rdBoldPaint.textAlign = Paint.Align.CENTER
             rdBoldPaint.textSize = RuneViewRules.btnPx(u)
             while (rdBoldPaint.measureText(label) > b.w - 14f * u && rdBoldPaint.textSize > 12f) rdBoldPaint.textSize -= 1f
-            rdBoldPaint.color = if (armed) Color.rgb(0x1A, 0x1A, 0x1A) else if (on) col else Color.argb(110, Color.red(col), Color.green(col), Color.blue(col))
+            rdBoldPaint.color = if (on) MenuUiArt.GOLD_TEXT else Color.argb(120, 0xF4, 0xD0, 0x6F)
             canvas.drawText(label, b.cx, b.cy + rdBoldPaint.textSize * 0.36f, rdBoldPaint)
         }
         rdBoldPaint.textAlign = Paint.Align.LEFT
@@ -37248,7 +37257,7 @@ class GameView(context: Context) : View(context) {
                 if (cur || done) MenuUiArt.GOLD_RIM else MenuUiArt.SLATE_RIM,
                 enabled = true, primary = cur)
             hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 19f
-            hintPaint.color = if (cur) Color.rgb(0x1A,0x1A,0x1A) else if (done) MenuUiArt.GOLD_BRIGHT else Color.argb(150,255,255,255)
+            hintPaint.color = if (cur || done) MenuUiArt.GOLD_TEXT else Color.argb(150, 0xF4, 0xD0, 0x6F)
             canvas.drawText(if (done) "\u2713 " + labels[i].substring(2) else labels[i], r.centerX(), r.centerY() + 7f, hintPaint)
         }
         hintPaint.textAlign = Paint.Align.LEFT
@@ -37415,7 +37424,7 @@ class GameView(context: Context) : View(context) {
         val ok = classPick != null
         val cr = classConfirmRect()
         MenuUiArt.drawButton(canvas, cr, 28f, MenuUiArt.GOLD_BRIGHT, if (ok) Color.rgb(0xFF, 0xEE, 0xB4) else MenuUiArt.SLATE_RIM, enabled = ok, primary = ok)
-        startTextPaint.color = if (ok) Color.rgb(0x1A, 0x1A, 0x1A) else Color.argb(160, 255, 255, 255)
+        startTextPaint.color = if (ok) MenuUiArt.GOLD_TEXT else Color.argb(150, 0xF4, 0xD0, 0x6F)
         canvas.drawText(if (ok) "BE A ${classPick!!.label.uppercase()}" else "TAP A CLASS", cr.centerX(), cr.centerY() + 14f, startTextPaint)
     }
 
@@ -37717,7 +37726,7 @@ class GameView(context: Context) : View(context) {
             val r = shopRuneSubTabRect(tab)
             val active = shopRuneTab == tab
             MenuUiArt.drawTab(canvas, r, 20f, active)
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 235, 240, 252)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText(if (tab == 0) "POTIONS  " + totalPotions() + "/" + potionCapacity() else "RUNES  " + runes.size + "/" + RuneRules.BAG_MAX, r.centerX(), r.centerY() + 9f, menuTabTextPaint)
         }
     }
@@ -37779,7 +37788,7 @@ class GameView(context: Context) : View(context) {
             val r = shopTabRect(tab)
             val active = shopTab == tab
             MenuUiArt.drawTab(canvas, r, 20f, active)
-            tabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 235, 240, 252)
+            tabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
             canvas.drawText(if (tab == 0) "WEAPONS" else "ARMOR", r.centerX(), r.centerY() + 13f, tabTextPaint)
         }
         // Rows.
@@ -37867,7 +37876,7 @@ class GameView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
         }
         MenuUiArt.drawButton(canvas, startRect, 28f, MenuUiArt.GOLD_BRIGHT, if (canStart) Color.rgb(0xFF, 0xEE, 0xB4) else MenuUiArt.SLATE_RIM, enabled = canStart, primary = canStart)
-        startTextPaint.color = if (canStart) Color.rgb(0x1A, 0x1A, 0x1A) else Color.argb(160, 255, 255, 255)
+        startTextPaint.color = if (canStart) MenuUiArt.GOLD_TEXT else Color.argb(150, 0xF4, 0xD0, 0x6F)
         canvas.drawText(
             if (canStart) "ENTER THE ARENA" else "PICK A WEAPON",
             w / 2f, startRect.centerY() + 14f, startTextPaint
@@ -38719,7 +38728,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         paint.color = MenuUiArt.BG_PANEL_MID
         canvas.drawRoundRect(view1017, 20f, 20f, paint)
-        paint.color = Color.argb(36, 0x8C, 0xAE, 0xFF)
+        paint.color = Color.argb(28, 0xF4, 0xD0, 0x6F)
         canvas.drawRoundRect(RectF(view1017.left, view1017.top, view1017.right, view1017.top + 54f), 20f, 20f, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2f
@@ -38753,7 +38762,7 @@ class GameView(context: Context) : View(context) {
                 val active = armoryTab == tab
                 MenuUiArt.drawTab(canvas, r, 18f, active)
                 // The labels run at the menu's smaller 24sp.
-                menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(215, 232, 238, 252)
+                menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
                 val subLabel = when (tab) {
                     0 -> "WEAPONS"
                     1 -> "ARMOR"
@@ -38827,7 +38836,7 @@ class GameView(context: Context) : View(context) {
                 MenuUiArt.drawButton(canvas, r, 20f, if (active) MenuUiArt.GOLD_BRIGHT else MenuUiArt.SLATE_RIM, if (active) Color.rgb(0xFF, 0xEE, 0xB4) else MenuUiArt.SLATE_RIM, enabled = true, primary = active)
                 val savedSize = menuTabTextPaint.textSize
                 menuTabTextPaint.textSize = bpSize
-                menuTabTextPaint.color = if (active) Color.rgb(0x1A, 0x1A, 0x1A) else Color.argb(190, 255, 255, 255)
+                menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(190, 0xF4, 0xD0, 0x6F)
                 canvas.drawText(bpLabels[tab], r.centerX(), r.centerY() + bpSize * 0.36f, menuTabTextPaint)
                 menuTabTextPaint.textSize = savedSize
             }
@@ -39030,11 +39039,11 @@ class GameView(context: Context) : View(context) {
         canvas.drawRect(p.left + 3f, p.top + 3f, p.right - 3f, menuTabsBottom998() + 12f, paint)
         // v10.17: each tab row sits on its own backplate with a coloured
         // edge bar — gear row, abilities/social row, world row.
-        val rowAccents1017 = intArrayOf(MenuUiArt.GOLD_BRIGHT, MenuUiArt.VIOLET_ARCANE, MenuUiArt.CYAN_ARCANE)
+        val rowAccents1017 = intArrayOf(MenuUiArt.GOLD_BRIGHT, MenuUiArt.GOLD_BRIGHT, MenuUiArt.GOLD_BRIGHT)   // v10.27
         for (row1017 in 0..2) {
             val plate1017 = RectF(p.left + 8f, p.top + 8f + row1017 * 50f, p.right - 8f, p.top + 58f + row1017 * 50f)
             paint.style = Paint.Style.FILL
-            paint.color = Color.argb(105, 0x1B, 0x24, 0x3B)
+            paint.color = Color.argb(255, 0x05, 0x05, 0x05)   // v10.27 black backplate
             canvas.drawRoundRect(plate1017, 16f, 16f, paint)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.6f
@@ -39073,7 +39082,7 @@ class GameView(context: Context) : View(context) {
                 // v10.17: accent stripe + wider underline so every tab
                 // reads at a glance in its row.
                 paint.style = Paint.Style.FILL
-                paint.color = accent
+                paint.color = MenuUiArt.GOLD_BRIGHT   // v10.27
                 paint.alpha = 165
                 canvas.drawRoundRect(RectF(r.centerX() - 30f, r.top + 3f, r.centerX() + 30f, r.top + 6f), 2f, 2f, paint)
                 paint.alpha = 215
@@ -39090,7 +39099,7 @@ class GameView(context: Context) : View(context) {
                 paint.alpha = 255
             }
             menuTabTextPaint.textSize = 25f   // v10.17: wider tabs, bigger labels
-            menuTabTextPaint.color = if (active) Color.rgb(0x14, 0x12, 0x10) else Color.argb(235, 238, 242, 252)
+            menuTabTextPaint.color = if (active) MenuUiArt.GOLD_TEXT else Color.argb(205, 0xF4, 0xD0, 0x6F)
             val label = when (tab) {
                 0 -> "✦ HERO"
                 1 -> "⚒ ARMORY"
@@ -39117,7 +39126,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         paint.color = MenuUiArt.BG_PANEL_DARK
         canvas.drawRect(p.left + 3f, continueRect().top - 14f, p.right - 3f, p.bottom - 3f, paint)
-        paint.color = Color.argb(80, 0x1B, 0x24, 0x3B)
+        paint.color = Color.argb(255, 0x05, 0x05, 0x05)   // v10.27 black bottom bar
         canvas.drawRoundRect(RectF(p.left + 10f, continueRect().top - 10f, p.right - 10f, p.bottom - 10f), 18f, 18f, paint)
         MenuUiArt.drawHeaderDivider(canvas, p.left + 28f, p.right - 28f, continueRect().top - 13f, MenuUiArt.GOLD_RIM)
         // CLOSE button.
@@ -39131,7 +39140,7 @@ class GameView(context: Context) : View(context) {
             enabled = true, primary = false
         )
         paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
+        paint.color = MenuUiArt.GOLD_TEXT
         paint.textSize = 30f
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
@@ -41211,11 +41220,11 @@ class GameView(context: Context) : View(context) {
         // DEFAULT and DONE.
         val dr = outfitDefaultRect()
         MenuUiArt.drawButton(canvas, dr, 28f, MenuUiArt.BG_BTN_SLATE, MenuUiArt.SLATE_RIM, enabled = true, primary = false)
-        startTextPaint.color = Color.WHITE
+        startTextPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(ellipsize(startTextPaint, "DEFAULT", dr.width() - 20f), dr.centerX(), dr.centerY() + 14f, startTextPaint)
         val ok = outfitDoneRect()
         MenuUiArt.drawButton(canvas, ok, 28f, MenuUiArt.GOLD_BRIGHT, Color.rgb(0xFF, 0xEE, 0xB4), enabled = true, primary = true)
-        startTextPaint.color = Color.rgb(0x1A, 0x1A, 0x1A)
+        startTextPaint.color = MenuUiArt.GOLD_TEXT
         canvas.drawText(ellipsize(startTextPaint, "DONE", ok.width() - 20f), ok.centerX(), ok.centerY() + 14f, startTextPaint)
         shopDescPaint.color = Color.argb(150, 255, 255, 255)
         canvas.drawText(ellipsize(shopDescPaint, "Free to change any time", w * 0.38f), 40f, h - 24f, shopDescPaint)
@@ -41271,7 +41280,7 @@ class GameView(context: Context) : View(context) {
         // Two small dots: main and trim.
         paint.color = mainColor(); canvas.drawCircle(r.left + 28f, r.centerY(), 10f, paint)
         paint.color = trimColor(); canvas.drawCircle(r.left + 50f, r.centerY(), 7f, paint)
-        paint.color = Color.WHITE
+        paint.color = MenuUiArt.GOLD_TEXT
         paint.textSize = 30f
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
@@ -42285,7 +42294,7 @@ class GameView(context: Context) : View(context) {
             st853Paint.shader = null
         }
         MenuUiArt.drawButton(canvas, r, 10f, if (enabled) MenuUiArt.GOLD_BRIGHT else Color.rgb(0x2A, 0x2A, 0x36), if (enabled) Color.rgb(0xFF, 0xEE, 0xB4) else MenuUiArt.SLATE_RIM, enabled = enabled, primary = enabled)
-        st853Draw(canvas, label, r.centerX(), r.centerY() + r.height() * 0.17f, r.height() * 0.46f, if (enabled) Color.rgb(0x1A, 0x14, 0x08) else Color.rgb(0x8A, 0x90, 0xA4), Paint.Align.CENTER)
+        st853Draw(canvas, label, r.centerX(), r.centerY() + r.height() * 0.17f, r.height() * 0.46f, if (enabled) MenuUiArt.GOLD_TEXT else Color.argb(130, 0xF4, 0xD0, 0x6F), Paint.Align.CENTER)
     }
 
     private fun continueRect(): RectF {
@@ -42791,7 +42800,7 @@ class GameView(context: Context) : View(context) {
             paint.color = if (online.status == OnlineClient.Status.ONLINE) Color.rgb(0x2A, 0x5A, 0x8A) else Color.rgb(0x33, 0x33, 0x40)
             canvas.drawRoundRect(b, 28f, 28f, paint)
             HudUiArt.drawPillButton(canvas, b.left, b.top, b.right, b.bottom, if (online.status == OnlineClient.Status.ONLINE) Color.rgb(0x22, 0x3E, 0x66) else Color.rgb(0x2A, 0x2A, 0x36))   // v8.33
-            onlineBtnPaint.color = Color.WHITE
+            onlineBtnPaint.color = MenuUiArt.GOLD_TEXT
             canvas.drawText("CHAT", b.centerX(), b.centerY() + 11f, onlineBtnPaint)
             // v8.00: the lobby (players, rooms, lobby chat) stays reachable in a room.
             if (lobbyModel.supported != false) {
@@ -42855,7 +42864,7 @@ class GameView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         paint.color = col
         canvas.drawCircle(r.left + 30f, r.centerY(), 9f, paint)
-        onlineBtnPaint.color = Color.WHITE
+        onlineBtnPaint.color = MenuUiArt.GOLD_TEXT
         if (r.width() > 140f) canvas.drawText("ONLINE", r.centerX() + 16f, r.centerY() + 11f, onlineBtnPaint)
     }
 

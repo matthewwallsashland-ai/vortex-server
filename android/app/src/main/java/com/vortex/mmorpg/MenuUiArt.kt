@@ -16,22 +16,26 @@ import kotlin.math.sin
  * All Paint / RectF / Path instances are pre-allocated and reused across frames.
  */
 object MenuUiArt {
-    // ---- Core Obsidian & Antique Gold Palette ----
-    const val BG_VOID = 0xFF080B14.toInt()
-    const val BG_PANEL_DARK = 0xFF101524.toInt()
-    const val BG_PANEL_MID = 0xFF151C2F.toInt()
-    const val BG_PANEL_ELEV = 0xFF1B243B.toInt()
-    const val BG_ROW = 0xFF171E31.toInt()
-    const val BG_ROW_HI = 0xFF21293E.toInt()
-    const val BG_ROW_LOCKED = 0xFF121624.toInt()
-    const val BG_BTN_SLATE = 0xFF222B42.toInt()
-    const val BG_BTN_DISABLED = 0xFF1A1F2E.toInt()
+    // ---- v10.27: whole menu black & gold, silver outlines ----
+    const val BG_VOID = 0xFF000000.toInt()
+    const val BG_PANEL_DARK = 0xFF000000.toInt()
+    const val BG_PANEL_MID = 0xFF050505.toInt()
+    const val BG_PANEL_ELEV = 0xFF0A0A0A.toInt()
+    const val BG_ROW = 0xFF000000.toInt()
+    const val BG_ROW_HI = 0xFF111111.toInt()
+    const val BG_ROW_LOCKED = 0xFF000000.toInt()
+    const val BG_BTN_SLATE = 0xFF000000.toInt()
+    const val BG_BTN_DISABLED = 0xFF0A0A0A.toInt()
+    const val BTN_BLACK = 0xFF000000.toInt()
 
     const val GOLD_BRIGHT = 0xFFF4D06F.toInt()
     const val GOLD_RIM = 0xFFC99A49.toInt()
     const val GOLD_DEEP = 0xFF6E552A.toInt()
-    const val SLATE_RIM = 0xFF3E4B6B.toInt()
-    const val SLATE_RIM_DIM = 0xFF2A334B.toInt()
+    const val GOLD_TEXT = 0xFFF4D06F.toInt()
+    const val SILVER_RIM = 0xFFC0C8D4.toInt()
+    const val SILVER_RIM_DIM = 0xFF7A828E.toInt()
+    const val SLATE_RIM = SILVER_RIM
+    const val SLATE_RIM_DIM = SILVER_RIM_DIM
     const val EMERALD = 0xFF3ED68C.toInt()
     const val CYAN_ARCANE = 0xFF56CCF2.toInt()
     const val VIOLET_ARCANE = 0xFFA67CFF.toInt()
@@ -148,12 +152,12 @@ object MenuUiArt {
         canvas.drawRoundRect(r, radius, radius, pStroke)
 
         pStroke.strokeWidth = 3.2f
-        pStroke.color = borderColor
+        pStroke.color = SILVER_RIM   // v10.27 silver outline
         canvas.drawRoundRect(r, radius, radius, pStroke)
 
         tmp.set(r.left + 4.5f, r.top + 4.5f, r.right - 4.5f, r.bottom - 4.5f)
         pStroke.strokeWidth = 1.4f
-        pStroke.color = Color.argb(72, Color.red(borderColor), Color.green(borderColor), Color.blue(borderColor))
+        pStroke.color = Color.argb(90, 0xC0, 0xC8, 0xD4)
         canvas.drawRoundRect(tmp, max(4f, radius - 4f), max(4f, radius - 4f), pStroke)
 
         if (ornate && r.width() >= 180f && r.height() >= 140f) {
@@ -218,8 +222,10 @@ object MenuUiArt {
         pFill.color = Color.argb(if (enabled) 95 else 45, 0, 0, 0)
         canvas.drawRoundRect(tmp, radius, radius, pFill)
 
-        // Base fill
-        pFill.color = if (enabled) fillColor else BG_BTN_DISABLED
+        // Base fill — v10.27: every menu button is black; the caller's
+        // fillColor is kept only as a faint tint on primary/armed buttons
+        // so danger/confirm states still read, under a silver outline.
+        pFill.color = if (enabled) BTN_BLACK else BG_BTN_DISABLED
         canvas.drawRoundRect(r, radius, radius, pFill)
 
         // Top gloss + bottom bevel clipped to button bounds
@@ -228,7 +234,7 @@ object MenuUiArt {
         path.addRoundRect(r, radius, radius, Path.Direction.CW)
         canvas.clipPath(path)
         if (enabled) {
-            pFill.color = Color.argb(if (primary) 64 else 32, 255, 255, 255)
+            pFill.color = Color.argb(if (primary) 46 else 18, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor))
             canvas.drawRect(r.left, r.top, r.right, r.top + r.height() * 0.44f, pFill)
             pFill.color = Color.argb(if (primary) 54 else 68, 0, 0, 0)
             canvas.drawRect(r.left, r.bottom - max(6f, r.height() * 0.16f), r.right, r.bottom, pFill)
@@ -237,7 +243,7 @@ object MenuUiArt {
 
         // Crisp border
         pStroke.strokeWidth = if (primary) 3.2f else 2.5f
-        pStroke.color = if (enabled) borderColor else Color.argb(90, Color.red(borderColor), Color.green(borderColor), Color.blue(borderColor))
+        pStroke.color = if (enabled) SILVER_RIM else SILVER_RIM_DIM   // v10.27 silver outline
         canvas.drawRoundRect(r, radius, radius, pStroke)
     }
 
@@ -250,23 +256,21 @@ object MenuUiArt {
         accentColor: Int = GOLD_BRIGHT,
         alert: Boolean = false
     ) {
+        // v10.27: tabs are black buttons too; active/alert keep a gold
+        // tint via drawButton's primary wash, outline stays silver.
         val fill = when {
             alert -> Color.rgb(0xC8, 0x6E, 0x1A)
-            active -> accentColor
-            else -> BG_BTN_SLATE
+            active -> GOLD_BRIGHT
+            else -> BTN_BLACK
         }
-        val border = when {
-            alert -> GOLD_BRIGHT
-            active -> Color.rgb(0xFF, 0xEC, 0xA8)
-            else -> SLATE_RIM
-        }
+        val border = SILVER_RIM
         drawButton(canvas, r, radius, fill, border, enabled = true, primary = active || alert)
         if (active) {
             // Subtle bottom luminous glow accent inside the tab
             val gw = r.width() * 0.56f
             val gx = r.centerX() - gw * 0.5f
             tmp.set(gx, r.bottom - 5.5f, gx + gw, r.bottom - 1.5f)
-            pFill.color = Color.argb(190, 255, 255, 255)
+            pFill.color = GOLD_BRIGHT
             canvas.drawRoundRect(tmp, 2f, 2f, pFill)
         }
     }
@@ -303,17 +307,13 @@ object MenuUiArt {
             canvas.drawRect(r.left, r.top, r.right, r.top + min(26f, r.height() * 0.28f), pFill)
         }
         // Left accent stripe
-        pFill.color = if (locked) Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)) else accentColor
+        pFill.color = if (locked) Color.argb(95, 0xF4, 0xD0, 0x6F) else GOLD_BRIGHT   // v10.27 gold stripe
         canvas.drawRect(r.left, r.top, r.left + 8f, r.bottom, pFill)
         canvas.restore()
 
         // Crisp border
         pStroke.strokeWidth = if (highlighted) 3.2f else 1.8f
-        pStroke.color = when {
-            highlighted -> GOLD_BRIGHT
-            locked -> SLATE_RIM_DIM
-            else -> SLATE_RIM
-        }
+        pStroke.color = if (locked) SILVER_RIM_DIM else SILVER_RIM   // v10.27 silver outline
         canvas.drawRoundRect(r, radius, radius, pStroke)
     }
 
@@ -333,15 +333,15 @@ object MenuUiArt {
         val h = textPaint.textSize * 1.38f
         val l = rightX - tw - padX * 2f
         tmp.set(l, centerY - h * 0.5f, rightX, centerY + h * 0.5f)
-        pFill.color = bgColor
+        pFill.color = BTN_BLACK   // v10.27
         canvas.drawRoundRect(tmp, h * 0.5f, h * 0.5f, pFill)
         pStroke.strokeWidth = 1.8f
-        pStroke.color = borderColor
+        pStroke.color = SILVER_RIM
         canvas.drawRoundRect(tmp, h * 0.5f, h * 0.5f, pStroke)
         val oldAlign = textPaint.textAlign
         val oldCol = textPaint.color
         textPaint.textAlign = Paint.Align.CENTER
-        textPaint.color = textColor
+        textPaint.color = GOLD_TEXT   // v10.27
         canvas.drawText(text, tmp.centerX(), tmp.centerY() + textPaint.textSize * 0.35f, textPaint)
         textPaint.textAlign = oldAlign
         textPaint.color = oldCol
@@ -369,7 +369,7 @@ object MenuUiArt {
         pFill.color = Color.argb(180, 0x07, 0x0A, 0x12)
         canvas.drawRoundRect(tmp, rad, rad, pFill)
         pStroke.strokeWidth = 1.4f
-        pStroke.color = SLATE_RIM
+        pStroke.color = SILVER_RIM
         canvas.drawRoundRect(tmp, rad, rad, pStroke)
 
         val safeCap = max(1, cap)
@@ -377,7 +377,7 @@ object MenuUiArt {
         val baseFrac = (spent.coerceIn(0, safeCap) / denom).coerceIn(0f, 1f)
         if (baseFrac > 0f) {
             tmp2.set(l + 1.5f, t + 1.5f, l + max(h, (w - 3f) * baseFrac), b - 1.5f)
-            pFill.color = fillColor
+            pFill.color = GOLD_BRIGHT
             canvas.drawRoundRect(tmp2, rad, rad, pFill)
             // Top specular highlight
             tmp2.set(tmp2.left + 2f, tmp2.top + 1f, tmp2.right - 2f, tmp2.top + max(2f, (tmp2.height()) * 0.36f))

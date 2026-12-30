@@ -39,14 +39,14 @@ class MainActivity : Activity(), GameView.NameInputHost, GameView.OnlineHost {
         // text field, so the keyboard works properly.
         nameBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.argb(235, 0x1A, 0x0B, 0x2E))
+            setBackgroundColor(Color.argb(245, 0, 0, 0))   // v10.27
             setPadding(48, 40, 48, 40)
             visibility = View.GONE
         }
         nameEdit = EditText(this).apply {
             hint = "Character's name"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.argb(150, 255, 255, 255))
+            setTextColor(MenuUiArt.GOLD_TEXT)
+            setHintTextColor(Color.argb(160, 0xC0, 0xC8, 0xD4))
             textSize = 26f
             filters = arrayOf(InputFilter.LengthFilter(12))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS

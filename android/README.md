@@ -2716,3 +2716,21 @@ gear is always kept. Golden (4-5 slot) and God
 (6-slot) runes and Mythic runes are never auto
 fused or auto salvaged. Each run reports what
 it did in chat.
+
+## v10.27 — Auto salvage infusion protection fix
+
+Auto salvage now keeps every copy of a weapon or
+armor kind carrying a shard infusion or legendary
+binding, not just a lone last copy. Before, owning
+two or more unequipped copies let a bulk cleanup
+remove them all and silently erase the infusion
+and legendary binding. Manual salvage still warns
+only when the last copy goes.
+
+The whole UI is now black and gold with silver
+outlines: black menu panel, rows, tabs and every
+button within the menu tabs, plus title/creation,
+lobby and HUD plates/buttons/pills — gold text and
+accents, silver borders throughout. Gameplay
+semantics keep their colours (HP/magic/power bars,
+rarity and element colours) so they stay readable.

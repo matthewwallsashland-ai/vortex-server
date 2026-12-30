@@ -70,12 +70,12 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         text = label
         textSize = 12f
         setAllCaps(false)
-        setTextColor(Color.WHITE)
+        setTextColor(MenuUiArt.GOLD_TEXT)   // v10.27
         typeface = Typeface.DEFAULT_BOLD
         minHeight = 0; minimumHeight = dp(40f)
         minWidth = 0; minimumWidth = dp(56f)
         setPadding(dp(10f), 0, dp(10f), 0)
-        background = roundBg(color, 12f, Color.argb(120, 0xF4, 0xD0, 0x6F))
+        background = roundBg(Color.BLACK, 12f, MenuUiArt.SILVER_RIM)   // v10.27 black/gold/silver
         setOnClickListener { onClick() }
     }
 
@@ -126,7 +126,7 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         // left column: rooms (tap to join), a room code box, players
         leftCol = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(MenuUiArt.BG_PANEL_DARK, 14f, MenuUiArt.GOLD_DEEP)
+            background = roundBg(MenuUiArt.BG_PANEL_DARK, 14f, MenuUiArt.SILVER_RIM)
             setPadding(dp(8f), dp(4f), dp(8f), dp(8f))
         }
         roomsHeader = header("ROOMS - tap one to join")
@@ -136,7 +136,7 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         val joinRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setGravity(Gravity.CENTER_VERTICAL) }
         roomEdit = EditText(act).apply {
             hint = "Room code"; textSize = 14f
-            setTextColor(Color.WHITE); setHintTextColor(Color.argb(140, 255, 255, 255))
+            setTextColor(MenuUiArt.GOLD_TEXT); setHintTextColor(Color.argb(150, 0xC0, 0xC8, 0xD4))
             filters = arrayOf(InputFilter.LengthFilter(LobbyRules.MAX_ROOM_CODE))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -159,14 +159,14 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         val rightCol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         chatBox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6f), dp(4f), dp(6f), dp(4f)) }
         chatScroll = ScrollView(act).apply {
-            background = roundBg(MenuUiArt.BG_PANEL_DARK, 14f, MenuUiArt.SLATE_RIM)
+            background = roundBg(MenuUiArt.BG_PANEL_DARK, 14f, MenuUiArt.SILVER_RIM)
             addView(chatBox, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         rightCol.addView(chatScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val inputRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setGravity(Gravity.CENTER_VERTICAL) }
         input = EditText(act).apply {
             hint = "Message everyone in the lobby"; textSize = 15f
-            setTextColor(Color.WHITE); setHintTextColor(Color.argb(140, 255, 255, 255))
+            setTextColor(MenuUiArt.GOLD_TEXT); setHintTextColor(Color.argb(150, 0xC0, 0xC8, 0xD4))
             filters = arrayOf(InputFilter.LengthFilter(LobbyRules.MAX_TEXT))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -231,11 +231,11 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
     private fun row(text: CharSequence, bg: Int, onClick: (() -> Unit)?): TextView = TextView(act).apply {
         this.text = text
         textSize = 13f
-        setTextColor(Color.WHITE)
+        setTextColor(MenuUiArt.GOLD_TEXT)
         setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
         minHeight = dp(44f)
         gravity = Gravity.CENTER_VERTICAL
-        background = roundBg(bg, 8f)
+        background = roundBg(Color.BLACK, 8f, MenuUiArt.SILVER_RIM_DIM)   // v10.27
         if (onClick != null) setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(3f) }
     }
@@ -245,7 +245,7 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         roomsBox.removeAllViews()
         roomsHeader.text = "ROOMS (" + m.rooms.size + ") - tap one to join"
         if (m.rooms.isEmpty()) {
-            roomsBox.addView(row("No rooms yet. Type a code below to start one, then tell friends.", Color.TRANSPARENT, null).apply { setTextColor(Color.argb(170, 255, 255, 255)); textSize = 12f })
+            roomsBox.addView(row("No rooms yet. Type a code below to start one, then tell friends.", Color.TRANSPARENT, null).apply { setTextColor(Color.argb(180, 0xF4, 0xD0, 0x6F)); textSize = 12f })
         }
         for (r in m.rooms) {
             val mine = r.code == game.lobbyRoomCode()
@@ -276,16 +276,16 @@ class LobbyDialog(private val act: Activity, private val game: GameView, private
         if (l.room.isNotEmpty()) {
             val s = sb.length
             sb.append("[" + l.room + "] ")
-            sb.setSpan(ForegroundColorSpan(Color.rgb(0x88, 0x88, 0x99)), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(MenuUiArt.SILVER_RIM), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val s2 = sb.length
         sb.append(l.name)
-        sb.setSpan(ForegroundColorSpan(if (l.mine) Color.rgb(0xAA, 0xDD, 0xFF) else Color.rgb(0xF2, 0xCC, 0x33)), s2, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(ForegroundColorSpan(MenuUiArt.GOLD_TEXT), s2, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(StyleSpan(Typeface.BOLD), s2, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.append(": ")
         val s3 = sb.length
         sb.append(l.text)
-        sb.setSpan(ForegroundColorSpan(Color.WHITE), s3, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(ForegroundColorSpan(MenuUiArt.GOLD_TEXT), s3, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return sb
     }
 

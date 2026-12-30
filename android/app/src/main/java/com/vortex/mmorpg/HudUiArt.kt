@@ -21,7 +21,9 @@ object HudUiArt {
     const val GOLD = 0xFFC99A49.toInt()
     const val GOLD_BRIGHT = 0xFFF4D06F.toInt()
     const val GOLD_DEEP = 0xFF6E552A.toInt()
-    const val OBSIDIAN = 0xFF0C101C.toInt()
+    const val OBSIDIAN = 0xFF000000.toInt()   // v10.27 black UI
+    const val SILVER = 0xFFC0C8D4.toInt()
+    const val SILVER_DIM = 0xFF7A828E.toInt()
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -55,15 +57,15 @@ object HudUiArt {
         canvas.save()
         path.reset(); path.addRoundRect(rf, radius, radius, Path.Direction.CW)
         canvas.clipPath(path)
-        fill.color = Color.argb(22, 0x9C, 0xB8, 0xFF)
+        fill.color = Color.argb(20, 0xF4, 0xD0, 0x6F)
         canvas.drawRect(l, t, r, t + (b - t) * 0.38f, fill)
         canvas.restore()
         stroke.strokeWidth = 4f; stroke.color = Color.argb(200, 0x05, 0x07, 0x0E)
         canvas.drawRoundRect(rf, radius, radius, stroke)
-        stroke.strokeWidth = 2.4f; stroke.color = rim
+        stroke.strokeWidth = 2.4f; stroke.color = SILVER   // v10.27 silver outline
         canvas.drawRoundRect(rf, radius, radius, stroke)
         rf2.set(l + 3.5f, t + 3.5f, r - 3.5f, b - 3.5f)
-        stroke.strokeWidth = 1.2f; stroke.color = a(rim, 80)
+        stroke.strokeWidth = 1.2f; stroke.color = a(SILVER, 90)
         canvas.drawRoundRect(rf2, max(2f, radius - 3f), max(2f, radius - 3f), stroke)
         if (r - l > 90f && b - t > 40f) {
             fill.color = GOLD_BRIGHT
@@ -79,7 +81,7 @@ object HudUiArt {
         rf.set(l - o, t - o, l + w + o, t + h + o)
         stroke.strokeWidth = 7f; stroke.color = Color.argb(215, 0x08, 0x0B, 0x14)
         canvas.drawRoundRect(rf, 11f, 11f, stroke)
-        stroke.strokeWidth = 2.6f; stroke.color = GOLD
+        stroke.strokeWidth = 2.6f; stroke.color = SILVER
         canvas.drawRoundRect(rf, 11f, 11f, stroke)
         rf2.set(l - 1.5f, t - 1.5f, l + w + 1.5f, t + h + 1.5f)
         stroke.strokeWidth = 1.2f; stroke.color = a(GOLD_DEEP, 220)
@@ -117,7 +119,7 @@ object HudUiArt {
         val h = b - t
         val rad = h / 2f
         rf.set(l, t, r, b)
-        fill.color = Color.rgb(0x10, 0x12, 0x1A)
+        fill.color = Color.BLACK
         canvas.drawRoundRect(rf, rad, rad, fill)
         val f = frac.coerceIn(0f, 1f)
         if (f > 0f) {
@@ -153,7 +155,7 @@ object HudUiArt {
             stroke.color = Color.argb((90 + 130 * pulse).toInt(), 0xFF, 0x3A, 0x3A)
             canvas.drawRoundRect(rf, rad, rad, stroke)
         }
-        stroke.strokeWidth = 2f; stroke.color = a(GOLD, 210)
+        stroke.strokeWidth = 2f; stroke.color = a(SILVER, 220)
         canvas.drawRoundRect(rf, rad, rad, stroke)
     }
 
@@ -161,18 +163,18 @@ object HudUiArt {
     fun drawPill(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
         val rad = (b - t) / 2f
         rf.set(l, t, r, b)
-        fill.color = Color.argb(215, 0x0C, 0x10, 0x1C)
+        fill.color = Color.argb(225, 0, 0, 0)
         canvas.drawRoundRect(rf, rad, rad, fill)
-        stroke.strokeWidth = 2f; stroke.color = GOLD
+        stroke.strokeWidth = 2f; stroke.color = SILVER
         canvas.drawRoundRect(rf, rad, rad, stroke)
     }
 
     // ------------------------------------------------------------ controls
     /** Translucent obsidian joystick base with etched arcane ring, gold rim and directional ticks. */
     fun drawJoystickBase(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        fill.color = Color.argb(120, 0x0C, 0x10, 0x1C)
+        fill.color = Color.argb(140, 0, 0, 0)
         canvas.drawCircle(cx, cy, r, fill)
-        stroke.strokeWidth = 3f; stroke.color = a(GOLD, 190)
+        stroke.strokeWidth = 3f; stroke.color = a(SILVER, 210)
         canvas.drawCircle(cx, cy, r, stroke)
         stroke.strokeWidth = 1.4f; stroke.color = a(GOLD_BRIGHT, 80)
         canvas.drawCircle(cx, cy, r * 0.66f, stroke)
@@ -189,13 +191,13 @@ object HudUiArt {
         val s = strength.coerceIn(0f, 1f)
         fill.color = Color.argb((40 + 50 * s).toInt(), 0xF4, 0xD0, 0x6F)
         canvas.drawCircle(cx, cy, r + 8f + 6f * s, fill)
-        fill.color = Color.argb(215, 0x1A, 0x20, 0x34)
+        fill.color = Color.argb(225, 0, 0, 0)
         canvas.drawCircle(cx, cy, r, fill)
         fill.color = mix(Color.rgb(0xC9, 0x9A, 0x49), Color.rgb(0xFF, 0xE6, 0x96), s).let { a(it, 200) }
         canvas.drawCircle(cx, cy, r * 0.72f, fill)
         fill.color = Color.argb(120, 255, 255, 255)
         canvas.drawCircle(cx - r * 0.26f, cy - r * 0.3f, r * 0.26f, fill)
-        stroke.strokeWidth = 2.6f; stroke.color = GOLD_BRIGHT
+        stroke.strokeWidth = 2.6f; stroke.color = SILVER
         canvas.drawCircle(cx, cy, r, stroke)
     }
 
@@ -210,7 +212,7 @@ object HudUiArt {
         fill.color = Color.argb(50, 0, 0, 0)
         canvas.drawRect(cx - r, cy + r * 0.55f, cx + r, cy + r, fill)
         canvas.restore()
-        stroke.strokeWidth = 2.4f; stroke.color = if (ready) rim else a(rim, 120)
+        stroke.strokeWidth = 2.4f; stroke.color = if (ready) SILVER else a(SILVER_DIM, 160)
         canvas.drawCircle(cx, cy, r - 1.2f, stroke)
     }
 
@@ -221,17 +223,17 @@ object HudUiArt {
         fill.color = Color.argb(90, 0, 0, 0)
         canvas.drawRoundRect(rf, rad, rad, fill)
         rf.set(l, t, r, b)
-        fill.color = base
+        fill.color = Color.BLACK   // v10.27 black HUD button
         canvas.drawRoundRect(rf, rad, rad, fill)
         canvas.save()
         path.reset(); path.addRoundRect(rf, rad, rad, Path.Direction.CW)
         canvas.clipPath(path)
-        fill.color = Color.argb(70, 255, 255, 255)
+        fill.color = Color.argb(36, 0xF4, 0xD0, 0x6F)
         canvas.drawRect(l, t, r, t + (b - t) * 0.45f, fill)
         fill.color = Color.argb(60, 0, 0, 0)
         canvas.drawRect(l, b - (b - t) * 0.18f, r, b, fill)
         canvas.restore()
-        stroke.strokeWidth = 2.6f; stroke.color = rim
+        stroke.strokeWidth = 2.6f; stroke.color = SILVER
         canvas.drawRoundRect(rf, rad, rad, stroke)
     }
 
@@ -241,7 +243,7 @@ object HudUiArt {
         rf.set(l - 8f, t - 8f, r + 8f, b + 8f)
         stroke.strokeWidth = 5f; stroke.color = Color.argb(210, 0x06, 0x05, 0x0C)
         canvas.drawRoundRect(rf, 14f, 14f, stroke)
-        stroke.strokeWidth = 2.6f; stroke.color = GOLD
+        stroke.strokeWidth = 2.6f; stroke.color = SILVER
         canvas.drawRoundRect(rf, 14f, 14f, stroke)
         rf2.set(l - 2f, t - 2f, r + 2f, b + 2f)
         stroke.strokeWidth = 1.2f; stroke.color = a(GOLD_BRIGHT, 110)
@@ -257,7 +259,7 @@ object HudUiArt {
     fun drawBannerRim(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
         val rad = (b - t) / 2f
         rf.set(l, t, r, b)
-        stroke.strokeWidth = 1.8f; stroke.color = a(GOLD, 200)
+        stroke.strokeWidth = 1.8f; stroke.color = a(SILVER, 220)
         canvas.drawRoundRect(rf, rad, rad, stroke)
         fill.color = GOLD_BRIGHT
         val my = (t + b) / 2f
@@ -274,7 +276,7 @@ object HudUiArt {
         fill.color = Color.argb(40, 255, 255, 255)
         canvas.drawRect(l, t, r, t + (b - t) * 0.45f, fill)
         canvas.restore()
-        stroke.strokeWidth = 2f; stroke.color = a(GOLD, 220)
+        stroke.strokeWidth = 2f; stroke.color = a(SILVER, 230)
         canvas.drawRoundRect(rf, rad, rad, stroke)
     }
 }
