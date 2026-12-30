@@ -19489,10 +19489,21 @@ class GameView(context: Context) : View(context) {
     }
     /** v10.29: crate price; the Rune Crate scales with the shop rune
      *  price (3 runes for ~2.2x one shop rune) so it never undercuts
-     *  the shop at high level. */
-    private fun cratePrice1029(row: Int): Int =
-        if (row == CrateRules.SPEC_RUNE) (randomRunePrice() * 11 / 5 / 5) * 5
-        else CrateRules.price(row)
+     *  the shop at high level. v10.30: the Potion Crate scales the same
+     *  way — its pool grows as draught tiers unlock (Lv1/8/18/30), so a
+     *  flat 250c was a bad deal early (~182c of shop value) and ~44%
+     *  under shop late (~446c). Price is now 90% of the average shop
+     *  value of the 5 draughts it can roll at your level, rounded to
+     *  5c: Lv1 165c, Lv8 220c, Lv18 300c, Lv30+ 400c. */
+    private fun cratePrice1029(row: Int): Int = when (row) {
+        CrateRules.SPEC_RUNE -> (randomRunePrice() * 11 / 5 / 5) * 5
+        CrateRules.SPEC_POTION -> {
+            val pool = PotionBarRules.OLD_IDS + PotionBarRules.allNew().filter { PotionBarRules.unlocked(it, level) }
+            val avg = pool.sumOf { PotionBarRules.price(it) }.toDouble() / pool.size
+            ((avg * 5 * 0.9 / 5).toInt()) * 5
+        }
+        else -> CrateRules.price(row)
+    }
 
     /** v10.29: open a specialty crate type (Rune/Scroll/Shard/Materials/
      *  Potion/Pet/Treasure). Bag room is checked before coins move. */

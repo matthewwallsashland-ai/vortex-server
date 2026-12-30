@@ -2810,3 +2810,14 @@ sell 150c / Unbound 400c, artifact forge
 Lantern Draught 250c, pets 400-1,350c, and
 trade-goods crafting pays 150/600c (was
 250/900).
+
+## v10.30 — Potion Crate price scales with level
+
+The Potion Crate was a flat 250c, but its pool
+grows as draught tiers unlock at Lv8/18/30:
+at Lv1 the 5 draughts average ~182c of shop
+value (a bad deal), at Lv30+ ~446c (about 44%
+under shop). It now scales like the Rune Crate:
+90% of the average shop value of the draughts
+it can roll at your level — Lv1 165c, Lv8 220c,
+Lv18 300c, Lv30+ 400c.
