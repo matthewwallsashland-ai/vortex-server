@@ -167,20 +167,22 @@ object RuneForgeRules {
     val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200)
     val DUST_PER_POINT = intArrayOf(1, 2, 4, 7, 12, 20)
     /** Rerolling one slot's ability, by tier. */
-    val REROLL_COST = intArrayOf(4, 8, 16, 35, 80, 150)
+    val REROLL_COST = intArrayOf(3, 6, 12, 24, 48, 90)   // v10.29 (was 4/8/16/35/80/150)
     /** Raising one slot by 1, in Rune Dust.
-     *  Up to +5: 3 x the new bonus x (tier + 1), as before.
-     *  v10.02: past +5 there is NO limit, but it gets really expensive —
-     *  100 x (tier + 1) dust to reach +6, doubling every step after:
-     *  Legendary +6 = 500, +7 = 1,000, +8 = 2,000, +9 = 4,000,
-     *  +10 = 8,000, +11 = 16,000, +12 = 32,000, +13 = 64,000,
-     *  +14 = 128,000, +15 = 256,000, +16 = 512,000, and so on.
-     *  Mythic is 6/5 of that (+6 = 600, +10 = 9,600, +15 = 307,200);
-     *  Common is 1/5 (+6 = 100, +10 = 1,600, +15 = 51,200). */
+     *  Up to +5: 2 x the new bonus x (tier + 1).
+     *  Past +5 there is still NO limit (v10.02), but v10.29 cuts the
+     *  price hard — it was 100 x (tier + 1) to reach +6, DOUBLING
+     *  every step (Legendary +10 = 8,000, +15 = 256,000 dust, when a
+     *  Legendary rune salvages for ~207 and a Mythic for ~860).
+     *  Now: 40 x (tier + 1) to reach +6, x1.5 every step after:
+     *  Legendary +6 = 200, +7 = 300, +8 = 450, +9 = 675,
+     *  +10 = 1,012, +11 = 1,518, +12 = 2,277, +15 = 7,683.
+     *  Mythic is 6/5 of that (+6 = 240, +10 = 1,215, +15 = 9,222);
+     *  Common is 1/5 (+6 = 40, +10 = 202, +15 = 1,537). */
     fun raiseCost(tier: Int, newBonus: Int): Long {
-        if (newBonus <= FORGE_MAX) return 3L * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
-        var cost = 100L * (tier.coerceIn(0, T_MYTHIC) + 1)
-        repeat(min(newBonus - FORGE_MAX - 1, 40)) { cost *= 2L }
+        if (newBonus <= FORGE_MAX) return 2L * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
+        var cost = 40L * (tier.coerceIn(0, T_MYTHIC) + 1)
+        repeat(min(newBonus - FORGE_MAX - 1, 60)) { cost = cost * 3L / 2L }
         return cost
     }
     /** v10.25: what forging +1 onto one slot of a real rune costs. The

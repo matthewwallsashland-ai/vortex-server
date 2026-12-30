@@ -14,7 +14,7 @@ object PotionBarRules {
     val TIER_CD = listOf(10f, 15f, 20f, 30f)
     val OLD_IDS = listOf("heal", "might", "swift", "stone")
     val OLD_NAMES = listOf("Lantern Healing Draught", "Draught of Hull Might", "Draught of Tide Swiftness", "Draught of Star-Iron Skin")
-    val OLD_PRICES = listOf(25, 30, 20, 30)
+    val OLD_PRICES = listOf(35, 45, 30, 45)   // v10.29, synced with GameView Potion enum
     /** The old potions count as the Normal tier for their cooldown. */
     const val OLD_CD = 15f
     const val OLD_PRICE_MULT_NOTE = ""
@@ -68,7 +68,10 @@ object PotionBarRules {
         val o = OLD_IDS.indexOf(id)
         if (o >= 0) return OLD_PRICES[o]
         val k = kindOf(id) ?: return 0
-        return k.basePrice * (tierOf(id) + 1)
+        // v10.29: tier mult 1 / 1.8 / 3 / 4.5 (was 1/2/3/4 — a Supreme
+        // draught at Lv30 cost barely more than a Lesser at Lv1).
+        val mult = listOf(1f, 1.8f, 3f, 4.5f)[tierOf(id).coerceIn(0, 3)]
+        return ((k.basePrice * mult + 2) / 5).toInt() * 5
     }
     fun color(id: String): Int {
         val o = OLD_IDS.indexOf(id)
@@ -139,8 +142,9 @@ object PotionBarRules {
     fun encodeBar(a: Array<String>) = a.joinToString(",")
 
     // ---- reset points price and death penalty ----
-    /** Reset price in coins: 25 x hero level. */
-    fun resetPrice(level: Int) = 25 * level.coerceAtLeast(1)
+    /** Reset price in coins: 25 x level + level^2 / 2 (v10.29; was a
+     *  flat 25/level, so Lv100 reset for 2,500c). Lv10 300, Lv50 2,500. */
+    fun resetPrice(level: Int): Int { val l = level.coerceAtLeast(1); return 25 * l + l * l / 2 }
     /** Coins dropped on death: 10% of carried coins. */
     fun deathDrop(coins: Int) = coins.coerceAtLeast(0) / 10
     /** Respawn wait: 5 s, +0.1 s per level after 1, at most 8 s. */

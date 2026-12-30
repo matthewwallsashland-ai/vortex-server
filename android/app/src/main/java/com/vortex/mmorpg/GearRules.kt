@@ -50,18 +50,20 @@ object GearRules {
     fun slots(rarity: Int): Int = RARITY_SLOTS[rarity.coerceIn(0, RARITY_SLOTS.lastIndex)]
 
     /** Blacksmith price to raise an item from (toLevel - 1) to toLevel.
-     *  base = 15 + price / 25, rounded to 5; cost = base x n(n+1)/2.
-     *  A Dagger: 15, 45, 90 ... 825 for +10 (3,300 in all).
-     *  Plate (750c): 45, 135 ... 2,475 for +10 (9,900 in all). */
-    /** v10.20: Blacksmith prices scale with rarity too — raising a God piece
-     *  costs 20x raising a Common one (Mythic 5x, Super Rare 8x, Mega 12x). */
-    val RARITY_PRICE_MULT = floatArrayOf(1f, 1f, 1.5f, 2f, 3f, 5f, 8f, 12f, 20f)
+     *  v10.29 rebalance: base = 12 + price / 40, rounded to 5;
+     *  cost = base x n x rarity mult. Was base x n(n+1)/2 with a
+     *  rarity mult to x20, so +10 on a God plate totalled ~242,000c
+     *  while +10 on a Common dagger totalled 3,300c. Now +0..+10
+     *  totals base x 55 x mult: Common spellblade (330c) 1,100c,
+     *  God spellblade 6,600c, Common plate (750c) 1,650c,
+     *  God plate 9,900c. */
+    val RARITY_PRICE_MULT = floatArrayOf(1f, 1f, 1.25f, 1.5f, 2f, 2.75f, 3.5f, 4.5f, 6f)
 
     fun upgradeCost(price: Int, toLevel: Int, rarity: Int = 0): Int {
         val n = toLevel.coerceIn(1, HARD_MAX).toLong()
-        val base = ((15 + max(0, price) / 25 + 2) / 5) * 5
+        val base = ((12 + max(0, price) / 40 + 2) / 5) * 5
         val mult = RARITY_PRICE_MULT[rarity.coerceIn(0, RARITY_PRICE_MULT.lastIndex)]
-        return Math.round(base * n * (n + 1) / 2 * mult).coerceAtMost(Int.MAX_VALUE)
+        return Math.round(base * n * mult).coerceAtMost(Int.MAX_VALUE)
     }
 
     /** Total coins from +0 to +lv. */

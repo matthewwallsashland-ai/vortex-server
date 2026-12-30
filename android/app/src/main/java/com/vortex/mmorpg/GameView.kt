@@ -46,8 +46,8 @@ enum class WeaponKind {
  *  average, rounded down (1d4=2, 1d6=3, 1d8=4, 1d10=5, 1d12=6,
  *  2d6=7; brutal +1). Cooldown grows with the die; reload adds
  *  0.25s. Ranged weapons fire a bolt out to their book range
- *  (short range × 14 units per foot, capped at 750). Prices
- *  are the book's, in coins. */
+ *  (short range × 14 units per foot, capped at 750). Prices were the book's;
+ *  v10.29 repriced them to sit beside armor/enchantments (was 1-60c). */
 enum class Weapon(
     val label: String,
     val desc: String,
@@ -66,40 +66,40 @@ enum class Weapon(
     val kind: WeaponKind
 ) {
     // One weapon for each way of fighting.
-    DAGGER("Shardfang Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.27f, 2, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
-    MACE("Hull Mace", "1d6", 3, 115f, 60f, 0.35f, 5, false, kind = WeaponKind.BLUNT),
-    SPEAR("Rimward Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 5, false, kind = WeaponKind.POLEARM),
-    BATTLEAXE("Redhold Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 15, false, kind = WeaponKind.AXE),
-    LONGSWORD("Shardblade", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 15, false, kind = WeaponKind.BLADE),
-    WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.27f, 10, false, finesse = true, kind = WeaponKind.WHIP),
+    DAGGER("Shardfang Dagger", "1d4 · finesse, light, parrying (+1 AC)", 2, 90f, 60f, 0.27f, 25, false, finesse = true, parrying = true, kind = WeaponKind.DAGGER),
+    MACE("Hull Mace", "1d6", 3, 115f, 60f, 0.35f, 45, false, kind = WeaponKind.BLUNT),
+    SPEAR("Rimward Spear", "1d6 · long reach", 3, 165f, 25f, 0.35f, 45, false, kind = WeaponKind.POLEARM),
+    BATTLEAXE("Redhold Battleaxe", "1d8 · chop, knockback", 4, 120f, 60f, 0.45f, 90, false, kind = WeaponKind.AXE),
+    LONGSWORD("Shardblade", "1d8 · wide arc", 4, 120f, 120f, 0.45f, 90, false, kind = WeaponKind.BLADE),
+    WHIP("Thorn Whip", "1d4 · finesse, reach", 2, 180f, 20f, 0.27f, 60, false, finesse = true, kind = WeaponKind.WHIP),
     // Ranged.
-    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.28f, 1, true, kind = WeaponKind.SLING),   // v10.24 rebalance
-    CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.29f, 5, true, finesse = true, kind = WeaponKind.RING),   // v10.24 rebalance
-    BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.28f, 10, true, kind = WeaponKind.BLOWGUN),   // v10.24 rebalance
-    FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.45f, 15, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
-    SHORTBOW("Gallowglass Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.42f, 25, true, kind = WeaponKind.BOW),   // v10.24 rebalance
-    LIGHT_CROSSBOW("Hull Crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 25, true, kind = WeaponKind.CROSSBOW),
+    SLING("Sere Sling", "1d4 · range (30/120)", 2, 420f, 0f, 0.28f, 15, true, kind = WeaponKind.SLING),   // v10.24 rebalance
+    CHAKRAM("Glass Chakram", "1d4 · finesse, ranged (30/90)", 2, 420f, 0f, 0.29f, 45, true, finesse = true, kind = WeaponKind.RING),   // v10.24 rebalance
+    BLOWGUN("Mire Blowgun", "2 damage · ranged", 2, 350f, 0f, 0.28f, 60, true, kind = WeaponKind.BLOWGUN),   // v10.24 rebalance
+    FOCUS_STAFF("Shard Staff", "1d6 · channel", 3, 750f, 0f, 0.45f, 90, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    SHORTBOW("Gallowglass Shortbow", "1d6 · range (80/320)", 3, 750f, 0f, 0.42f, 140, true, kind = WeaponKind.BOW),   // v10.24 rebalance
+    LIGHT_CROSSBOW("Hull Crossbow", "1d8 · range (80/320)", 4, 750f, 0f, 0.55f, 140, true, kind = WeaponKind.CROSSBOW),
     // Off-hand.
     // The Vortex Shield: not a book weapon, kept from v2.2.
-    // Priced 10 coins, the same as the book's shield.
-    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.38f, 10, false, kind = WeaponKind.SHIELD),   // v10.24 rebalance
+    // v10.29: priced with the other weapons (was 10c).
+    SHIELD("Hull Shield", "Shield bash · hold ATTACK to block", 2, 110f, 150f, 0.38f, 60, false, kind = WeaponKind.SHIELD),   // v10.24 rebalance
     // v8.28: 16 appended weapons (9 melee, 2 ranged, 5 magic — strictly append-only for 100% save compatibility).
-    GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.70f, 40, false, heavy = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
-    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.40f, 35, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
-    TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.40f, 25, false, finesse = true, double = true, kind = WeaponKind.DAGGER),   // v10.24 rebalance
-    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.40f, 25, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
-    WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.60f, 30, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
-    GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.68f, 35, false, heavy = true, kind = WeaponKind.AXE),   // v10.24 rebalance
-    HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.62f, 30, false, heavy = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
-    SCYTHE("Grave Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.50f, 35, false, finesse = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
-    FLAIL("Covenant Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.50f, 25, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
-    LONGBOW("Gallowglass Longbow", "1d10 · long range (150/600)", 5, 840f, 0f, 0.52f, 50, true, kind = WeaponKind.BOW),
-    HEAVY_CROSSBOW("Siege Crossbow", "1d12 · heavy, piercing bolts", 6, 820f, 0f, 0.68f, 55, true, heavy = true, kind = WeaponKind.CROSSBOW),
-    ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.42f, 45, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
-    FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.52f, 55, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
-    FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.42f, 50, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
-    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.32f, 55, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
-    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.48f, 60, false, finesse = true, channel = true, kind = WeaponKind.BLADE);   // v10.24 rebalance
+    GREATSWORD("Shard Greatblade", "2d6 · heavy, wide 2H cleave", 7, 145f, 150f, 0.70f, 220, false, heavy = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    KATANA("Glass Katana", "1d8 · finesse, fast keen blade", 4, 120f, 115f, 0.40f, 190, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    TWIN_DAGGERS("Twin Shardfangs", "1d4 + 1 · finesse, double-strike", 3, 90f, 75f, 0.40f, 140, false, finesse = true, double = true, kind = WeaponKind.DAGGER),   // v10.24 rebalance
+    RAPIER("Glass Rapier", "1d8 · finesse, long precision thrust", 4, 150f, 35f, 0.40f, 140, false, finesse = true, kind = WeaponKind.BLADE),   // v10.24 rebalance
+    WARHAMMER("Broken Teeth Warhammer", "1d10 · heavy, armor-crushing blunt", 6, 125f, 80f, 0.60f, 165, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
+    GREATAXE("Scar Greataxe", "1d12 · heavy, brutal cleave", 7, 140f, 130f, 0.68f, 190, false, heavy = true, kind = WeaponKind.AXE),   // v10.24 rebalance
+    HALBERD("Rimward Halberd", "1d10 · heavy, long-reach polearm", 6, 175f, 75f, 0.62f, 165, false, heavy = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
+    SCYTHE("Grave Scythe", "1d8 · finesse, wide sweeping polearm", 5, 165f, 155f, 0.50f, 190, false, finesse = true, kind = WeaponKind.POLEARM),   // v10.24 rebalance
+    FLAIL("Covenant Flail", "1d8 · heavy, sweeping chain blunt", 5, 140f, 100f, 0.50f, 140, false, heavy = true, kind = WeaponKind.BLUNT),   // v10.24 rebalance
+    LONGBOW("Gallowglass Longbow", "1d10 · long range (150/600)", 5, 840f, 0f, 0.52f, 275, true, kind = WeaponKind.BOW),
+    HEAVY_CROSSBOW("Siege Crossbow", "1d12 · heavy, piercing bolts", 6, 820f, 0f, 0.68f, 300, true, heavy = true, kind = WeaponKind.CROSSBOW),
+    ARCANE_STAFF("Void Staff", "1d8 · channel, fast arcane bolts", 4, 780f, 0f, 0.42f, 250, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    FIRE_ROD("Ember Rod", "1d10 · channel, blazing firebolts", 5, 760f, 0f, 0.52f, 300, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    FROST_SCEPTER("Rime Scepter", "1d8 · channel, chilling frost bolts", 4, 760f, 0f, 0.42f, 275, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    STORM_WAND("Storm Shard Wand", "1d6 · channel, rapid lightning bolts", 3, 720f, 0f, 0.32f, 300, true, channel = true, kind = WeaponKind.STAFF),   // v10.24 rebalance
+    SPELLBLADE("Affinity Spellblade", "1d8 · finesse, channel, arcane glowing blade", 5, 130f, 125f, 0.48f, 330, false, finesse = true, channel = true, kind = WeaponKind.BLADE);   // v10.24 rebalance
 
     /** v7.90: basic attacks reach 40% further (melee reach and ranged / thrown range). */
     /** v8.39: the v7.90 +40% reach boost is removed, so Range upgrades and Range affixes are what extend reach. */
@@ -135,39 +135,39 @@ enum class Armor(
 ) {
     NO_ARMOR("No armor", "Unarmored: 8 + Dex + Con", 0, 0, 0, 0, isNone = true),
     // Light armor (full Dexterity bonus).
-    LEATHER("Scar Leather", "Chest · AC 9 + Dex · light · full set 12 + Dex (with the 5-piece bonus)", 10, 11, 99, 0),
-    STUDDED_LEATHER("Shard-Studded Leather", "Chest · AC 10 + Dex · light · full set 13 + Dex (with the 5-piece bonus)", 45, 12, 99, 0),
-    HARDENED_LEATHERS("Hull Leathers", "Chest · AC 11 + Dex · light · full set 14 + Dex (with the 5-piece bonus)", 60, 13, 99, 0),
+    LEATHER("Scar Leather", "Chest · AC 9 + Dex · light · full set 12 + Dex (with the 5-piece bonus)", 35, 11, 99, 0),
+    STUDDED_LEATHER("Shard-Studded Leather", "Chest · AC 10 + Dex · light · full set 13 + Dex (with the 5-piece bonus)", 90, 12, 99, 0),
+    HARDENED_LEATHERS("Hull Leathers", "Chest · AC 11 + Dex · light · full set 14 + Dex (with the 5-piece bonus)", 130, 13, 99, 0),
     // Medium armor (70% of the Dexterity modifier to AC).
-    HIDE("Wyrm Hide", "Chest · AC 10 + 70% Dex · medium · full set 13 + 70% Dex (with the 5-piece bonus)", 10, 12, 2, 0),
-    CHAIN_SHIRT("Redhold Chain Shirt", "Chest · AC 11 + 70% Dex · medium · full set 14 + 70% Dex (with the 5-piece bonus)", 50, 13, 2, 0),
-    SCALE_MAIL("Wyrm Scale Mail", "Chest · AC 12 + 70% Dex · medium · full set 15 + 70% Dex (with the 5-piece bonus)", 120, 14, 2, 0),
+    HIDE("Wyrm Hide", "Chest · AC 10 + 70% Dex · medium · full set 13 + 70% Dex (with the 5-piece bonus)", 45, 12, 2, 0),
+    CHAIN_SHIRT("Redhold Chain Shirt", "Chest · AC 11 + 70% Dex · medium · full set 14 + 70% Dex (with the 5-piece bonus)", 110, 13, 2, 0),
+    SCALE_MAIL("Wyrm Scale Mail", "Chest · AC 12 + 70% Dex · medium · full set 15 + 70% Dex (with the 5-piece bonus)", 220, 14, 2, 0),
     // Heavy armor (40% of the Dexterity modifier to AC, Strength required).
-    CHAIN_MAIL("Hull Chain Mail", "Chest · AC 14 + 40% Dex · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 75, 16, 0, 0, strReq = 3),
-    SPLINT("Broken Teeth Splint", "Chest · AC 15 + 40% Dex · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 500, 17, 0, 0, strReq = 5),
+    CHAIN_MAIL("Hull Chain Mail", "Chest · AC 14 + 40% Dex · heavy, needs STR 3 · full set 17 (with the 5-piece bonus)", 180, 16, 0, 0, strReq = 3),
+    SPLINT("Broken Teeth Splint", "Chest · AC 15 + 40% Dex · heavy, needs STR 6 · full set 18 (with the 5-piece bonus)", 650, 17, 0, 0, strReq = 5),
     PLATE("Redhold Plate", "Chest · AC 16 + 40% Dex · heavy, needs STR 6 · full set 19 (with the 5-piece bonus)", 750, 18, 0, 0, strReq = 5),
     NO_SHIELD("No shield", "No shield in your off hand", 0, 0, 0, 0, isShield = true, isNone = true),
     // Shields.
-    BUCKLER("Glass Buckler", "+1 AC", 15, 0, 0, 1, isShield = true),
-    SHIELD_ARMOR("Hull Shield", "+2 AC", 10, 0, 0, 2, isShield = true),
-    TOWER_SHIELD("Rimward Tower Shield", "+3 AC · needs STR 7", 80, 0, 0, 3, strReq = 3, isShield = true),
+    BUCKLER("Glass Buckler", "+1 AC", 45, 0, 0, 1, isShield = true),
+    SHIELD_ARMOR("Hull Shield", "+2 AC", 75, 0, 0, 2, isShield = true),
+    TOWER_SHIELD("Rimward Tower Shield", "+3 AC · needs STR 7", 180, 0, 0, 3, strReq = 3, isShield = true),
     // v7.56: new armor slots, appended so old ordinals and saves never change.
     // baseAc is the piece's AC (helm and legs +1). Sets: light = Leather,
     // medium = Chain, heavy = Plate. Numbers: ArmorRules.
-    LEATHER_CAP("Scar Leather Cap", "Helm · light · +1 AC · 4% glancing blows", 8, 1, 99, 0, slot = ArmorSlot.HELM),
-    CHAIN_COIF("Redhold Chain Coif", "Helm · medium · +1 AC · 6% glancing blows", 30, 1, 2, 0, slot = ArmorSlot.HELM),
+    LEATHER_CAP("Scar Leather Cap", "Helm · light · +1 AC · 4% glancing blows", 30, 1, 99, 0, slot = ArmorSlot.HELM),
+    CHAIN_COIF("Redhold Chain Coif", "Helm · medium · +1 AC · 6% glancing blows", 70, 1, 2, 0, slot = ArmorSlot.HELM),
     GREAT_HELM("Hull Great Helm", "Helm · heavy · +1 AC · 8% glancing blows · needs STR 4", 150, 1, 0, 0, strReq = 3, slot = ArmorSlot.HELM),
-    LEATHER_GLOVES("Scar Gloves", "Gloves · light · 4% faster attacks", 5, 0, 99, 0, slot = ArmorSlot.GLOVES),
-    CHAIN_GAUNTLETS("Redhold Gauntlets", "Gloves · medium · 3% faster attacks", 25, 0, 2, 0, slot = ArmorSlot.GLOVES),
-    PLATE_GAUNTLETS("Hull Plate Gauntlets", "Gloves · heavy · 2% faster attacks · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.GLOVES),
-    LEATHER_LEGGINGS("Scar Leggings", "Legs · light · +1 AC · +2 max HP", 10, 1, 99, 0, slot = ArmorSlot.LEGS),
-    CHAIN_LEGGINGS("Redhold Leggings", "Legs · medium · +1 AC · +3 max HP", 40, 1, 2, 0, slot = ArmorSlot.LEGS),
+    LEATHER_GLOVES("Scar Gloves", "Gloves · light · 4% faster attacks", 25, 0, 99, 0, slot = ArmorSlot.GLOVES),
+    CHAIN_GAUNTLETS("Redhold Gauntlets", "Gloves · medium · 3% faster attacks", 70, 0, 2, 0, slot = ArmorSlot.GLOVES),
+    PLATE_GAUNTLETS("Hull Plate Gauntlets", "Gloves · heavy · 2% faster attacks · needs STR 4", 180, 0, 0, 0, strReq = 3, slot = ArmorSlot.GLOVES),
+    LEATHER_LEGGINGS("Scar Leggings", "Legs · light · +1 AC · +2 max HP", 35, 1, 99, 0, slot = ArmorSlot.LEGS),
+    CHAIN_LEGGINGS("Redhold Leggings", "Legs · medium · +1 AC · +3 max HP", 90, 1, 2, 0, slot = ArmorSlot.LEGS),
     PLATE_GREAVES("Hull Greaves", "Legs · heavy · +1 AC · +4 max HP · needs STR 6", 250, 1, 0, 0, strReq = 5, slot = ArmorSlot.LEGS),
-    LEATHER_BOOTS("Scar Boots", "Boots · light · +3% move speed", 6, 0, 99, 0, slot = ArmorSlot.BOOTS),
-    CHAIN_BOOTS("Redhold Boots", "Boots · medium · +1.5% move speed", 25, 0, 2, 0, slot = ArmorSlot.BOOTS),
-    PLATE_SABATONS("Hull Sabatons", "Boots · heavy · +1% move speed · needs STR 4", 120, 0, 0, 0, strReq = 3, slot = ArmorSlot.BOOTS),
-    TRAVELERS_CLOAK("Rimward Cloak", "Cloak · light · +2 max Magic", 10, 0, 99, 0, slot = ArmorSlot.CLOAK),
-    WARDED_CLOAK("Lantern Cloak", "Cloak · medium · +3 max Magic", 40, 0, 2, 0, slot = ArmorSlot.CLOAK),
+    LEATHER_BOOTS("Scar Boots", "Boots · light · +3% move speed", 25, 0, 99, 0, slot = ArmorSlot.BOOTS),
+    CHAIN_BOOTS("Redhold Boots", "Boots · medium · +1.5% move speed", 65, 0, 2, 0, slot = ArmorSlot.BOOTS),
+    PLATE_SABATONS("Hull Sabatons", "Boots · heavy · +1% move speed · needs STR 4", 180, 0, 0, 0, strReq = 3, slot = ArmorSlot.BOOTS),
+    TRAVELERS_CLOAK("Rimward Cloak", "Cloak · light · +2 max Magic", 35, 0, 99, 0, slot = ArmorSlot.CLOAK),
+    WARDED_CLOAK("Lantern Cloak", "Cloak · medium · +3 max Magic", 90, 0, 2, 0, slot = ArmorSlot.CLOAK),
     HEAVY_MANTLE("Hull Mantle", "Cloak · heavy · +4 max Magic · needs STR 4", 150, 0, 0, 0, strReq = 3, slot = ArmorSlot.CLOAK),
     // v7.61 spell focus, appended (saves and online ordinals keep working). Takes the shield's place.
     WAND("Shard Wand", "Focus · off hand · spell power · +5% Magic regen", 60, 0, 0, 0, isShield = true, focus = true),
@@ -275,10 +275,10 @@ private val REMOVED_ARMOR_PRICES = mapOf(
 enum class Potion(
     val id: String, val label: String, val desc: String, val price: Int
 ) {
-    HEAL("heal", "Lantern Healing Draught", "Restores half your max HP.", 25),
-    MIGHT("might", "Draught of Hull Might", "More damage on every hit for 30 seconds: +2, and +1 for every 4 levels.", 30),
-    SWIFT("swift", "Draught of Tide Swiftness", "+18% speed for 20 seconds.", 20),
-    STONE("stone", "Draught of Star-Iron Skin", "Bites and blasts deal half damage for 20 seconds.", 30)
+    HEAL("heal", "Lantern Healing Draught", "Restores half your max HP.", 35),
+    MIGHT("might", "Draught of Hull Might", "More damage on every hit for 30 seconds: +2, and +1 for every 4 levels.", 45),
+    SWIFT("swift", "Draught of Tide Swiftness", "+18% speed for 20 seconds.", 30),
+    STONE("stone", "Draught of Star-Iron Skin", "Bites and blasts deal half damage for 20 seconds.", 45)
 }
 
 /** v7.28 — Runes. A rune is a disc that monsters drop.
@@ -19487,7 +19487,98 @@ class GameView(context: Context) : View(context) {
         saveGear()
         return g
     }
+    /** v10.29: crate price; the Rune Crate scales with the shop rune
+     *  price (3 runes for ~2.2x one shop rune) so it never undercuts
+     *  the shop at high level. */
+    private fun cratePrice1029(row: Int): Int =
+        if (row == CrateRules.SPEC_RUNE) (randomRunePrice() * 11 / 5 / 5) * 5
+        else CrateRules.price(row)
+
+    /** v10.29: open a specialty crate type (Rune/Scroll/Shard/Materials/
+     *  Potion/Pet/Treasure). Bag room is checked before coins move. */
+    private fun crateOpenSpecial1029(row: Int) {
+        val price = corruptPrice992(cratePrice1029(row))
+        val name = CrateRules.name(row)
+        fun fail(msg: String) { crateNote849 = msg; sound.play("error") }
+        when (row) {
+            CrateRules.SPEC_RUNE -> if (runes.size + 3 > RuneRules.BAG_MAX) return fail("Rune bag needs room for 3 (" + runes.size + "/" + RuneRules.BAG_MAX + ").")
+            CrateRules.SPEC_SCROLL -> if (enchScrolls.size + 3 > EnchantRules.SCROLL_BAG_MAX) return fail("Scroll bag needs room for 3 (" + enchScrolls.size + "/" + EnchantRules.SCROLL_BAG_MAX + ").")
+            CrateRules.SPEC_POTION -> if (totalPotions() + 5 > potionCapacity()) return fail("Potion bag needs room for 5 (" + totalPotions() + "/" + potionCapacity() + ").")
+            CrateRules.SPEC_PET -> if (Pets988.PETS.all { it.id in petsOwned988 }) return fail("You own every pet — the Pet Crate stays shut.")
+        }
+        if (coins < price) return fail("Not enough coins for a " + name + " (" + price + "c).")
+        coins -= price
+        crateNote849 = ""
+        var got = ""
+        when (row) {
+            CrateRules.SPEC_RUNE -> {
+                val names = ArrayList<String>()
+                repeat(3) {
+                    val rune = RuneRules.roll(RuneRules.rollKind(), level, nextRuneId(), heroClass?.name)
+                    if (rune != null) { runes.add(rune); names.add(rune.name + " (" + rune.tier.label + ")") }
+                }
+                got = names.joinToString(", ")
+            }
+            CrateRules.SPEC_SCROLL -> {
+                val names = ArrayList<String>()
+                repeat(3) {
+                    val roll = Random.nextInt(100)
+                    val rank = when { roll < 70 -> 1; roll < 90 -> 2; roll < 98 -> 3; else -> 4 }
+                    val d = EnchantRules.ALL[Random.nextInt(EnchantRules.ALL.size)]
+                    enchScrolls.add(EnchantRules.encode(d.id, rank))
+                    names.add(d.label + " " + EnchantRules.roman(rank))
+                }
+                prefs.edit().putString("enchant_scrolls", enchScrolls.joinToString(",")).apply()
+                got = names.joinToString(", ")
+            }
+            CrateRules.SPEC_SHARD -> {
+                val names = ArrayList<String>()
+                repeat(2) {
+                    val aff = Shards925.roll()
+                    shardCounts925[aff.name] = shardCount925(aff.name) + 1
+                    names.add(aff.name)
+                }
+                got = names.joinToString(" + ") + " shards"
+                corruptGather992(2, false)
+            }
+            CrateRules.SPEC_MATERIALS -> {
+                shardDust976 += 30; essence976 += 5
+                runeDust = min(RuneForgeRules.DUST_MAX, runeDust + 30)
+                got = "30 Shard Dust, 5 Essence, 30 Rune Dust"
+            }
+            CrateRules.SPEC_POTION -> {
+                val pool = PotionBarRules.OLD_IDS + PotionBarRules.allNew().filter { PotionBarRules.unlocked(it, level) }
+                val names = ArrayList<String>()
+                repeat(5) {
+                    val id = pool[Random.nextInt(pool.size)]
+                    pbAdd(id, 1); names.add(PotionAlchemyRules.label(id))
+                }
+                pbSave(); savePotions()
+                got = names.joinToString(", ")
+            }
+            CrateRules.SPEC_PET -> {
+                val unowned = Pets988.PETS.filter { it.id !in petsOwned988 }
+                val def = unowned[Random.nextInt(unowned.size)]
+                got = def.name + " (" + def.rarityName + ")"
+                petGrant988(def, "the Pet Crate")
+            }
+            CrateRules.SPEC_TREASURE -> {
+                val coinGot = 600 + Random.nextInt(701)
+                coins += coinGot
+                val aff = Shards925.roll()
+                shardCounts925[aff.name] = shardCount925(aff.name) + 1
+                got = coinGot.toString() + " coins + a " + aff.name + " shard"
+                corruptGather992(1, false)
+            }
+        }
+        crateNote849 = name + ": " + got
+        addChat("🎁 " + name + " opened: " + got + ".", CrateRules.color(row))
+        sound.play("levelup", 0.8f)
+        saveGear()
+    }
+
     private fun crateTap849(grade: Int, armor: Boolean) {
+        if (CrateRules.isSpecialty(grade)) { crateOpenSpecial1029(grade); return }   // v10.29
         val g = crateOpen849(grade, armor) ?: return
         openCard("CR:" + g.id + ":" + grade + ":" + (if (armor) 1 else 0), 1)
     }
@@ -19542,7 +19633,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawCrateTab849(canvas: Canvas, armor: Boolean) {
-        for (i in 0 until CrateRules.GRADES) {
+        for (i in 0 until CrateRules.ROWS) {   // v10.29: gear grades + specialty types
             val r = crateRowRect849(i)
             if (r.bottom < armoryListTop() || r.top > armoryListBottom()) continue
             drawCrateCard849(canvas, r, i, armor)
@@ -19555,8 +19646,9 @@ class GameView(context: Context) : View(context) {
 
     private fun drawCrateCard849(canvas: Canvas, r: RectF, grade: Int, armor: Boolean) {
         val col = CrateRules.color(grade)
-        val price = corruptPrice992(CrateRules.price(grade))
-        val can = coins >= price && !giBagFull(!armor)
+        val spec = CrateRules.isSpecialty(grade)   // v10.29
+        val price = corruptPrice992(cratePrice1029(grade))
+        val can = coins >= price && (spec || !giBagFull(!armor))
         MenuUiArt.drawRowCard(canvas, r, 20f, if (can) col else MenuUiArt.SLATE_RIM_DIM, grade >= CrateRules.GILDED && can)
         // grade-tinted inner glow behind the chest
         val sv = paint.style
@@ -19567,11 +19659,11 @@ class GameView(context: Context) : View(context) {
         val tx = r.left + 150f
         hintPaint.textAlign = Paint.Align.LEFT
         hintPaint.textSize = 30f; hintPaint.color = if (can) col else Color.argb(150, 200, 200, 210)
-        canvas.drawText((if (armor) "Armor " else "Weapon ") + CrateRules.name(grade), tx, r.top + 42f, hintPaint)
+        canvas.drawText((if (spec) "" else if (armor) "Armor " else "Weapon ") + CrateRules.name(grade), tx, r.top + 42f, hintPaint)
         hintPaint.textSize = 19f; hintPaint.color = Color.argb(225, 225, 225, 235)
-        canvas.drawText(CrateRules.oddsSummary(grade, armor), tx, r.top + 72f, hintPaint)
+        canvas.drawText(if (spec) CrateRules.SPEC_CONTENTS[grade - CrateRules.GRADES] else CrateRules.oddsSummary(grade, armor), tx, r.top + 72f, hintPaint)
         hintPaint.textSize = 17f; hintPaint.color = Color.argb(170, 200, 200, 210)
-        canvas.drawText(if (armor) "Random armor piece" + " · set pieces only on body armor" else "Random weapon from the whole Armory", tx, r.top + 98f, hintPaint)
+        canvas.drawText(if (spec) CrateRules.SPEC_DESC[grade - CrateRules.GRADES] else if (armor) "Random armor piece" + " · set pieces only on body armor" else "Random weapon from the whole Armory", tx, r.top + 98f, hintPaint)
         // price pill
         val pw = 170f; val ph = 58f
         val pill = RectF(r.right - pw - 18f, r.centerY() - ph / 2f, r.right - 18f, r.centerY() + ph / 2f)
@@ -19584,7 +19676,7 @@ class GameView(context: Context) : View(context) {
         paint.style = sv
         hintPaint.textAlign = Paint.Align.CENTER; hintPaint.textSize = 24f
         hintPaint.color = if (can) MenuUiArt.GOLD_TEXT else Color.argb(140, 0xF4, 0xD0, 0x6F)
-        val lab = if (giBagFull(!armor)) "BAG FULL" else if (coins < price) price.toString() + "c · NEED" else price.toString() + "c · OPEN"
+        val lab = if (!spec && giBagFull(!armor)) "BAG FULL" else if (coins < price) price.toString() + "c · NEED" else price.toString() + "c · OPEN"
         hintPaint.textSize = if (hintPaint.measureText(lab) > pw - 16f) 19f else 24f
         canvas.drawText(lab, pill.centerX(), pill.centerY() + 8f, hintPaint)
         hintPaint.textAlign = Paint.Align.LEFT
@@ -33214,7 +33306,7 @@ class GameView(context: Context) : View(context) {
     /** v9.39: sell one raw shard (100c, Unbound 250c) — shards you do not want are not dead weight. */
     private fun sellShard925(aff: Shards925.Affinity) {
         if (shardCount925(aff.name) <= 0) { sound.play("error", 0.6f); return }
-        val price = if (aff.name == "Unbound") 250 else 100
+        val price = if (aff.name == "Unbound") 400 else 150   // v10.29
         shardCounts925[aff.name] = shardCount925(aff.name) - 1
         coins += price
         addChat("Sold a " + aff.name + " shard for " + price + " coins.", aff.color)
@@ -33344,9 +33436,12 @@ class GameView(context: Context) : View(context) {
                 if (inf != null) btns.add(MBtn("STRIP INFUSION (" + Shards925.STRIP_COST + "c)", RUNE_RED,
                     armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(false) })
             }
-            3 -> if (w != null) btns.add(MBtn("TRAIN MASTERY (100c, +10 XP)", col, enabled = coins >= 100) {
-                coins -= 100; gainMastery917(w.kind, 10); saveGear()
-            })
+            3 -> if (w != null) {
+                val trainCost = 50 + masteryLv917(w.kind) * 25   // v10.29: was flat 100c at every mastery level
+                btns.add(MBtn("TRAIN MASTERY (" + trainCost + "c, +10 XP)", col, enabled = coins >= trainCost) {
+                    coins -= trainCost; gainMastery917(w.kind, 10); saveGear()
+                })
+            }
             4 -> {
                 btns.add(MBtn("SOCKET A SHARD", col, enabled = w != null && shardCounts925.values.sum() > 0) { socketShard1022() })
                 if (socketGems1022(w).isNotEmpty()) btns.add(MBtn("UNSOCKET LAST GEM", RUNE_GOLD) { unsocketShard1022() })
@@ -33387,7 +33482,7 @@ class GameView(context: Context) : View(context) {
             armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(false) })
         if (aInf != null) btns.add(MBtn("STRIP ARMOR (" + Shards925.STRIP_COST + "c)", RUNE_RED,
             armLabel = "STRIP? SHARD DESTROYED", enabled = coins >= Shards925.STRIP_COST) { stripInfusion925(true) })
-        val sellPrice939 = if (aff.name == "Unbound") 250 else 100   // v9.39
+        val sellPrice939 = if (aff.name == "Unbound") 400 else 150   // v10.29 (was 250/100)
         btns.add(MBtn("SELL 1 SHARD (" + sellPrice939 + "c)", RUNE_GOLD,
             armLabel = "SELL 1 " + aff.name.uppercase() + " SHARD?", enabled = count > 0) { sellShard925(aff) })
         btns.add(MBtn("DESTROY 1 SHARD (-1 CORRUPTION)", Color.rgb(0xFF, 0xE8, 0x9A),
@@ -37497,8 +37592,9 @@ class GameView(context: Context) : View(context) {
     private var shopRuneScrollY = 0f
     private var shopRuneMsg = ""
     private var shopRuneColor = Color.WHITE
-    /** Price in coins: 100 + 20 x hero level. */
-    private fun randomRunePrice() = 100 + 20 * level.coerceAtLeast(1)
+    /** Price in coins: 75 + 8 x hero level (v10.29; was 100 + 20/level,
+     *  so a Lv50 random rune cost 1,100c against a 400c Legendary sell). */
+    private fun randomRunePrice() = 75 + 8 * level.coerceAtLeast(1)
     /** Price of a rune of one chosen kind: the any-type price x (1.1 + 0.1 x 24 / kind weight). */
     private fun runeKindPrice(k: RuneKind): Int {
         val w = RuneForgeRules.KIND_WEIGHTS[k.ordinal].coerceAtLeast(1)
@@ -41885,8 +41981,8 @@ class GameView(context: Context) : View(context) {
 
     private fun armoryMaxScroll(): Float {
         val count = when (armoryTab) {
-            0 -> CrateRules.GRADES   // v8.49 crates
-            1 -> CrateRules.GRADES   // v8.49 crates
+            0 -> CrateRules.ROWS   // v10.29 crates + specialty types
+            1 -> CrateRules.ROWS   // v10.29 crates + specialty types
             2 -> enchRows().size  // v7.55 ENCHANT rows
             4 -> Shards925.AFFINITIES.size   // v9.25 SHARDS rows
             5 -> Artifacts970.ARTIFACTS.size * 2   // v9.70 ARTIFACT rows
@@ -45759,7 +45855,7 @@ class GameView(context: Context) : View(context) {
                                     // v8.49 crates
                                     if (y >= armoryListTop() && y <= armoryListBottom()) {
                                         val crate = ((y - armoryListTop() + armoryScrollY) / crateRowH849()).toInt()
-                                        if (crate in 0 until CrateRules.GRADES) crateTap849(crate, armoryTab == 1)
+                                        if (crate in 0 until CrateRules.ROWS) crateTap849(crate, armoryTab == 1)   // v10.29
                                     }
                                 } else if (armoryTab == 2) {
                                     if (y >= armoryListTop() && y <= armoryListBottom()) enchantTap(row, x, y)

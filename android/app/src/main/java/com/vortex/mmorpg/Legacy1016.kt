@@ -69,7 +69,7 @@ object Legacy1016 {
         Recipe("Shard Dust", "Refine crystal into 10 Shard Dust", intArrayOf(0, 3, 0, 2), 3, 10, "✧"),
         Recipe("Essence", "Distil herbs into 3 Essence", intArrayOf(0, 0, 5, 1), 4, 3, "🔮"),
         Recipe("Lantern Draught", "Cleanse Corruption when drunk", intArrayOf(2, 0, 4, 2), 5, 1, "🏮"),
-        Recipe("Trade Goods", "Sell crafted goods for 250 coins", intArrayOf(4, 4, 0, 0), 6, 250, "●"),
+        Recipe("Trade Goods", "Sell crafted goods for 150 coins", intArrayOf(4, 4, 0, 0), 6, 150, "●"),   // v10.29 (was 250)
         // v10.19: more resource recipes, forge crafting included.
         Recipe("Swift Draught", "Craft a Draught of Tide Swiftness", intArrayOf(0, 0, 3, 1), 7, 1, "💨"),
         Recipe("Stone Draught", "Craft a Draught of Star-Iron Skin", intArrayOf(2, 3, 0, 0), 8, 1, "🛡"),
@@ -79,7 +79,7 @@ object Legacy1016 {
         Recipe("Super Rare Scroll", "Craft a random rank V Super Rare scroll", intArrayOf(10, 28, 20, 26), 2, 5, "📜"),
         Recipe("Mega Rare Scroll", "Craft a random rank VI Mega Rare scroll", intArrayOf(16, 44, 32, 42), 2, 6, "📜"),
         Recipe("God Scroll", "Craft a random rank VII God scroll", intArrayOf(26, 72, 52, 70), 2, 7, "📜"),
-        Recipe("Rune Dust", "Grind crystal into 25 Rune Dust for the Rune Forge", intArrayOf(0, 2, 0, 3), 9, 25, "✦"),
+        Recipe("Rune Dust", "Grind crystal into 40 Rune Dust for the Rune Forge", intArrayOf(0, 2, 0, 3), 9, 40, "✦"),   // v10.29 (was 25)
         Recipe("Greater Essence", "Distil a rich batch of 8 Essence", intArrayOf(3, 0, 10, 4), 4, 8, "🔮"),
         Recipe("Forged Rune", "Forge a random rune at your level", intArrayOf(0, 8, 4, 8), 10, 1, "◎"),
         Recipe("Raw Shard", "Grow a raw shard, random affinity (+1 Corruption)", intArrayOf(0, 6, 6, 12), 11, 1, "◆"),
@@ -98,6 +98,6 @@ object Legacy1016 {
         Recipe("Mega Rare Armor", "Forge armor (Mythic-Mega Rare, Mega 20%)", intArrayOf(110, 80, 70, 44), 13, 5, "🛡"),
         Recipe("God Armor", "Forge armor (Super Rare-God, God 25%)", intArrayOf(180, 130, 120, 70), 13, 6, "🛡"),
         Recipe("Hero Feast", "Cook gathered fare for 1,000 hero XP", intArrayOf(4, 0, 6, 2), 14, 1000, "🍖"),
-        Recipe("Grand Trade Goods", "Sell grand crafted goods for 900 coins", intArrayOf(14, 14, 6, 6), 6, 900, "●")
+        Recipe("Grand Trade Goods", "Sell grand crafted goods for 600 coins", intArrayOf(14, 14, 6, 6), 6, 600, "●")   // v10.29 (was 900)
     )
 }

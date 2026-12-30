@@ -2750,3 +2750,63 @@ area. Spells, Techniques and Corrupt also gained
 the same 20px end pad the other lists already
 had. The last row now ends clear above the bar
 on every tab.
+
+## v10.29 — Price balance pass
+
+Weapons were 1-60 coins while armor ran to 950c
+and enchantment rank I cost 250-500c; they are
+now 15-330c (dagger 25c, longsword 90c,
+spellblade 330c), and the cheapest armor pieces
+and shields were lifted off the floor (leather
+35c, Hull Shield 75c — it was cheaper than the
+weaker buckler). Gear sell values gained the
+rarity premium Rare..Legendary were missing
+(+25/+75/+200, Mythic 500, God 4,500) and set
+pieces sell for +50 (was +8).
+
+Enchantments: rank totals are now base x1/x2/
+x3.5/x6/x10/x16/x25, so a God rank totals
+6,250-12,500c instead of 50,000-100,000c.
+Scroll scrap rose to 80..2,200c (was 40..4,500).
+
+Rune forge: raising a slot past +5 was 100 x
+(tier+1) dust doubling every step (Legendary
++10 = 8,000, +15 = 256,000); now 40 x (tier+1)
+growing x1.5 a step (Legendary +6 = 200,
++10 = 1,012, +15 = 7,683; Mythic +10 = 1,215).
+Up to +5 is 2 x bonus x (tier+1), rerolls are
+3/6/12/24/48/90, the Rune Dust recipe yields
+40, and shop runes cost 75 + 8/level (was
+100 + 20/level). The v10.25 tier-jump guard
+still stops forge-then-grind printing dust.
+
+Crates are 75/125/225/400/750c (was 40/100/250/
+600/1,400 — armor crates sold for more than
+they cost on average), with two new gear grades
+above Vortex: Starfall (1,200c, Legendary-Mega
+Rare, pre-forge +1..4) and Hollow King (2,000c,
+Mythic-Mega Rare, pre-forge +2..5, set 75%).
+Seven specialty crate types join both crate
+lists: Rune (3 runes, scales with level), Scroll
+(450c, 3 scrolls to rank IV), Shard (450c,
+2 shards), Materials (300c, dust/Essence/rune
+dust), Potion (250c, 5 draughts), Pet (1,800c,
+random unowned pet) and Treasure (1,200c,
+600-1,300 coins + a shard). Bag room is checked
+before coins move. Crafting coins are a
+flat grade fee plus a small price share (God
+2,600 + 3x price: dagger 2,675c, plate 5,450c;
+was price x32: 1,920c vs 30,400c for the same
+odds). Blacksmith +0..+10 totals base x55 x
+rarity (Common spellblade 1,100c, God plate
+9,900c; was up to ~242,000c).
+
+Also: potion tiers price x1/x1.8/x3/x4.5,
+classic draughts 30-45c, reset points
+25/level + level^2/2, mastery training
+50 + 25/mastery level (was flat 100c), shard
+sell 150c / Unbound 400c, artifact forge
+1,500c, Awakened 200 dust + 35 Essence,
+Lantern Draught 250c, pets 400-1,350c, and
+trade-goods crafting pays 150/600c (was
+250/900).

@@ -134,11 +134,12 @@ object GearLootRules {
     }
 
     /** Sell price: (base price / 3 + 4 per rarity + 3 per Blacksmith level + 2 per
-     *  affix), at least 2; Mythic and above carry a flat tier premium on top
-     *  (400 / 900 / 1,800 / 4,000) so a God piece never sells like scrap. */
+     *  affix), at least 2, plus a flat rarity premium (v10.29:
+     *  Rare 25 / Epic 75 / Legendary 200 / Mythic 500 / Super 1,000 /
+     *  Mega 2,000 / God 4,500 — Rare..Legendary had ~no premium). */
     fun sellValue(price: Int, rarity: Int, level: Int, affixes: Int): Int =
         maxOf(2, price / 3 + 4 * rarity.coerceIn(0, MAX_RARITY) + 3 * level.coerceAtLeast(0) +
-            2 * affixes + intArrayOf(0, 0, 0, 0, 0, 400, 900, 1800, 4000)[rarity.coerceIn(0, MAX_RARITY)])
+            2 * affixes + intArrayOf(0, 0, 25, 75, 200, 500, 1000, 2000, 4500)[rarity.coerceIn(0, MAX_RARITY)])
 
     /** Old gear at +7 or more migrates as Uncommon, the rest as Common. */
     fun migratedRarity(level: Int) = if (level >= 7) 1 else 0

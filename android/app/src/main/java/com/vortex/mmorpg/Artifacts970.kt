@@ -14,7 +14,7 @@ package com.vortex.mmorpg
  */
 object Artifacts970 {
     const val SHARD_COST = 3
-    const val COIN_COST = 1000
+    const val COIN_COST = 1500   // v10.29 (was 1000)
     const val POWER = 2   // effect strength vs a plain infusion
 
     data class Artifact(val affinity: String, val weaponName: String, val armorName: String)

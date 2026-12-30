@@ -37,8 +37,8 @@ object WeaponUpgrades1022 {
     const val AWAKEN_FORGE = 10
     const val AWAKEN_MASTERY = 10
     const val AWAKEN_INFUSE_TIER = 3
-    const val AWAKEN_DUST = 250
-    const val AWAKEN_ESSENCE = 50
+    const val AWAKEN_DUST = 200   // v10.29 (was 250)
+    const val AWAKEN_ESSENCE = 35   // v10.29 (was 50)
     const val AWAKEN_DMG_PCT = 25
     fun canAwaken(forgeLv: Int, masteryLv: Int, infuseTier: Int) =
         forgeLv >= AWAKEN_FORGE && masteryLv >= AWAKEN_MASTERY && infuseTier >= AWAKEN_INFUSE_TIER

@@ -93,17 +93,20 @@ object EnchantRules {
     fun rankName(r: Int) = roman(r) + if (tierName(r).isEmpty()) "" else " " + tierName(r)
 
     // ---- prices ----
-    /** Coins paid in all to reach rank r: base x 1, 2.5, 5, then the
-     *  v10.21 tiers climb steeply — Mythic x12, Super Rare x30,
-     *  Mega Rare x75, God x200 (a God rank is 50,000-100,000 coins). */
+    /** Coins paid in all to reach rank r: base x 1, 2, 3.5, then the
+     *  Mythic x6, Super Rare x10, Mega Rare x16, God x25.
+     *  v10.29: was x2.5/x5/x12/x30/x75/x200 — a God rank cost
+     *  50,000-100,000c while a whole weapon cost 1-60c. Now a God
+     *  rank totals 6,250-12,500c (base 250-500), a major sink that
+     *  a dungeon/world-boss income can actually reach. */
     fun totalPrice(base: Int, r: Int): Int = when (clampRank(r)) {
         1 -> base
-        2 -> ((base * 5 / 2 + 2) / 5) * 5
-        3 -> base * 5
-        4 -> base * 12
-        5 -> base * 30
-        6 -> base * 75
-        else -> base * 200
+        2 -> base * 2
+        3 -> ((base * 7 / 2 + 2) / 5) * 5
+        4 -> base * 6
+        5 -> base * 10
+        6 -> base * 16
+        else -> base * 25
     }
     /** Price to go from rank "from" (0 = empty slot) to rank "to". */
     fun upgradePrice(base: Int, from: Int, to: Int): Int =
@@ -111,7 +114,7 @@ object EnchantRules {
     /** Removing an enchantment is free but gives nothing back. */
     const val REMOVE_PRICE = 0
     /** Coins for a scroll that does not fit the bag. */
-    fun scrollScrap(r: Int) = when (clampRank(r)) { 1 -> 40; 2 -> 80; 3 -> 120; 4 -> 300; 5 -> 750; 6 -> 1800; else -> 4500 }
+    fun scrollScrap(r: Int) = when (clampRank(r)) { 1 -> 80; 2 -> 150; 3 -> 280; 4 -> 480; 5 -> 800; 6 -> 1300; else -> 2200 }   // v10.29: ~1/3 of rank value (was 40..4,500 against x200 God prices)
 
     // ---- old v7.53 enchantments ----
     /** The old global weapon enchant and the rank that matches its strength. */

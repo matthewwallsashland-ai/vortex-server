@@ -181,7 +181,7 @@ object Corruption992 {
 
     /** Lantern Draught: a cleansing item, -2 Corruption when drunk. */
     const val DRAUGHT_REMOVE = 2
-    const val DRAUGHT_PRICE = 300
+    const val DRAUGHT_PRICE = 250   // v10.29 (was 300)
 
     const val QUEST_CLEANSE = 1        // finishing a quest steadies you
     const val WORLD_BOSS_CLEANSE = 2   // thwarting the King pushes it back

@@ -33,8 +33,17 @@ object Craft976 {
         return Yield(dust, essence)
     }
 
-    fun coinCost(grade: Int, price: Int): Int =
-        maxOf(5, Math.round(price.coerceAtLeast(0) * GRADES[grade.coerceIn(0, GRADES.lastIndex)].coinMult))
+    /** v10.29: flat grade fee + a small item-price share. Was pure
+     *  price x coinMult (to x32), so a God craft cost 1,920c on a
+     *  60c weapon but 30,400c on 950c plate for identical odds.
+     *  Now God = 2,600 + 3x price (dagger 2,675c, plate 5,450c);
+     *  Standard = 40 + 0.4x price. Dust/Essence unchanged. */
+    val COIN_FEE = intArrayOf(40, 90, 180, 350, 650, 1100, 2600)
+    val COIN_SHARE = floatArrayOf(0.4f, 0.6f, 0.75f, 1f, 1.5f, 2f, 3f)
+    fun coinCost(grade: Int, price: Int): Int {
+        val g = grade.coerceIn(0, GRADES.lastIndex)
+        return COIN_FEE[g] + Math.round(price.coerceAtLeast(0) * COIN_SHARE[g])
+    }
 
     fun rollRarity(grade: Int, rnd: Random): Int {
         var x = rnd.nextInt(100)

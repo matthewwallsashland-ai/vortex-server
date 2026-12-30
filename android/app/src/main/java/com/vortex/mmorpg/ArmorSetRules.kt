@@ -20,7 +20,7 @@ object ArmorSetRules {
             "+8% Gold Found", "+5% XP Gain", "+10% Loot Rarity")
     )
     const val SET_COLOR = 0xFF33E07A.toInt()
-    const val SELL_BONUS = 8
+    const val SELL_BONUS = 50   // v10.29 (was 8)
 
     fun def(id: String): SetDef? = SETS.firstOrNull { it.id == id }
     fun isSet(id: String) = def(id) != null
