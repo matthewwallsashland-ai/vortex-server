@@ -11,7 +11,8 @@ import kotlin.random.Random
  *
  * Rune kinds by index (RuneKind order, append-only):
  *   0 SPELL 1 SKILL 2 COMBO 3 WEAPON 4 ARMOR 5 ELEMENT 6 CLASS
- * Tiers by index (RuneTier order): 0 Common .. 4 Legendary, 5 Mythic.
+ * Tiers by index (RuneTier order): 0 Common .. 4 Legendary, 5 Mythic,
+ * 6 Super Rare, 7 Mega Rare, 8 God (v10.31: the fusion chain above Mythic).
  */
 object RuneForgeRules {
     private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
@@ -70,6 +71,7 @@ object RuneForgeRules {
 
     // ---- tiers ----
     const val T_COMMON = 0; const val T_LEGENDARY = 4; const val T_MYTHIC = 5
+    const val T_SUPER = 6; const val T_MEGA = 7; const val T_GOD = 8   // v10.31
     val TIER_MIN = intArrayOf(1, 3, 5, 8, 11)
     const val MAX_SLOTS = 3
     /** v7.70: the highest bonus a dropped or fused slot can have (was 5). Mythic slots go 2 higher. */
@@ -77,7 +79,15 @@ object RuneForgeRules {
     const val MYTHIC_MAX_BONUS = 12
     /** v7.70: the forge's "+1" never takes a slot past this, on any rune. Better slots have to be found. */
     const val FORGE_MAX = 5
-    fun tierOf(total: Int, mythic: Boolean): Int = if (mythic) T_MYTHIC else TIER_MIN.indices.last { total >= TIER_MIN[it] || it == 0 }
+    /** v10.31: [rank] is the fused rank above Mythic (1 Super Rare, 2 Mega Rare,
+     *  3 God); any 6-slot rune is a God rune, as it has been named since v10.02. */
+    fun tierOf(total: Int, mythic: Boolean, rank: Int = 0, slots: Int = 0): Int = when {
+        slots >= 6 || rank >= 3 -> T_GOD
+        rank == 2 -> T_MEGA
+        rank == 1 -> T_SUPER
+        mythic -> T_MYTHIC
+        else -> TIER_MIN.indices.last { total >= TIER_MIN[it] || it == 0 }
+    }
     /** v7.70: +1 per 4 levels up to +5 at Lv16 (as before), then +1 per 8 levels: +6 Lv24, +7 Lv32, +8 Lv40, +9 Lv48, +10 Lv56.
      *  v10.02: this only gates forging UP TO +5; past +5 the forge has no limit (see raiseCost). */
     fun baseMaxBonus(level: Int): Int = if (level < 16) (1 + level / 4).coerceAtLeast(1) else min(MAX_BONUS, 5 + (level - 16) / 8)
@@ -93,24 +103,25 @@ object RuneForgeRules {
     const val SELL_PER_OVER = 40
     const val SELL_PER_OVER_MYTHIC = 60
     const val DUST_PER_OVER = 4
-    val SELL_BASE = intArrayOf(10, 25, 60, 150, 400, 1200)
+    val SELL_BASE = intArrayOf(10, 25, 60, 150, 400, 1200, 2000, 3000, 4500)   // v10.31: Super/Mega/God
     /** v10.07: slot-count value floor. Tier comes from total bonus, so a
      *  4/5-slot golden rune (or a 6-slot God rune) can total as low as
      *  Rare and used to sell/salvage/sort like one. Golden runes are
-     *  worth at least Legendary, God runes at least Mythic, whatever
-     *  their total. This floors value and sorting only — the rune's
-     *  real tier still drives fusing and forge/reroll costs. */
+     *  worth at least Legendary, and a 6-slot rune is a God rune
+     *  (v10.31) whatever its total. This floors value and sorting
+     *  only — the rune's real tier still drives fusing and
+     *  forge/reroll costs. */
     fun slotValueTier(slots: Int): Int = when {
-        slots >= 6 -> T_MYTHIC
+        slots >= 6 -> T_GOD
         slots >= 4 -> T_LEGENDARY
         else -> T_COMMON
     }
-    fun valueTier(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_MYTHIC), slotValueTier(slots))
+    fun valueTier(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_GOD), slotValueTier(slots))
     /** v10.07: rarity sort rank (x10): tier, floored by slot count —
      *  4 slots sort with Legendaries, 5 slots between Legendary and
      *  Mythic, a 6-slot God rune above Mythic. */
-    fun sortRank(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_MYTHIC) * 10, when {
-        slots >= 6 -> 60
+    fun sortRank(tier: Int, slots: Int): Int = max(tier.coerceIn(0, T_GOD) * 10, when {
+        slots >= 6 -> 80
         slots == 5 -> 45
         slots == 4 -> 40
         else -> 0
@@ -164,10 +175,10 @@ object RuneForgeRules {
     // ---- the forge ----
     /** Rune Dust from salvaging a rune: base by tier, plus DUST_PER_POINT
      *  for every bonus point on the rune (v10.25, see salvageDust). */
-    val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200)
-    val DUST_PER_POINT = intArrayOf(1, 2, 4, 7, 12, 20)
+    val DUST_SALVAGE = intArrayOf(2, 5, 12, 30, 75, 200, 450, 750, 1200)   // v10.31: Super/Mega/God
+    val DUST_PER_POINT = intArrayOf(1, 2, 4, 7, 12, 20, 28, 36, 45)
     /** Rerolling one slot's ability, by tier. */
-    val REROLL_COST = intArrayOf(3, 6, 12, 24, 48, 90)   // v10.29 (was 4/8/16/35/80/150)
+    val REROLL_COST = intArrayOf(3, 6, 12, 24, 48, 90, 140, 210, 320)   // v10.29; v10.31 Super/Mega/God
     /** Raising one slot by 1, in Rune Dust.
      *  Up to +5: 2 x the new bonus x (tier + 1).
      *  Past +5 there is still NO limit (v10.02), but v10.29 cuts the
@@ -180,8 +191,8 @@ object RuneForgeRules {
      *  Mythic is 6/5 of that (+6 = 240, +10 = 1,215, +15 = 9,222);
      *  Common is 1/5 (+6 = 40, +10 = 202, +15 = 1,537). */
     fun raiseCost(tier: Int, newBonus: Int): Long {
-        if (newBonus <= FORGE_MAX) return 2L * newBonus * (tier.coerceIn(0, T_MYTHIC) + 1)
-        var cost = 40L * (tier.coerceIn(0, T_MYTHIC) + 1)
+        if (newBonus <= FORGE_MAX) return 2L * newBonus * (tier.coerceIn(0, T_GOD) + 1)
+        var cost = 40L * (tier.coerceIn(0, T_GOD) + 1)
         repeat(min(newBonus - FORGE_MAX - 1, 60)) { cost = cost * 3L / 2L }
         return cost
     }
@@ -198,27 +209,43 @@ object RuneForgeRules {
      *  afterwards can ever return for it — forge-then-grind always
      *  loses dust, one point or many. Points that do not cross (the
      *  great majority) keep their old price. */
-    fun raiseCostFor(tier: Int, total: Int, over: Int, slots: Int, mythic: Boolean, slotBonus: Int): Long {
+    fun raiseCostFor(tier: Int, total: Int, over: Int, slots: Int, mythic: Boolean, slotBonus: Int, rank: Int = 0): Long {
         val plain = raiseCost(tier, slotBonus + 1)
         val before = salvageDust(tier, total, over, slots)
-        val after = salvageDust(tierOf(total + 1, mythic), total + 1, over + if (slotBonus >= FORGE_MAX) 1 else 0, slots)
+        val after = salvageDust(tierOf(total + 1, mythic, rank, slots), total + 1, over + if (slotBonus >= FORGE_MAX) 1 else 0, slots)
         return max(plain, (after - before + 1).toLong())
     }
-    fun salvage(tier: Int) = DUST_SALVAGE[tier.coerceIn(0, T_MYTHIC)]
-    fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_MYTHIC)]
+    fun salvage(tier: Int) = DUST_SALVAGE[tier.coerceIn(0, T_GOD)]
+    fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_GOD)]
     const val DUST_MAX = 99_999_999   // v10.02: raised so past-+5 forging is not capped by the dust wallet
 
     /** Fusing three runes of one tier gives one of the next; three Legendaries give a top Legendary
-     *  (total 13+ when the level allows) and a small chance of a Mythic. Mythics can't be fused. */
+     *  (total 13+ when the level allows) and a small chance of a Mythic.
+     *  v10.31: the chain runs on past Mythic — 3 Mythic fuse into a Super Rare
+     *  (4 slots), 3 Super Rare into a Mega Rare (5 slots), 3 Mega Rare into a
+     *  God rune (6 slots), guaranteed each step, keeping a Mythic power from
+     *  the inputs. God is the top tier and can't be fused. */
     const val LEGENDARY_FUSE_MYTHIC = 0.05f
     const val FUSE_COUNT = 3
-    fun canFuseTier(tier: Int) = tier in T_COMMON..T_LEGENDARY
-    fun fuseTarget(tier: Int) = min(tier + 1, T_LEGENDARY)
-    /** Lowest hero level whose bonus limit can reach this tier with 3 slots. */
+    fun canFuseTier(tier: Int) = tier in T_COMMON..T_MEGA
+    fun fuseTarget(tier: Int) = if (tier == T_LEGENDARY) T_LEGENDARY else min(tier + 1, T_GOD)
+    /** Lowest hero level whose bonus limit can reach this tier with 3 slots.
+     *  Mythic and above need no gate: owning three of the tier below is the gate,
+     *  and their slot bonuses scale with level like a Mythic's. */
     fun fuseLevelNeeded(target: Int): Int {
+        if (target > T_LEGENDARY) return 1
         var lv = 1
         while (lv < 200 && baseMaxBonus(lv) * MAX_SLOTS < TIER_MIN[target.coerceIn(0, T_LEGENDARY)]) lv++
         return lv
+    }
+    /** v10.31: slots on a fused rune of [target] tier at Mythic and above:
+     *  Mythic 3, Super Rare 4, Mega Rare 5, God 6. */
+    fun highTierSlots(target: Int) = (target - 2).coerceIn(MAX_SLOTS, 6)
+    /** v10.31: a fused Super Rare / Mega Rare / God rune's slots: each near
+     *  the top of the Mythic limit, like a Mythic's, with more of them. */
+    fun highTierBonuses(target: Int, level: Int, rnd: Random = Random): IntArray {
+        val m = maxBonus(level, true)
+        return IntArray(highTierSlots(target)) { max(1, m - rnd.nextInt(3)) }
     }
     /** Slot bonuses for a fused rune of [target] tier, or null if the level's limit can't reach it. */
     fun fuseBonuses(target: Int, maxB: Int, rnd: Random = Random, topLegendary: Boolean = false): IntArray? {

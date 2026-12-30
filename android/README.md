@@ -2821,3 +2821,27 @@ under shop). It now scales like the Rune Crate:
 90% of the average shop value of the draughts
 it can roll at your level — Lv1 165c, Lv8 220c,
 Lv18 300c, Lv30+ 400c.
+
+## v10.31 — Rune tiers above Mythic: Super Rare, Mega Rare, God
+
+Runes now have the full tier ladder: Common,
+Uncommon, Rare, Epic, Legendary, Mythic, Super
+Rare, Mega Rare, God. The fusion chain runs all
+the way up — 3 Mythic fuse into a Super Rare
+(4 slots), 3 Super Rare into a Mega Rare
+(5 slots), 3 Mega Rare into a God rune (6 slots),
+guaranteed at each step, so God runes can be
+obtained from fusion (27 Mythics end to end).
+Each fused tier keeps a Mythic power inherited
+from its inputs (majority wins) and rolls every
+slot near the Mythic limit, like a Mythic's.
+Super Rare is teal, Mega Rare gold, God black
+with pale silver, matching the gear ladder.
+Sell/salvage/reroll/forge prices extend to the
+new tiers (God sells for 4,500c base), sorting
+puts them above Mythic, and a dropped 6-slot
+rune now counts as the God tier it was already
+named. Auto fuse/salvage still never touch
+Mythic-and-above runes — the top chain is
+manual only. Older clients reading a fused
+Super/Mega/God rune see it as a Mythic.

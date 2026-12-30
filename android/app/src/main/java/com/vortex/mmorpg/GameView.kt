@@ -314,7 +314,13 @@ enum class RuneTier(val label: String, val minTotal: Int, val color: Int, val se
     EPIC("Epic", 8, Color.rgb(0xC0, 0x66, 0xFF), 150),
     LEGENDARY("Legendary", 11, Color.rgb(0xFF, 0x99, 0x22), 400),
     // v7.69 (appended): boss drops (and rare Legendary fusions) only - never reached by a total.
-    MYTHIC("Mythic", 999, Color.rgb(0xFF, 0x2E, 0x7A), RuneForgeRules.MYTHIC_SELL)
+    MYTHIC("Mythic", 999, Color.rgb(0xFF, 0x2E, 0x7A), RuneForgeRules.MYTHIC_SELL),
+    // v10.31 (appended): the fusion chain above Mythic — 3 Mythic fuse into a
+    // Super Rare (4 slots), 3 Super Rare into a Mega Rare (5), 3 Mega Rare
+    // into a God rune (6). Colours match the gear/enchantment ladder.
+    SUPER_RARE("Super Rare", 999, Color.rgb(0x2E, 0xE6, 0xA8), 2000),
+    MEGA_RARE("Mega Rare", 999, Color.rgb(0xFF, 0xD7, 0x40), 3000),
+    GOD("God", 999, Color.rgb(0xFF, 0xFF, 0xFF), 4500)
 }
 
 /** One slot in a rune: a spell (isSpell), a weapon
@@ -383,7 +389,7 @@ data class RuneSlot(
     val forgeCat: Int get() = if (isStat) cat else if (isArmorPiece) RuneForgeRules.CAT_ARMOR else if (isWeapon) RuneForgeRules.CAT_WEAPON else if (isSpell) RuneForgeRules.CAT_SPELL else RuneForgeRules.CAT_SKILL
 }
 
-data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val mythic: Int = -1, val cls: String = "") {
+data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val mythic: Int = -1, val cls: String = "", val rank: Int = 0) {   // v10.31: rank = fused rank above Mythic (1 Super Rare, 2 Mega Rare, 3 God)
     val totalBonus: Int get() = slots.sumOf { it.bonus }
     /** v7.70: bonus points above +5 (they add to the sell price and the salvage dust). */
     val overFive: Int get() = RuneForgeRules.overFive(slots.map { it.bonus })
@@ -392,9 +398,11 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
     val salvageDust: Int get() = RuneForgeRules.salvageDust(tier.ordinal, totalBonus, overFive, slots.size)   // v10.25: rarity + points
     /** v10.07: rarity sort rank, floored by slot count. */
     val sortRank: Int get() = RuneForgeRules.sortRank(tier.ordinal, slots.size)
-    /** v7.69: a Mythic rune (mythic = its effect, 0..5) is Mythic whatever its total. */
+    /** v7.69: a Mythic rune (mythic = its effect, 0..5) is Mythic whatever its total.
+     *  v10.31: a fused Super Rare / Mega Rare / God rune keeps that Mythic
+     *  power and ranks above Mythic; any 6-slot rune is a God rune. */
     val isMythic: Boolean get() = mythic >= 0
-    val tier: RuneTier get() = RuneTier.values()[RuneForgeRules.tierOf(totalBonus, isMythic)]
+    val tier: RuneTier get() = RuneTier.values()[RuneForgeRules.tierOf(totalBonus, isMythic, rank, slots.size)]
     /** "Magic Missile Rune +3" for one slot; "Spell Rune:
      *  Fireball +2, Frost Nova +1" for more. v7.69: a Class
      *  rune is named for its class; a Mythic says so. */
@@ -409,8 +417,14 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
                     else "$label Rune: " + groups.values.joinToString(", ") { g -> "${g[0].abilityName} +${g.sumOf { it.bonus }}" + (if (g.size > 1) " (x${g.size})" else "") }
                 }
                 else "$label Rune: " + slots.joinToString(", ") { "${it.abilityName} +${it.bonus}" }
-            // v10.02: a 6-slot rune is a God rune.
-            return if (slots.size >= 6) "God $base" else if (isMythic) "Mythic $base" else base
+            // v10.02: a 6-slot rune is a God rune. v10.31: fused ranks name themselves.
+            return when {
+                slots.size >= 6 || rank >= 3 -> "God $base"
+                rank == 2 -> "Mega Rare $base"
+                rank == 1 -> "Super Rare $base"
+                isMythic -> "Mythic $base"
+                else -> base
+            }
         }
 
     /** Saved as id:KIND:S0.3-K1.2-W4.1 (S = spell, K = skill,
@@ -430,7 +444,8 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
                 (when (it.cat) { RuneForgeRules.CAT_ARMOR -> "A"; RuneForgeRules.CAT_ELEMENT -> "E"; RuneForgeRules.CAT_CLASS -> "P"; else -> if (it.isSpell) "S" else "K" }) + it.ordinal + "." + it.bonus
             }
         }
-        val extra = listOfNotNull(if (isMythic) "M$mythic" else null, if (cls.isNotEmpty()) "C$cls" else null)
+        val extra = listOfNotNull(if (isMythic) "M$mythic" else null, if (cls.isNotEmpty()) "C$cls" else null,
+            if (rank > 0) "R$rank" else null)   // v10.31: older clients ignore R and see a Mythic
         return if (extra.isEmpty()) core else core + ":" + extra.joinToString(",")
     }
 
@@ -447,14 +462,17 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
             val kind = RuneKind.valueOf(parts[1])
             var mythic = -1
             var cls = ""
+            var rank = 0   // v10.31: fused rank above Mythic
             if (parts.size == 4) for (x in parts[3].split(",")) {
                 if (x.startsWith("M")) mythic = x.substring(1).toInt()
                 else if (x.startsWith("C")) cls = x.substring(1)
+                else if (x.startsWith("R")) rank = x.substring(1).toInt()
             }
             if (mythic != -1 && mythic !in RuneForgeRules.MYTHIC_NAMES.indices) return null
+            if (rank !in 0..3) return null
             if (cls.isNotEmpty() && cls !in RuneForgeRules.CLASSES) return null
             if (kind == RuneKind.CLASS && cls.isEmpty()) return null
-            val maxB = if (mythic >= 0) RuneForgeRules.MYTHIC_MAX_BONUS else RuneRules.MAX_BONUS
+            val maxB = if (mythic >= 0 || rank > 0) RuneForgeRules.MYTHIC_MAX_BONUS else RuneRules.MAX_BONUS
             val slots = parts[2].split("-").map { t ->
                 if (t.startsWith("AS~")) {
                     val dot = t.lastIndexOf('.')
@@ -504,7 +522,7 @@ data class Rune(val id: Long, val kind: RuneKind, val slots: List<RuneSlot>, val
             if (kind == RuneKind.ARMOR && slots.any { it.cat != RuneForgeRules.CAT_ARMOR && !it.isArmorPiece }) return null
             if (kind == RuneKind.ELEMENT && slots.any { it.cat != RuneForgeRules.CAT_ELEMENT }) return null
             if (kind == RuneKind.CLASS && slots.any { it.cat != RuneForgeRules.CAT_CLASS }) return null
-            return Rune(id, kind, slots, mythic, if (kind == RuneKind.CLASS) cls else "")
+            return Rune(id, kind, slots, mythic, if (kind == RuneKind.CLASS) cls else "", rank)
         }
     }
 }
@@ -631,17 +649,24 @@ object RuneRules {
     }
 
     /** v7.69: a rune with these slot bonuses (fusing, Mythics): distinct picks from the kind's pool. */
-    fun withBonuses(kind: RuneKind, bonuses: IntArray, id: Long, mythic: Int = -1, own: String? = null): Rune {
+    fun withBonuses(kind: RuneKind, bonuses: IntArray, id: Long, mythic: Int = -1, own: String? = null, rank: Int = 0): Rune {
         val pool = pool(kind)
-        val n = min(bonuses.size, pool.size)
+        val n = bonuses.size
         val groups = pool.groupBy { if (it.first == POOL_WEAPON_KIND) 2 else it.first }.values.toList()
-        val picks = if (kind == RuneKind.COMBO && n >= 2 && groups.size >= 2) {
-            val two = groups.shuffled().take(2)
-            val a = two[0].random(); val b = two[1].random()
-            listOf(a, b) + (pool - a - b).shuffled().take(n - 2)
-        } else pool.shuffled().take(n)
+        // v10.31: a fused Super Rare / Mega Rare / God rune has 4/5/6 slots,
+        // more than a small pool holds (Class has 3 stats, Element 6) — cycle
+        // the shuffled pool so the rune still gets every slot; duplicates stack.
+        val picks = when {
+            n > pool.size -> { val sh = pool.shuffled(); List(n) { sh[it % sh.size] } }
+            kind == RuneKind.COMBO && n >= 2 && groups.size >= 2 -> {
+                val two = groups.shuffled().take(2)
+                val a = two[0].random(); val b = two[1].random()
+                listOf(a, b) + (pool - a - b).shuffled().take(n - 2)
+            }
+            else -> pool.shuffled().take(n)
+        }
         val slots = dupSlots(picks).mapIndexed { i, (cat, o) -> slotFor(cat, o, bonuses[i]) }   // v8.06
-        return Rune(id, kind, slots, mythic, if (kind == RuneKind.CLASS) rollClass(own) else "")
+        return Rune(id, kind, slots, mythic, if (kind == RuneKind.CLASS) rollClass(own) else "", rank)
     }
     /** v7.69: the forge's reroll: the slot names a different ability (same bonus), not already on the rune. */
     fun reroll(r: Rune, slot: Int): Rune? {
@@ -7807,7 +7832,7 @@ class GameView(context: Context) : View(context) {
         sound.play("levelup", 0.7f)
         forgeSay("AUTO FUSED ×" + done, MenuUiArt.GOLD_BRIGHT)
         addChat("Auto fuse: " + done + " rune fusions (weakest unequipped first, ≤ " +
-            RuneTier.values()[autoRuneFuseTier1026].label + "), " + runes.size + " runes left. Equipped and golden/God runes were kept.",
+            RuneTier.values()[autoRuneFuseTier1026].label + "), " + runes.size + " runes left. Equipped, Mythic-and-above and golden/God runes were kept.",
             MenuUiArt.CYAN_ARCANE)
     }
     private fun autoRuneSalvageCandidates1026(): List<Rune> = runes.filter { r ->
@@ -7849,7 +7874,7 @@ class GameView(context: Context) : View(context) {
         sound.play("coin")
         forgeSay("SALVAGED ×" + cands.size + "  +" + dust + " dust", MenuUiArt.GOLD_BRIGHT)
         addChat("Auto salvage: " + cands.size + " runes (≤ " + RuneTier.values()[autoRuneSalvageTier1026].label +
-            ") → +" + dust + " rune dust. Equipped and golden/God runes were kept.", Color.rgb(0xC8, 0xA8, 0xFF))
+            ") → +" + dust + " rune dust. Equipped, Mythic-and-above and golden/God runes were kept.", Color.rgb(0xC8, 0xA8, 0xFF))
         return true
     }
     // ======================= end v10.26 =======================
@@ -7933,10 +7958,11 @@ class GameView(context: Context) : View(context) {
     /** v10.02: 4- and 5-slot runes are golden. v10.03: a 6-slot
      *  God rune is black, whatever their tier/kind. Its name text
      *  uses pale silver instead, so it stays readable on dark UI. */
-    private fun runeGolden1002(r: Rune) = r.slots.size in 4..5
+    private fun runeGolden1002(r: Rune) = r.slots.size in 4..5 && r.rank == 0   // v10.31: fused Super/Mega show their tier colour
     private fun runeGod1002(r: Rune) = r.slots.size >= 6
     private fun runeColor1002(r: Rune) = when {
         runeGod1002(r) -> Color.rgb(0x05, 0x05, 0x08)
+        r.rank > 0 -> r.tier.color   // v10.31: Super Rare teal, Mega Rare gold
         runeGolden1002(r) -> Color.rgb(0xFF, 0xC8, 0x2E)
         else -> r.tier.color
     }
@@ -8044,7 +8070,7 @@ class GameView(context: Context) : View(context) {
         paint.style = svS; paint.strokeWidth = svW; paint.color = svC
     }
     private fun drawRuneStoneFor(canvas: Canvas, cx: Float, cy: Float, size: Float, r: Rune) =
-        if (runeGolden1002(r) || runeGod1002(r)) drawRuneStone(canvas, cx, cy, size, runeColor1002(r), max(r.tier.ordinal, 4), r.kind.ordinal, runeColor1002(r))
+        if (runeGolden1002(r) || runeGod1002(r) || r.rank > 0) drawRuneStone(canvas, cx, cy, size, runeColor1002(r), max(r.tier.ordinal, 4), r.kind.ordinal, runeColor1002(r))
         else drawRuneStone(canvas, cx, cy, size, r.kind.color, r.tier.ordinal, r.kind.ordinal, runeColor1002(r))
 
     // layout
@@ -20644,7 +20670,7 @@ class GameView(context: Context) : View(context) {
         out.add(RdLine(r.name, RuneViewRules.titlePx(u), runeTextColor1003(r), true))
         out.add(RdLine(r.tier.label + " " + r.kind.label + " rune · " + runeSlotName785(r) + (if (on) " · EQUIPPED" else ""), RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), true, 4f * u))
         out.add(RdLine("Total bonus +" + r.totalBonus + " · sells for " + r.sellPrice + " coins · salvage " + r.salvageDust + " dust", RuneViewRules.metaPx(u), RUNE_GOLD, false, 2f * u))
-        if (r.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), RuneForgeRules.MYTHIC_COLOR, true, 10f * u))
+        if (r.isMythic) out.add(RdLine(r.tier.label.uppercase() + " " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic], RuneViewRules.bodyPx(u), runeTextColor1003(r), true, 10f * u))
         if (r.kind == RuneKind.CLASS) out.add(RdLine((runCatching { HeroClass.valueOf(r.cls).label }.getOrDefault(r.cls.lowercase().replaceFirstChar { it.uppercase() })) + " class rune, works for any class.", RuneViewRules.bodyPx(u), Color.rgb(0xE8, 0xC2, 0x3A), false, 8f * u))
         out.add(RdLine("Bonuses", RuneViewRules.metaPx(u), RUNE_GREY, true, 14f * u))
         out.addAll(runeSlotLines785(r, u))
@@ -20655,7 +20681,7 @@ class GameView(context: Context) : View(context) {
             out.add(RdLine("Equipped in this slot: " + cmp.name, RuneViewRules.metaPx(u), runeTextColor1003(cmp), true, 18f * u))
             out.add(RdLine(cmp.tier.label + " · total bonus +" + cmp.totalBonus + "   (this rune: +" + r.totalBonus + ")", RuneViewRules.metaPx(u), Color.rgb(0xD8, 0xD8, 0xE0), false, 2f * u))
             for (l in runeSlotLines785(cmp, u)) out.add(RdLine(l.text, l.size * 0.92f, Color.rgb(0xC8, 0xC8, 0xD4), false, l.gapBefore))
-            if (cmp.isMythic) out.add(RdLine("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[cmp.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[cmp.mythic], RuneViewRules.bodyPx(u) * 0.92f, RuneForgeRules.MYTHIC_COLOR, false, 4f * u))
+            if (cmp.isMythic) out.add(RdLine(cmp.tier.label.uppercase() + " " + RuneForgeRules.MYTHIC_NAMES[cmp.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[cmp.mythic], RuneViewRules.bodyPx(u) * 0.92f, runeTextColor1003(cmp), false, 4f * u))
         } else if (!on) {
             out.add(RdLine("Nothing equipped in this slot yet.", RuneViewRules.metaPx(u), RUNE_GREY, false, 16f * u))
         }
@@ -21501,7 +21527,7 @@ class GameView(context: Context) : View(context) {
     }
     private fun runeHeadDesc(r: Rune): String {
         val parts = ArrayList<String>()
-        if (r.isMythic) parts.add("MYTHIC " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic])
+        if (r.isMythic) parts.add(r.tier.label.uppercase() + " " + RuneForgeRules.MYTHIC_NAMES[r.mythic] + ": " + RuneForgeRules.MYTHIC_DESC[r.mythic])
         if (r.kind == RuneKind.CLASS) parts.add((runCatching { HeroClass.valueOf(r.cls).label }.getOrDefault(r.cls.lowercase().replaceFirstChar { it.uppercase() })) + " class rune, works for any class")
         return if (parts.isEmpty()) "" else parts.joinToString(" · ") + " · "
     }
@@ -21669,7 +21695,7 @@ class GameView(context: Context) : View(context) {
                     val t = work.tier.ordinal
                     val rc = RuneForgeRules.rerollCost(t)
                     val canUp = RuneForgeRules.canForgeRaise(level, work.isMythic, sl.bonus)
-                    val uc = RuneForgeRules.raiseCostFor(t, work.totalBonus, work.overFive, work.slots.size, work.isMythic, sl.bonus)   // v10.25: tier-jump points cover their salvage gain
+                    val uc = RuneForgeRules.raiseCostFor(t, work.totalBonus, work.overFive, work.slots.size, work.isMythic, sl.bonus, work.rank)   // v10.25: tier-jump points cover their salvage gain
                     val ucTxt = String.format("%,d", uc)
                     drawRunePanelRow(canvas, r, "Slot " + (row.a + 1) + ": " + sl.abilityName + " +" + sl.bonus, Color.WHITE,
                         "Reroll: $rc dust" + (if (canUp) "Raise to +" + (sl.bonus + 1) + ": $ucTxt dust" + (if (uc > RuneForgeRules.raiseCost(t, sl.bonus + 1)) " (tier jump)" else if (sl.bonus >= RuneForgeRules.FORGE_MAX) " (past +5: doubles each step, no limit)" else "") else "at your level's limit"),
@@ -21690,11 +21716,15 @@ class GameView(context: Context) : View(context) {
         if (picked.size < RuneForgeRules.FUSE_COUNT) return Triple("FUSE" + picked.size + "/3 picked", "Pick 3 runes of the same tier below; get 1 random rune of the next tier.", false)
         val t = picked[0].tier.ordinal
         if (picked.any { it.tier.ordinal != t }) return Triple("FUSE · tiers differ", "All 3 must be the same tier.", false)
-        if (!RuneForgeRules.canFuseTier(t)) return Triple("FUSE · Mythic", "Mythic runes can't be fused — salvage them instead (rarer and more points = more dust).", false)
+        if (!RuneForgeRules.canFuseTier(t)) return Triple("FUSE · God", "God runes are the top tier — they can't be fused any higher.", false)
         val target = RuneForgeRules.fuseTarget(t)
         val need = RuneForgeRules.fuseLevelNeeded(target)
         if (level < need) return Triple("FUSE · needs hero Lv$need", "Your level's bonus limit can't reach " + RuneTier.values()[target].label + " yet.", false)
-        val extra = if (t == RuneForgeRules.T_LEGENDARY) " (a top Legendary; " + (RuneForgeRules.LEGENDARY_FUSE_MYTHIC * 100).toInt() + "% chance of a Mythic)" else ""
+        val extra = when {
+            t == RuneForgeRules.T_LEGENDARY -> " (a top Legendary; " + (RuneForgeRules.LEGENDARY_FUSE_MYTHIC * 100).toInt() + "% chance of a Mythic)"
+            t >= RuneForgeRules.T_MYTHIC -> " (" + RuneForgeRules.highTierSlots(target) + " slots near the Mythic limit, guaranteed; keeps a Mythic power from the inputs)"
+            else -> ""
+        }
         return Triple("FUSE · ready", "3 " + RuneTier.values()[t].label + " → 1 random " + RuneTier.values()[target].label + extra + ". Kind from inputs (3 same = always, 2+1 = 67/33); abilities random. Weapon+Spell+Skill = Combo.", true)
     }
     private fun nextRuneId(): Long = (runes.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -21725,12 +21755,23 @@ class GameView(context: Context) : View(context) {
         val wss = picked.size == 3 && picked.map { it.kind }.toSet() == setOf(RuneKind.WEAPON, RuneKind.SPELL, RuneKind.SKILL)   // v8.09: Weapon + Spell + Skill = Combo
         val kind = if (wss) RuneKind.COMBO else combineKindPick(picked.map { it.kind }) ?: RuneRules.rollKind()   // v8.09 revised: weighted among input kinds
         val id = nextRuneId()
-        val rune = if (t == RuneForgeRules.T_LEGENDARY && Random.nextFloat() < RuneForgeRules.LEGENDARY_FUSE_MYTHIC)
-            RuneRules.withBonuses(kind, RuneForgeRules.mythicBonuses(level), id, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
-        else {
-            val b = RuneForgeRules.fuseBonuses(target, RuneForgeRules.baseMaxBonus(level), Random, topLegendary = t == RuneForgeRules.T_LEGENDARY)
-            if (b == null) { sound.play("error", 0.5f); return }
-            RuneRules.withBonuses(kind, b, id, -1, heroClass?.name)
+        val rune = when {
+            // v10.31: 3 Mythic -> Super Rare, 3 Super Rare -> Mega Rare,
+            // 3 Mega Rare -> God. The Mythic power is inherited from the
+            // inputs (majority wins), never re-rolled away.
+            t >= RuneForgeRules.T_MYTHIC -> {
+                val power = picked.map { it.mythic }.filter { it >= 0 }
+                    .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+                    ?: Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size)
+                RuneRules.withBonuses(kind, RuneForgeRules.highTierBonuses(target, level), id, power, heroClass?.name, rank = target - RuneForgeRules.T_MYTHIC)
+            }
+            t == RuneForgeRules.T_LEGENDARY && Random.nextFloat() < RuneForgeRules.LEGENDARY_FUSE_MYTHIC ->
+                RuneRules.withBonuses(kind, RuneForgeRules.mythicBonuses(level), id, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
+            else -> {
+                val b = RuneForgeRules.fuseBonuses(target, RuneForgeRules.baseMaxBonus(level), Random, topLegendary = t == RuneForgeRules.T_LEGENDARY)
+                if (b == null) { sound.play("error", 0.5f); return }
+                RuneRules.withBonuses(kind, b, id, -1, heroClass?.name)
+            }
         }
         runeChanged {
             for (p in picked) { unequipRune(p.id); runes.removeAll { it.id == p.id } }
@@ -21758,7 +21799,7 @@ class GameView(context: Context) : View(context) {
         val r = runes.firstOrNull { it.id == forgeWorkId } ?: return
         val s0 = r.slots.getOrNull(slot) ?: return
         if (!RuneForgeRules.canForgeRaise(level, r.isMythic, s0.bonus)) { sound.play("error", 0.5f); forgeSay("At your level's forge limit", RUNE_RED); return }
-        val cost = RuneForgeRules.raiseCostFor(r.tier.ordinal, r.totalBonus, r.overFive, r.slots.size, r.isMythic, s0.bonus)   // v10.25: same price the row showed
+        val cost = RuneForgeRules.raiseCostFor(r.tier.ordinal, r.totalBonus, r.overFive, r.slots.size, r.isMythic, s0.bonus, r.rank)   // v10.25: same price the row showed
         if (runeDust < cost) { sound.play("error", 0.5f); forgeSay("Need " + String.format("%,d", cost) + " dust", RUNE_RED); return }
         runeDust -= cost.toInt()
         forgeReplace(r, r.copy(slots = r.slots.toMutableList().also { it[slot] = s0.copy(bonus = s0.bonus + 1) }))
@@ -34821,6 +34862,7 @@ class GameView(context: Context) : View(context) {
                 // total-bonus tier — a God rune can total Rare and used to be silent.
                 val pickupText1007 = when {
                     picked.slots.size >= 6 -> "GOD RUNE: " + picked.name
+                    picked.rank > 0 -> picked.tier.label.uppercase() + " RUNE: " + picked.name   // v10.31
                     picked.slots.size >= 4 -> "GOLDEN RUNE: " + picked.name
                     picked.tier.ordinal >= RuneTier.LEGENDARY.ordinal ->
                         picked.tier.label.uppercase() + " RUNE: " + picked.name
