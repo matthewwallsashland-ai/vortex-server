@@ -2845,3 +2845,21 @@ named. Auto fuse/salvage still never touch
 Mythic-and-above runes — the top chain is
 manual only. Older clients reading a fused
 Super/Mega/God rune see it as a Mythic.
+
+## v10.32 — Rune fusion chances scale by tier
+
+Fusion above Mythic is no longer guaranteed.
+Each tier is rarer than the one below it:
+3 Mythic fuse into a Super Rare at 80%,
+3 Super Rare into a Mega Rare at 65%, and
+3 Mega Rare into a God rune at 50%. A failed
+fusion consumes the 3 inputs and gives 1 fresh
+rune of the same tier back (keeping a Mythic
+power from the inputs), like a Legendary fusion
+that misses its Mythic roll. Fusion below Mythic
+is unchanged: guaranteed up to Legendary, and
+3 Legendary still roll 5% for a Mythic. The
+fuse row shows the chance before you commit.
+Expected cost of a God rune is about 71 Mythics
+(was 27 guaranteed); auto fuse still never
+touches Mythic-and-above runes.

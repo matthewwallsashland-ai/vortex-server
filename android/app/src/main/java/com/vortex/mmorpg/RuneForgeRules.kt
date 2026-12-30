@@ -223,9 +223,23 @@ object RuneForgeRules {
      *  (total 13+ when the level allows) and a small chance of a Mythic.
      *  v10.31: the chain runs on past Mythic — 3 Mythic fuse into a Super Rare
      *  (4 slots), 3 Super Rare into a Mega Rare (5 slots), 3 Mega Rare into a
-     *  God rune (6 slots), guaranteed each step, keeping a Mythic power from
-     *  the inputs. God is the top tier and can't be fused. */
+     *  God rune (6 slots), keeping a Mythic power from the inputs. God is the
+     *  top tier and can't be fused.
+     *  v10.32: the top chain is no longer guaranteed — each tier is rarer
+     *  than the one below it (see [fuseUpChance]). A failed fusion still
+     *  consumes the 3 inputs but gives 1 fresh rune of the same tier back,
+     *  like a Legendary fusion that misses its Mythic roll. */
     const val LEGENDARY_FUSE_MYTHIC = 0.05f
+    /** v10.32: chance a fusion at/above Mythic climbs to the next tier,
+     *  by input tier — Mythic 80%, Super Rare 65%, Mega Rare 50%.
+     *  Below Mythic fusion stays guaranteed (Legendary keeps its separate
+     *  5% Mythic roll), so this returns 1 there. */
+    fun fuseUpChance(tier: Int): Float = when (tier) {
+        T_MYTHIC -> 0.80f
+        T_SUPER -> 0.65f
+        T_MEGA -> 0.50f
+        else -> 1f
+    }
     const val FUSE_COUNT = 3
     fun canFuseTier(tier: Int) = tier in T_COMMON..T_MEGA
     fun fuseTarget(tier: Int) = if (tier == T_LEGENDARY) T_LEGENDARY else min(tier + 1, T_GOD)

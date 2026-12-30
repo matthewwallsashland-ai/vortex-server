@@ -21722,7 +21722,9 @@ class GameView(context: Context) : View(context) {
         if (level < need) return Triple("FUSE · needs hero Lv$need", "Your level's bonus limit can't reach " + RuneTier.values()[target].label + " yet.", false)
         val extra = when {
             t == RuneForgeRules.T_LEGENDARY -> " (a top Legendary; " + (RuneForgeRules.LEGENDARY_FUSE_MYTHIC * 100).toInt() + "% chance of a Mythic)"
-            t >= RuneForgeRules.T_MYTHIC -> " (" + RuneForgeRules.highTierSlots(target) + " slots near the Mythic limit, guaranteed; keeps a Mythic power from the inputs)"
+            t >= RuneForgeRules.T_MYTHIC -> " (" + (RuneForgeRules.fuseUpChance(t) * 100).toInt() + "% chance; fail gives 1 " +
+                RuneTier.values()[t].label + " back; " + RuneForgeRules.highTierSlots(target) +
+                " slots near the Mythic limit; keeps a Mythic power from the inputs)"
             else -> ""
         }
         return Triple("FUSE · ready", "3 " + RuneTier.values()[t].label + " → 1 random " + RuneTier.values()[target].label + extra + ". Kind from inputs (3 same = always, 2+1 = 67/33); abilities random. Weapon+Spell+Skill = Combo.", true)
@@ -21755,15 +21757,22 @@ class GameView(context: Context) : View(context) {
         val wss = picked.size == 3 && picked.map { it.kind }.toSet() == setOf(RuneKind.WEAPON, RuneKind.SPELL, RuneKind.SKILL)   // v8.09: Weapon + Spell + Skill = Combo
         val kind = if (wss) RuneKind.COMBO else combineKindPick(picked.map { it.kind }) ?: RuneRules.rollKind()   // v8.09 revised: weighted among input kinds
         val id = nextRuneId()
+        var fuseFailed1032 = false
         val rune = when {
             // v10.31: 3 Mythic -> Super Rare, 3 Super Rare -> Mega Rare,
             // 3 Mega Rare -> God. The Mythic power is inherited from the
             // inputs (majority wins), never re-rolled away.
+            // v10.32: each step rolls fuseUpChance (80/65/50%); on a fail
+            // the 3 inputs are consumed and 1 fresh rune of the same tier
+            // comes back instead of the tier above.
             t >= RuneForgeRules.T_MYTHIC -> {
                 val power = picked.map { it.mythic }.filter { it >= 0 }
                     .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
                     ?: Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size)
-                RuneRules.withBonuses(kind, RuneForgeRules.highTierBonuses(target, level), id, power, heroClass?.name, rank = target - RuneForgeRules.T_MYTHIC)
+                val climbed = Random.nextFloat() < RuneForgeRules.fuseUpChance(t)
+                fuseFailed1032 = !climbed
+                val outTier = if (climbed) target else t
+                RuneRules.withBonuses(kind, RuneForgeRules.highTierBonuses(outTier, level), id, power, heroClass?.name, rank = outTier - RuneForgeRules.T_MYTHIC)
             }
             t == RuneForgeRules.T_LEGENDARY && Random.nextFloat() < RuneForgeRules.LEGENDARY_FUSE_MYTHIC ->
                 RuneRules.withBonuses(kind, RuneForgeRules.mythicBonuses(level), id, Random.nextInt(RuneForgeRules.MYTHIC_NAMES.size), heroClass?.name)
@@ -21779,8 +21788,13 @@ class GameView(context: Context) : View(context) {
             forgePicks.clear()
             forgeWorkId = rune.id
         }
-        sound.play("levelup", 0.6f, 1.1f)
-        forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", runeTextColor1003(rune))
+        if (fuseFailed1032) {
+            sound.play("error", 0.6f, 0.8f)
+            forgeSay("FUSION FAILED: " + rune.tier.label.uppercase() + " RUNE BACK", RUNE_RED)
+        } else {
+            sound.play("levelup", 0.6f, 1.1f)
+            forgeSay("FUSED: " + rune.tier.label.uppercase() + " RUNE", runeTextColor1003(rune))
+        }
     }
     private fun forgeReplace(old: Rune, new: Rune) = runeChanged {
         val i = runes.indexOfFirst { it.id == old.id }
