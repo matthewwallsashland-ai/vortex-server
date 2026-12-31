@@ -4673,7 +4673,7 @@ class GameView(context: Context) : View(context) {
         textAlign = Paint.Align.CENTER
     }
     private val statsButtonTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(0x1A, 0x1A, 0x1A)
+        color = MenuUiArt.GOLD_TEXT   // v10.34: gold MENU text on the black pill (was near-black)
         textSize = 30f
         typeface = Typeface.DEFAULT_BOLD
         textAlign = Paint.Align.CENTER

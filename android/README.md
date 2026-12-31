@@ -2876,3 +2876,12 @@ Legendaries to about 222 (about 71 Mythics);
 auto fuse still never touches Mythic-and-above
 runes, and its tier limit stops at Epic inputs,
 so Legendary triples stay a manual fuse.
+
+## v10.34 — Gold MENU button text
+
+The MENU button at the top of the arena is a
+black pill with a silver outline (since the
+v10.27 black/gold/silver UI), but its label
+was still near-black and hard to read. The
+MENU text is now gold, matching the CHAT and
+LOBBY buttons and the rest of the menu.
