@@ -2863,3 +2863,16 @@ fuse row shows the chance before you commit.
 Expected cost of a God rune is about 71 Mythics
 (was 27 guaranteed); auto fuse still never
 touches Mythic-and-above runes.
+
+## v10.33 — Legendary fusion joins the ladder
+
+3 Legendary now roll 95% for a Mythic (was
+5%), so the whole fusion ladder scales by
+tier: Legendary 95%, Mythic 80%, Super Rare
+65%, Mega Rare 50%. A miss still gives a top
+Legendary back. Expected cost of a God rune
+via fusion alone drops from about 2,925
+Legendaries to about 222 (about 71 Mythics);
+auto fuse still never touches Mythic-and-above
+runes, and its tier limit stops at Epic inputs,
+so Legendary triples stay a manual fuse.

@@ -21721,7 +21721,7 @@ class GameView(context: Context) : View(context) {
         val need = RuneForgeRules.fuseLevelNeeded(target)
         if (level < need) return Triple("FUSE · needs hero Lv$need", "Your level's bonus limit can't reach " + RuneTier.values()[target].label + " yet.", false)
         val extra = when {
-            t == RuneForgeRules.T_LEGENDARY -> " (a top Legendary; " + (RuneForgeRules.LEGENDARY_FUSE_MYTHIC * 100).toInt() + "% chance of a Mythic)"
+            t == RuneForgeRules.T_LEGENDARY -> " (" + (RuneForgeRules.LEGENDARY_FUSE_MYTHIC * 100).toInt() + "% chance of a Mythic; fail gives a top Legendary back)"
             t >= RuneForgeRules.T_MYTHIC -> " (" + (RuneForgeRules.fuseUpChance(t) * 100).toInt() + "% chance; fail gives 1 " +
                 RuneTier.values()[t].label + " back; " + RuneForgeRules.highTierSlots(target) +
                 " slots near the Mythic limit; keeps a Mythic power from the inputs)"

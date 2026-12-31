@@ -219,8 +219,9 @@ object RuneForgeRules {
     fun rerollCost(tier: Int) = REROLL_COST[tier.coerceIn(0, T_GOD)]
     const val DUST_MAX = 99_999_999   // v10.02: raised so past-+5 forging is not capped by the dust wallet
 
-    /** Fusing three runes of one tier gives one of the next; three Legendaries give a top Legendary
-     *  (total 13+ when the level allows) and a small chance of a Mythic.
+    /** Fusing three runes of one tier gives one of the next; three Legendaries roll
+     *  [LEGENDARY_FUSE_MYTHIC] for a Mythic, and a miss gives a top Legendary
+     *  back (total 13+ when the level allows).
      *  v10.31: the chain runs on past Mythic — 3 Mythic fuse into a Super Rare
      *  (4 slots), 3 Super Rare into a Mega Rare (5 slots), 3 Mega Rare into a
      *  God rune (6 slots), keeping a Mythic power from the inputs. God is the
@@ -228,12 +229,16 @@ object RuneForgeRules {
      *  v10.32: the top chain is no longer guaranteed — each tier is rarer
      *  than the one below it (see [fuseUpChance]). A failed fusion still
      *  consumes the 3 inputs but gives 1 fresh rune of the same tier back,
-     *  like a Legendary fusion that misses its Mythic roll. */
-    const val LEGENDARY_FUSE_MYTHIC = 0.05f
+     *  like a Legendary fusion that misses its Mythic roll.
+     *  v10.33: Legendary -> Mythic raised 5% -> 95% so the whole ladder
+     *  scales (95/80/65/50); at 5% that one step was far rarer than
+     *  every step above it (~41 Legendaries per Mythic, ~2,925 per God
+     *  via fusion alone, vs ~222 at 95%). */
+    const val LEGENDARY_FUSE_MYTHIC = 0.95f
     /** v10.32: chance a fusion at/above Mythic climbs to the next tier,
      *  by input tier — Mythic 80%, Super Rare 65%, Mega Rare 50%.
      *  Below Mythic fusion stays guaranteed (Legendary keeps its separate
-     *  5% Mythic roll), so this returns 1 there. */
+     *  Mythic roll, 95% since v10.33), so this returns 1 there. */
     fun fuseUpChance(tier: Int): Float = when (tier) {
         T_MYTHIC -> 0.80f
         T_SUPER -> 0.65f
