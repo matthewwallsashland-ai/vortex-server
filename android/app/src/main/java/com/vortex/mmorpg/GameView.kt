@@ -8578,7 +8578,7 @@ class GameView(context: Context) : View(context) {
         // v9.11: no death penalties in any mode
         if (pvpStreak >= 3) addChat("Your killing spree of " + pvpStreak + " ended.", Color.rgb(0xCC, 0xAA, 0xAA))   // v8.14
         pvpStreak = 0   // v8.14
-        spreeKills927 = 0   // v9.27 death ends the spree
+        resetSpreeOnDeath1035()   // v10.35: death ends the spree AND the arena it inflated
         // v7.41: Fortify's extra max HP goes with you.
         fortifyT = 0f
         fortifyBonus = 0
@@ -10437,6 +10437,72 @@ class GameView(context: Context) : View(context) {
         // v10.00: float text only; no spree chat every 10 kills.
         if (state == GameState.ARENA) floatTexts.add(FloatText(hx, hz - 110f, "MONSTER CAP +1 → " + targetMonsterCount(), 2.4f, Color.rgb(0xFF, 0x8A, 0x3A), true))
     }
+
+    /** v10.35: death truly ends the spree. The counter already reset on
+     *  death, but monsters already alive kept their spree-inflated levels
+     *  (+1 level per 5 kills, uncapped) and the arena kept its inflated
+     *  population (+1 cap per 10), so you respawned into the same crowd
+     *  and it looked like spawns never reset. Now, solo/host: living
+     *  normal monsters are capped back to the baseline spawn ceiling
+     *  (median+5, Scar median+10, median when median <= 5) keeping their
+     *  HP fraction, and excess normals past target+PACK_OVER despawn
+     *  (non-aggroed, non-carrier, farthest first; no loot/XP). Bosses,
+     *  boss adds, world bosses, Shard Guardians, Hollow hunters, dungeon
+     *  monsters and Invasion units are untouched. A guest death asks the
+     *  host to do the same (SPREE_RESET); older hosts ignore it. */
+    private fun spreeEligible1035(c: Crawler): Boolean =
+        c.hp > 0 && !c.b65Add && !isAnyBoss(c.type.name) && !isBoss765(c.type) &&
+        c.wb978 == 0 && !c.guard996 && !c.hunt1001 && !c.dung1008 && c.invLane < 0
+
+    private fun resetSpreeArena1035() {
+        spreeKills927 = 0
+        if (gameMode != GameMode.PVM && gameMode != GameMode.FFA) return
+        if (dungActive1008) return   // dungeon levels are explicit, never spree-scaled
+        val med = medianHeroLevel()
+        val cap = when {
+            currentMap == ArenaMap.THE_SCAR -> med + 10
+            med <= 5 -> med
+            else -> med + 5
+        }
+        fun rescale(c: Crawler) {
+            if (lvOf(c) <= cap) return
+            val frac = if (mhp(c) > 0) c.hp.toFloat() / mhp(c) else 1f
+            applyMonLevel(c, cap)
+            c.hp = max(1, (c.hpMax * frac).roundToInt())
+        }
+        for (c in crawlers.toList()) if (spreeEligible1035(c)) rescale(c)
+        // A charmed monster sits outside crawlers and returns on respawn.
+        for (sk in skeletons.toList()) if (sk.kind == 5) sk.ref?.let { if (spreeEligible1035(it)) rescale(it) }
+        val excess = normalMonsterCount() - (targetMonsterCount() + PopPlan.PACK_OVER)
+        if (excess > 0) {
+            val heroes = ArrayList<Pair<Float, Float>>()
+            heroes.add(hx to hz)
+            if (netHost()) for (r in remotes.values) if (r.area == "arena" && r.placed) heroes.add(r.dx to r.dy)
+            fun nearestHero2(c: Crawler): Float = heroes.minOf { (x, y) -> dist2(c.x, c.y, x, y) }
+            val doomed = crawlers.filter { spreeEligible1035(it) }
+                .sortedWith(compareBy<Crawler> { it.aggroed }.thenBy { it.shard994 }
+                    .thenByDescending { nearestHero2(it) })
+                .take(excess)
+            for (c in doomed) {
+                crawlers.remove(c)
+                poofs.add(Poof(c.x, c.y, 0f))
+                if (c === hexTarget) { hexTarget = null; hexT = 0f }
+                if (c.nid != 0) { netTarget.remove(c.nid); netTaunter.remove(c.nid) }
+                // netSent entry stays: the host "ms" gone list tells guests.
+            }
+        }
+    }
+
+    private fun resetSpreeOnDeath1035() {
+        if (netMirror()) {
+            // Guest: our local count is not the room's. Reset what we show
+            // now and ask the host to reset the arena for real.
+            spreeKills927 = 0
+            hostSpree939 = 0
+            online.sendGame(JSONObject().put("t", "cast").put("ab", "SPREE_RESET").put("sp", 1))
+        } else resetSpreeArena1035()
+    }
+
     private var bossPity924 = prefs.getInt("boss_pity924", 0).coerceIn(0, 10000)   // v9.24 kills since last boss; v9.39 persisted
     private fun bossRoll(c: Crawler) {
         if (dungActive1008) return   // v10.08: the floor boss is the only boss underground
@@ -22799,7 +22865,10 @@ class GameView(context: Context) : View(context) {
     /** A summon's hit: summon power and your Heroic bonus. */
     private fun summonDmg(d: Int, boost: Boolean): Int = CasterRules.scale(CasterRules.scale(HeroLevelRules.heroicDmg(d, level), summonMult() * ClassPowerRules.mult(ClassPowerRules.summonDmgPm(heroClass?.name))), if (boost) CasterRules.spellBoost985(level) else 1.0)   // v9.99: summons share the v9.85 spell ramp
     private fun summonHpMult(): Double = summonMult() * ClassPowerRules.mult(ClassPowerRules.summonHpPm(heroClass?.name))
-    private fun healMult(): Double = Corruption992.healMult(corruption992) * schoolMult("Radiant") * (when (equippedShield) {   // v9.92 healing weaker when corrupted
+    /** v10.35: includeCorruption=false for a heal sent to an ally — the
+     *  receiver's own Corruption applies once on their phone. */
+    private fun healMult(includeCorruption: Boolean = true): Double =
+        (if (includeCorruption) Corruption992.healMult(corruption992) else 1.0) * schoolMult("Radiant") * (when (equippedShield) {   // v9.92 healing weaker when corrupted
         Armor.TOME -> 1.0 + ClassPowerRules.tomeHealPm(heroClass?.name) / 1000.0
         Armor.CRYSTAL_GRIMOIRE -> 1.15 + ClassPowerRules.tomeHealPm(heroClass?.name) / 1000.0
         else -> 1.0
@@ -28476,16 +28545,18 @@ class GameView(context: Context) : View(context) {
     }
 
     /** Divine Favor: +% to your healing spells. */
-    private fun favor(heal: Int): Int {
+    private fun favor(heal: Int, includeCorruption: Boolean = true): Int {
         val b = heal * ClericRules.favorBonus(passiveSpellLv(SpellType.DIVINE_FAVOR))
-        return CasterRules.healBoost(CasterRules.scale(heal + b.roundToInt(), healMult()))   // v7.61 spell power on healing, v7.93 +30%
+        return CasterRules.healBoost(CasterRules.scale(heal + b.roundToInt(), healMult(includeCorruption)))   // v7.61 spell power on healing, v7.93 +30%
     }
 
     /** Heal the hero; returns what actually landed. */
-    private fun v7Heal(amount: Int, color: Int): Int {
+    /** alreadyAdjusted: amount already carries Corruption via favor() —
+     *  v10.35 stops Holy Nova / Halo / Mend Ally-on-self applying it twice. */
+    private fun v7Heal(amount: Int, color: Int, alreadyAdjusted: Boolean = false): Int {
         if (amount <= 0 || dead || heroHp <= 0) return 0
         val before = heroHp
-        heroHp = min(heroHp + corruptHeal992(amount), maxHp())   // v9.92
+        heroHp = min(heroHp + (if (alreadyAdjusted) amount else corruptHeal992(amount)), maxHp())   // v9.92
         val got = heroHp - before
         if (got > 0) { netText(FloatText(hx + 30f, hz - 70f, "+$got", 0.8f, color, false)); if (!wbSuppressHeal978) wbRecordHeal978(got, false) }
         return got
@@ -28766,7 +28837,7 @@ class GameView(context: Context) : View(context) {
             spellDamage(c, holyDmg(c, base), hx, hz, knockMult = 0.8f, area = true)
             hits++
         }
-        v7Heal(favor(ClericRules.novaHeal(lv) + ClericRules.NOVA_HEAL_PER * min(hits, ClericRules.NOVA_HEAL_MAX_HITS)), Color.rgb(0xFF, 0xEE, 0x99))
+        v7Heal(favor(ClericRules.novaHeal(lv) + ClericRules.NOVA_HEAL_PER * min(hits, ClericRules.NOVA_HEAL_MAX_HITS)), Color.rgb(0xFF, 0xEE, 0x99), alreadyAdjusted = true)   // v10.35
         v7Ring(hx, hz, r, Color.rgb(0xFF, 0xF4, 0xCC), 0.5f)
         v7Ring(hx, hz, r * 0.6f, Color.rgb(0xFF, 0xDD, 0x66), 0.4f)
         for (k in 0 until 20) {
@@ -29271,7 +29342,7 @@ class GameView(context: Context) : View(context) {
             h.hit.add(c)
             asSchool("Radiant") { spellDamage(c, holyDmg(c, h.dmg), h.x, h.y, knockMult = 0.6f, area = true) }
             fxBurst(c.x, c.y - 16f, 6, 160f, 0.35f, 4f, Color.rgb(0xFF, 0xF4, 0xCC), 3, drag = 3f)
-            if (h.hit.size <= ClericRules.HALO_HEAL_MAX_HITS) v7Heal(favor(h.healPer), Color.rgb(0xFF, 0xEE, 0x99))
+            if (h.hit.size <= ClericRules.HALO_HEAL_MAX_HITS) v7Heal(favor(h.healPer), Color.rgb(0xFF, 0xEE, 0x99), alreadyAdjusted = true)   // v10.35
         }
         if (h.r >= h.range) halo = null
     }
@@ -30086,7 +30157,7 @@ class GameView(context: Context) : View(context) {
         heroHp = min(maxHp(), heroHp + n)
         val landed980 = heroHp - before980
         if (landed980 > 0) wbRecordHeal978(landed980, false)   // v9.80: kit heals count (Inspire/Lay on Hands/…)
-        if (show) netText(FloatText(hx, hz - 64f, "+$n", 0.7f, Color.rgb(0x77, 0xEE, 0x77), false))
+        if (show && landed980 > 0) netText(FloatText(hx, hz - 64f, "+$landed980", 0.7f, Color.rgb(0x77, 0xEE, 0x77), false))   // v10.35 show HP that landed, not nominal
     }
     private fun kitHot(total: Double, dur: Float, a: KitRules.Ab) {
         var m = (1.0 + kitStats[KitRules.B_HEAL] / 1000.0) * healMult()
@@ -30189,7 +30260,8 @@ class GameView(context: Context) : View(context) {
             KitRules.ARC -> kitAround(hx, hz, max(a.radius.f(kitLv(a)), kitReach())).isEmpty()
             KitRules.ZONE -> a.needsTarget && kitTarget(800f) == null
             KitRules.HEAL -> heroHp >= maxHp() && !(a.name == "INSPIRE" && bardHurtAlly979())   // v9.79
-            KitRules.PETHEAL -> kitPet == null
+            KitRules.HOT -> heroHp >= maxHp()   // v10.35: Meditate/Rejuvenation no longer spend cost+cooldown at full HP (Renew precedent)
+            KitRules.PETHEAL -> kitPet == null || (kitPet!!.hp >= kitPet!!.maxHp && heroHp >= maxHp())   // v10.35
             KitRules.SACRIFICE -> heroHp <= max(1, maxHp() / 10) + 1 || curPower >= powerPool()
             KitRules.DASH -> heldT > 0f
             else -> false
@@ -30214,7 +30286,7 @@ class GameView(context: Context) : View(context) {
         val range = KitRules.PARTY_RANGE * KitRules.BARD_RANGE_MULT
         // Same amount kitHeal lands on the Bard: heal stat, healMult, spell boost.
         val amount = a.heal.at(lv) + maxHp() * a.healPct.at(lv) / 1000.0
-        val heal = max(1, (amount * (1.0 + kitStats[KitRules.B_HEAL] / 1000.0) * healMult() * CasterRules.HEAL_BOOST).roundToInt())
+        val heal = max(1, (amount * (1.0 + kitStats[KitRules.B_HEAL] / 1000.0) * healMult(includeCorruption = false) * CasterRules.HEAL_BOOST).roundToInt())   // v10.35 receiver Corruption applies once on their phone
         for (r in remotes.values) {
             if (r.area != "arena" || !r.placed || r.dead || r.hpPct >= 100 || isEnemyRemote(r)) continue
             if (dist2(r.dx, r.dy, hx, hz) > range * range) continue
@@ -30480,7 +30552,10 @@ class GameView(context: Context) : View(context) {
         if (kitStats[KitRules.B_UNSTOP] > 0) { heldT = 0f; slowedT = 0f }
         var hps = kitStats[KitRules.B_REGEN] / 10f
         if (kitHotT > 0f) { kitHotT -= dt; hps += kitHotRate }
-        if (hps > 0f && !dead && heroHp in 1 until maxHp()) {
+        // v10.35: process the accumulator even when hps == 0 — Holy Ground's
+        // zone heal lands in kitHealAcc after this tick (updateKitZones) and
+        // was being wiped every frame unless a regen/HoT was also running.
+        if (!dead && heroHp in 1 until maxHp()) {
             kitHealAcc += hps * dt
             val n = kitHealAcc.toInt()
             if (n > 0) { kitHealAcc -= n; val got980 = min(n, maxHp() - heroHp); heroHp += got980; if (got980 > 0) wbRecordHeal978(got980, false) }   // v9.80: Druid HoTs / song regen count
@@ -44585,7 +44660,7 @@ class GameView(context: Context) : View(context) {
     private val netMons = HashMap<Int, NetMon>()
 
     /** Host side: what we last sent for each monster. */
-    private class NetSent(var x: Int, var y: Int, var hp: Int, var fx: String)
+    private class NetSent(var x: Int, var y: Int, var hp: Int, var fx: String, var lvl: Int = -1, var hpMax: Int = -1)   // v10.35 lvl/hpMax so a spree rescale reaches guests
     private val netSent = HashMap<Int, NetSent>()
 
     private var netMsT = 0f
@@ -44784,12 +44859,14 @@ class GameView(context: Context) : View(context) {
             val sig = fx?.toString() ?: ""
             val s = netSent[c.nid]
             if (s == null || full) n.put(JSONArray().put(c.nid).put(c.type.name).put(c.lvl).put(mhp(c)).put(if (c.shard994) c.shardAff994 else ""))   // v9.94 carrier affinity
-            if (full || s == null || abs(s.x - ix) >= 2 || abs(s.y - iy) >= 2 || s.hp != c.hp || s.fx != sig) {
+            val lvlChanged1035 = s != null && (s.lvl != c.lvl || s.hpMax != mhp(c))
+            if (full || s == null || abs(s.x - ix) >= 2 || abs(s.y - iy) >= 2 || s.hp != c.hp || s.fx != sig || lvlChanged1035) {
                 val e = JSONArray().put(c.nid).put(ix).put(iy).put(c.hp)
-                if (fx != null) e.put(fx)
+                if (fx != null) e.put(fx) else if (lvlChanged1035) e.put(JSONObject())
+                if (lvlChanged1035) { e.put(c.lvl); e.put(mhp(c)) }   // v10.35 older guests ignore indices 5/6
                 m.put(e)
-                if (s == null) netSent[c.nid] = NetSent(ix, iy, c.hp, sig)
-                else { s.x = ix; s.y = iy; s.hp = c.hp; s.fx = sig }
+                if (s == null) netSent[c.nid] = NetSent(ix, iy, c.hp, sig, c.lvl, mhp(c))
+                else { s.x = ix; s.y = iy; s.hp = c.hp; s.fx = sig; s.lvl = c.lvl; s.hpMax = mhp(c) }
             }
         }
         val g = JSONArray()
@@ -45053,7 +45130,16 @@ class GameView(context: Context) : View(context) {
             for (i in 0 until n.length()) {
                 val e = n.optJSONArray(i) ?: continue
                 val id = e.optInt(0)
-                if (id == 0 || netFind(id) != null) continue
+                if (id == 0) continue
+                val existing1035 = netFind(id)
+                if (existing1035 != null) {
+                    // v10.35: a full resend also carries a rescaled level/max HP.
+                    val lv2 = e.optInt(2, -1)
+                    if (lv2 > 0) existing1035.lvl = min(lv2, MonsterLevelRules.LEVEL_CAP)
+                    val mx2 = e.optInt(3, 0)
+                    if (mx2 > 0) existing1035.hpMax = mx2
+                    continue
+                }
                 val type = runCatching { MonsterType.valueOf(e.optString(1)) }.getOrNull() ?: continue
                 val c = Crawler(0f, 0f, type, type.maxHp, 0f, -10f)
                 c.nid = id
@@ -45093,6 +45179,12 @@ class GameView(context: Context) : View(context) {
                 }
                 nm.hostHp = hp
                 c.hp = hp - nm.pred
+                if (e.length() > 6) {   // v10.35 spree rescale: new level / max HP
+                    val lv3 = e.optInt(5, -1)
+                    if (lv3 > 0) c.lvl = min(lv3, MonsterLevelRules.LEVEL_CAP)
+                    val mx3 = e.optInt(6, 0)
+                    if (mx3 > 0) c.hpMax = mx3
+                }
                 val fx = e.optJSONObject(4)
                 val pending = time < nm.pendT
                 for (k in NET_FX_KEYS.indices) {
@@ -45238,10 +45330,12 @@ class GameView(context: Context) : View(context) {
 
     /** v8.66: heal an ally online (their phone applies it), or ourselves when alone. */
     private fun castMendAlly(lv: Int) {
-        val heal = favor(10 + 3 * lv + healStatBonus942())
         val t = allyHealTarget()
+        // v10.35: self heal carries our Corruption once (favor); an ally's
+        // heal leaves Corruption to the receiver's phone, applied once there.
+        val heal = favor(10 + 3 * lv + healStatBonus942(), includeCorruption = t == null)
         if (t == null) {
-            val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB))
+            val got = v7Heal(heal, Color.rgb(0x99, 0xFF, 0xBB), alreadyAdjusted = true)
             if (got > 0) { spawnBurst(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 16, 260f); spawnRing(hx, hz, Color.rgb(0x99, 0xFF, 0xBB), 160f) }
         } else {
             // v9.80: ally's phone reports HP that actually landed; sender credited then
@@ -45357,6 +45451,7 @@ class GameView(context: Context) : View(context) {
     /** Another player's spell or skill: its look, no damage. */
     private fun netShowCast(o: JSONObject) {
         // v8.66: a Mend Ally aimed at us heals us here, on our own phone.
+        if (o.optString("ab") == "SPREE_RESET") { if (netHost()) resetSpreeArena1035(); return }   // v10.35 guest death resets the room spree
         if (o.optString("ab") == "LOOT") { lootReceive(o); return }   // v8.71 shared drops
         if (o.optString("ab") == "LOOT_TAKE") {   // v8.73: someone picked it up — gone for us too
             val lid = o.optString("lid")

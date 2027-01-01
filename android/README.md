@@ -2885,3 +2885,47 @@ v10.27 black/gold/silver UI), but its label
 was still near-black and hard to read. The
 MENU text is now gold, matching the CHAT and
 LOBBY buttons and the rest of the menu.
+
+## v10.35 — Spree reset on death + healing audit
+
+Death now truly ends the killing spree.
+The counter already reset, but monsters
+already alive kept their spree-inflated
+levels (+1 level per 5 spree kills,
+uncapped — a 1,000-kill spree is +200
+monster levels) and the arena kept its
+inflated population (+1 cap per 10 kills),
+so you respawned into the same high-level
+crowd. On death (solo/host, PvM/FFA):
+living normal monsters are capped back to
+the baseline spawn ceiling (median hero
+level +5, The Scar +10, median when the
+median is 5 or under) keeping their HP
+fraction, and excess normals past the
+normal target despawn (non-aggroed,
+farthest first, no loot/XP). Bosses, boss
+adds, world bosses, Shard Guardians,
+Hollow hunters, dungeon monsters and
+Invasion units are untouched; dungeon
+levels never change. Online, a guest death
+now asks the host to reset the room spree
+the same way (an older host ignores the
+request), and rescaled monster level/max
+HP sync to guests.
+
+Healing audit (every healing spell/skill
+checked): Hallowed Scar (Holy Ground)
+zone healing never landed — its fractional
+heal was wiped every frame unless a regen
+or heal-over-time was also running; fixed.
+Holy Nova (Dawnburst), Star Halo and Mend
+Ally on yourself applied Corruption's
+healing weakness twice; now once. Mend
+Ally / Lantern Inspiration sent to an ally
+no longer carry the caster's Corruption —
+the receiver's applies once on their
+phone. Scar Meditation and Thorn Renewal
+no longer spend cost/cooldown at full HP,
+and Mend Shard-Wolf is blocked when both
+pet and hero are full. Kit heal numbers
+now show HP that actually landed.
