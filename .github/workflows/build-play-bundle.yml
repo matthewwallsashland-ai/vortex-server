@@ -1,0 +1,118 @@
+# DRAFT — not pushed. Matthew adds this as
+# .github/workflows/build-play-bundle.yml himself (Muse cannot push
+# workflow files — GitHub returns 403 for its token).
+#
+# Requires, before first run:
+#   1. Play-variant source pushed under android-play/ in the repo
+#      (see PLAY-README.md "android-play push contents"). SLIM tree:
+#      text files only — no res/ binaries. This workflow copies
+#      android/app/src/main/res into android-play/ and decodes its
+#      .b64 files, so Play resources always match the GitHub build.
+#      A Play-only resource change therefore has to land in android/
+#      res (or this copy step has to change) — it cannot live only
+#      under android-play/.
+#   2. Repo secrets (Settings > Secrets and variables > Actions):
+#        PLAY_KEYSTORE_B64   one-line base64 of vortex-upload.jks
+#        PLAY_STORE_PASSWORD keystore password
+#        PLAY_KEY_ALIAS      vortex-upload
+#        PLAY_KEY_PASSWORD   key password (same as store, per script)
+#      See play-store/keystore/README-KEYSTORE.md.
+#
+# Manual trigger only — never auto-publishes. Download the .aab
+# artifact and upload it to Play Console by hand.
+# Bump versionCode in android-play/app/build.gradle.kts before EVERY
+# Play upload (closed test included) or Play rejects the bundle.
+name: Build Play Bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check Play source is present
+        run: |
+          test -f android-play/app/build.gradle.kts || {
+            echo "::error::android-play/ not found — push the Play variant source first (PLAY-README.md)."; exit 1; }
+          grep -E 'versionCode|versionName' android-play/app/build.gradle.kts
+      - name: Copy resources from android/ and decode .b64
+        # android-play/ is slim (text only, Matthew's pick 2027-01-02):
+        # res/ binaries live once, in android/, as .png.b64/.ogg.b64.
+        # Copy the whole res/ tree over (launcher XMLs included —
+        # identical in both trees) and decode in place on the runner.
+        # Nothing copied here is ever committed back.
+        run: |
+          set -euo pipefail
+          SRC=android/app/src/main/res
+          DST=android-play/app/src/main/res
+          test -d "$SRC" || { echo "::error::$SRC not found — Play build copies resources from android/."; exit 1; }
+          mkdir -p "$DST"
+          cp -a "$SRC/." "$DST/"
+          find "$DST" -name '*.b64' -print0 | while IFS= read -r -d '' f; do
+            base64 -d "$f" > "${f%.b64}"
+            rm "$f"
+          done
+          test -z "$(find "$DST" -name '*.b64' -print -quit)" || { echo "::error::.b64 files remain after decode."; exit 1; }
+          png=$(find "$DST" -name '*.png' | wc -l)
+          ogg=$(find "$DST" -name '*.ogg' | wc -l)
+          echo "Resources copied from android/: $png PNG, $ogg OGG"
+          test "$png" -gt 0 && test "$ogg" -gt 0
+      - name: Decode upload keystore
+        working-directory: android-play
+        env:
+          PLAY_KEYSTORE_B64: ${{ secrets.PLAY_KEYSTORE_B64 }}
+          PLAY_STORE_PASSWORD: ${{ secrets.PLAY_STORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for v in PLAY_KEYSTORE_B64 PLAY_STORE_PASSWORD PLAY_KEY_ALIAS PLAY_KEY_PASSWORD; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Repo secret $v is missing/empty — add it in Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+          printf '%s' "$PLAY_KEYSTORE_B64" | base64 -d > vortex-upload.jks
+          test -s vortex-upload.jks
+          {
+            printf 'storeFile=%s\n' 'vortex-upload.jks'
+            printf 'storePassword=%s\n' "$PLAY_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$PLAY_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$PLAY_KEY_PASSWORD"
+          } > keystore.properties
+          chmod 600 vortex-upload.jks keystore.properties
+      - name: Install Gradle
+        run: |
+          curl -sL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+      - name: Build release bundle
+        working-directory: android-play
+        run: gradle bundleRelease --no-daemon
+      - name: Verify bundle is signed and report it
+        run: |
+          set -euo pipefail
+          AAB=android-play/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          # Fails the job if the bundle is unsigned/corrupt, so an
+          # unsigned bundle can never be mistaken for a Play upload.
+          jarsigner -verify "$AAB" >/dev/null
+          ls -lh "$AAB"
+          sha256sum "$AAB"
+      - name: Remove key material from runner
+        if: always()
+        working-directory: android-play
+        run: rm -f vortex-upload.jks keystore.properties
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-play-aab
+          path: android-play/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
