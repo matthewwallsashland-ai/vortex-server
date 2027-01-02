@@ -2949,3 +2949,18 @@ can sit above its population target
 until carriers are killed normally.
 Everything else in the reset is
 unchanged.
+
+## v10.37 — Stolen coins survive the spree reset
+
+Fixes a flaw in v10.35/v10.36's spree
+reset: a Customs Crawler that had
+stolen your coins (5c per steal, only
+returned when you kill it) could be
+despawned by the death reset after a
+big spree, and its stolen coins
+vanished with it. A despawned Customs
+now drops its stolen coins as a pile
+where it stood, like killing it, so
+you can walk over and take them back.
+Everything else in the reset is
+unchanged.

@@ -10493,6 +10493,10 @@ class GameView(context: Context) : View(context) {
                     .thenByDescending { nearestHero2(it) })
                 .take(excess)
             for (c in doomed) {
+                // v10.37: a despawned Customs drops the coins it stole
+                // as a pile (like killing it) instead of vanishing
+                // with them. Host piles sync to guests as normal loot.
+                if (c.stolen > 0) { coinPiles.add(CoinPile(c.x, c.y, c.stolen)); c.stolen = 0 }
                 crawlers.remove(c)
                 poofs.add(Poof(c.x, c.y, 0f))
                 if (c === hexTarget) { hexTarget = null; hexT = 0f }
