@@ -10446,7 +10446,10 @@ class GameView(context: Context) : View(context) {
      *  normal monsters are capped back to the baseline spawn ceiling
      *  (median+5, Scar median+10, median when median <= 5) keeping their
      *  HP fraction, and excess normals past target+PACK_OVER despawn
-     *  (non-aggroed, non-carrier, farthest first; no loot/XP). Bosses,
+     *  (non-aggroed, farthest first; no loot/XP). v10.36: corrupted
+     *  shard-carriers keep their 2.5x HP through the rescale and never
+     *  despawn here, so dying can't strip or delete a guaranteed shard.
+     *  Bosses,
      *  boss adds, world bosses, Shard Guardians, Hollow hunters, dungeon
      *  monsters and Invasion units are untouched. A guest death asks the
      *  host to do the same (SPREE_RESET); older hosts ignore it. */
@@ -10468,6 +10471,9 @@ class GameView(context: Context) : View(context) {
             if (lvOf(c) <= cap) return
             val frac = if (mhp(c) > 0) c.hp.toFloat() / mhp(c) else 1f
             applyMonLevel(c, cap)
+            // v10.36: applyMonLevel recomputes plain max HP; a carrier's
+            // 2.5x (Corrupted994.HP_MULT, rolled at spawn) must survive.
+            if (c.shard994) c.hpMax = max(1, (c.hpMax * Corrupted994.HP_MULT).toInt())
             c.hp = max(1, (c.hpMax * frac).roundToInt())
         }
         for (c in crawlers.toList()) if (spreeEligible1035(c)) rescale(c)
@@ -10479,8 +10485,11 @@ class GameView(context: Context) : View(context) {
             heroes.add(hx to hz)
             if (netHost()) for (r in remotes.values) if (r.area == "arena" && r.placed) heroes.add(r.dx to r.dy)
             fun nearestHero2(c: Crawler): Float = heroes.minOf { (x, y) -> dist2(c.x, c.y, x, y) }
-            val doomed = crawlers.filter { spreeEligible1035(it) }
-                .sortedWith(compareBy<Crawler> { it.aggroed }.thenBy { it.shard994 }
+            // v10.36: carriers are excluded outright, not just sorted last —
+            // after a big spree the excess can outlast every non-carrier,
+            // and despawning one deletes its guaranteed shard.
+            val doomed = crawlers.filter { spreeEligible1035(it) && !it.shard994 }
+                .sortedWith(compareBy<Crawler> { it.aggroed }
                     .thenByDescending { nearestHero2(it) })
                 .take(excess)
             for (c in doomed) {

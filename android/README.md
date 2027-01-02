@@ -2929,3 +2929,23 @@ no longer spend cost/cooldown at full HP,
 and Mend Shard-Wolf is blocked when both
 pet and hero are full. Kit heal numbers
 now show HP that actually landed.
+
+## v10.36 — Shard-carriers survive the spree reset
+
+Fixes a flaw in v10.35's spree reset:
+a corrupted shard-carrier above the
+level cap lost its 2.5x HP when you
+died (the rescale recomputed max HP
+without the carrier multiplier), so
+dying made the guaranteed-shard monster
+much easier, and after a big spree the
+excess despawn could remove carriers
+entirely once non-carriers ran out,
+taking the guaranteed shard with them.
+Carriers now keep their 2.5x HP through
+the rescale (HP fraction preserved) and
+never despawn in the reset; the arena
+can sit above its population target
+until carriers are killed normally.
+Everything else in the reset is
+unchanged.
