@@ -1,0 +1,16 @@
+# Play upload key material — NEVER commit or share
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.jks.b64
+# Slim android-play: res/ binaries are copied from android/ at build
+# time (workflow / local copy step) — never commit the copies.
+app/src/main/res/**/*.png
+app/src/main/res/**/*.ogg
+app/src/main/res/**/*.b64
+# Build outputs
+app/build/
+build/
+.gradle/
+local.properties
